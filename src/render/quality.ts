@@ -31,6 +31,7 @@ export class QualityController {
   private buf: number[] = [];
   private lastChange = 0;
   private failedAt = new Map<number, number>();
+  private settle = 0; // frames to ignore after a change (buffer reallocation, shader warm-up)
 
   constructor(start = AUTO_START) {
     this.level = start;
@@ -50,6 +51,10 @@ export class QualityController {
     if (dt > 100) {
       // tab switch, GC pause or the first frame: not representative
       this.buf = [];
+      return false;
+    }
+    if (this.settle > 0) {
+      this.settle--;
       return false;
     }
     this.buf.push(dt);
@@ -74,6 +79,7 @@ export class QualityController {
     if (this.changes.length > 20) this.changes.shift();
     this.level = to;
     this.lastChange = now;
+    this.settle = 30;
     return true;
   }
 
