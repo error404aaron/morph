@@ -1,6 +1,9 @@
 /* MORPH service worker: precache the app shell, serve cache-first, update in the background. */
 const VERSION = '__VERSION__';
-const CACHE = `morph-${VERSION}`;
+// v2 caches carry their own prefix: v1 and a v2 preview can share an origin (CacheStorage is per
+// origin, not per scope) without one deleting the other's offline copy.
+const PREFIX = 'morph-v2-';
+const CACHE = `${PREFIX}${VERSION}`;
 const PRECACHE = __PRECACHE__;
 
 self.addEventListener('install', (event) => {
@@ -12,7 +15,20 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('morph-') && k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) =>
+        Promise.all(
+          keys.map(async (k) => {
+            if (k === CACHE) return;
+            if (k.startsWith(PREFIX)) return caches.delete(k); // older v2 build at any scope
+            // A v1 cache ('morph-<version>') is removed only when it served this same scope, i.e.
+            // when this build replaced v1 at its own address; a v1 app elsewhere on the origin keeps its copy.
+            if (k.startsWith('morph-')) {
+              const hit = await (await caches.open(k)).match(self.registration.scope);
+              if (hit) return caches.delete(k);
+            }
+          }),
+        ),
+      )
       .then(() => self.clients.claim()),
   );
 });
@@ -22,12 +38,12 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  // Look only in this build's own cache, never in another MORPH build's on the same origin.
+  const own = (r) => caches.open(CACHE).then((c) => c.match(r, { ignoreSearch: true }));
   if (req.mode === 'navigate') {
     // app shell: cached index first so the app opens offline
-    event.respondWith(
-      caches.match('./', { ignoreSearch: true }).then((hit) => hit || fetch(req)).catch(() => caches.match('./')),
-    );
+    event.respondWith(own('./').then((hit) => hit || fetch(req)).catch(() => own('./')));
     return;
   }
-  event.respondWith(caches.match(req, { ignoreSearch: true }).then((hit) => hit || fetch(req)));
+  event.respondWith(own(req).then((hit) => hit || fetch(req)));
 });

@@ -1,0 +1,138 @@
+{
+  "ticks": 600,
+  "zoom": 3,
+  "rows": [
+    {
+      "id": "crystal-garden",
+      "tick": 600,
+      "hash": "b835a591",
+      "focal": [
+        40.5,
+        32.5
+      ],
+      "cells": 24,
+      "v2render": {
+        "renderer": "gl",
+        "quality": "High",
+        "qualityMode": 2,
+        "buffer": [
+          780,
+          1688
+        ],
+        "particles": 6,
+        "packMs": 0.487,
+        "qualityChanges": []
+      }
+    },
+    {
+      "id": "healing-bridge",
+      "tick": 600,
+      "hash": "bb40d3bc",
+      "focal": [
+        80.5,
+        96.5
+      ],
+      "cells": 24,
+      "v2render": {
+        "renderer": "gl",
+        "quality": "High",
+        "qualityMode": 2,
+        "buffer": [
+          780,
+          1688
+        ],
+        "particles": 0,
+        "packMs": 0.265,
+        "qualityChanges": []
+      }
+    },
+    {
+      "id": "fire-lattice",
+      "tick": 600,
+      "hash": "333aca6d",
+      "focal": [
+        16.5,
+        144.5
+      ],
+      "cells": 24,
+      "v2render": {
+        "renderer": "gl",
+        "quality": "High",
+        "qualityMode": 2,
+        "buffer": [
+          780,
+          1688
+        ],
+        "particles": 1,
+        "packMs": 0.34,
+        "qualityChanges": []
+      }
+    },
+    {
+      "id": "replicator-soup",
+      "tick": 600,
+      "hash": "8c3216e0",
+      "focal": [
+        44.5,
+        160.5
+      ],
+      "cells": 24,
+      "v2render": {
+        "renderer": "gl",
+        "quality": "High",
+        "qualityMode": 2,
+        "buffer": [
+          780,
+          1688
+        ],
+        "particles": 16,
+        "packMs": 0.513,
+        "qualityChanges": []
+      }
+    },
+    {
+      "id": "avalanche",
+      "tick": 600,
+      "hash": "edbe6944",
+      "focal": [
+        56.5,
+        152.5
+      ],
+      "cells": 24,
+      "v2render": {
+        "renderer": "gl",
+        "quality": "High",
+        "qualityMode": 2,
+        "buffer": [
+          780,
+          1688
+        ],
+        "particles": 0,
+        "packMs": 0.339,
+        "qualityChanges": []
+      }
+    },
+    {
+      "id": "selection-pressure",
+      "tick": 600,
+      "hash": "2ad52317",
+      "focal": [
+        72.5,
+        124.5
+      ],
+      "cells": 24,
+      "v2render": {
+        "renderer": "gl",
+        "quality": "High",
+        "qualityMode": 2,
+        "buffer": [
+          780,
+          1688
+        ],
+        "particles": 50,
+        "packMs": 0.332,
+        "qualityChanges": []
+      }
+    }
+  ]
+}

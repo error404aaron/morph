@@ -709,7 +709,7 @@ class App {
     this.fps = this.fps * 0.95 + (1000 / Math.max(dt, 1)) * 0.05;
     if ((this.engine.world.tick & 15) === 0 || !this.playing) {
       $('#st-a').textContent = `tick ${this.engine.world.tick}`;
-      $('#st-b').textContent = `${this.fps.toFixed(0)} fps`;
+      $('#st-b').textContent = this.renderer.kind === 'gl' ? `${this.fps.toFixed(0)} fps · ${this.quality.current.name}` : `${this.fps.toFixed(0)} fps`;
     }
     requestAnimationFrame(this.frame);
   };

@@ -53,3 +53,32 @@ Portrait: HUD at the top, controls docked at the bottom, grid scaled to fill the
 | A9 | Physical iPhone 16e acceptance listed separately; emulation is never presented as device acceptance | delivery report |
 
 Target 60 FPS; 30 FPS sustained is the minimum on the primary device.
+
+## v2 rendering (2.0.0)
+Rendering is independent of the simulation: renderers read the world after each frame's ticks and
+never write to it, and every visual effect that needs randomness uses `Math.random`, never the
+simulation's RNG. A live run therefore hashes the same as a headless replay of its input log.
+
+- **Enhanced (default):** WebGL 2. Pipeline per frame: pack the world into two small textures →
+  animation pass at grid resolution (eases appearance, energy and heat, flags growth, repair, burn)
+  → 2.5D scene pass (bevelled merged shapes with normals, a key light, a light that follows the
+  finger, glow from hot and energetic matter, soft contact shadows) → CPU particles → selective
+  bloom on emissive matter only → filmic tone map, vignette and dither.
+- **Material looks** (simulation names unchanged): Mesh is drawn as violet *Alloy* plates joined
+  by glowing clamps that carry its stored energy; Crystal as faceted, refractive branches with
+  diagonal bridges and sparkle; Replicator as *Organic* membrane cells with a pulsing nucleus
+  pointing along the genome's heading; Heater and burning matter as *Plasma* (blackbody colour,
+  embers); Feed as loose pebbles; Wall as slate blocks.
+- **Classic:** the v1 Canvas 2D renderer, kept as a setting and as the automatic fallback when
+  WebGL 2 is missing or the GPU context is lost.
+- **Camera:** pinch to zoom (1x to 8x) and pan with two fingers, mouse wheel on desktop, a reset
+  button while zoomed. Drawing always maps to the cell under the finger. A touch waits 70 ms for
+  a second finger before it draws, so a pinch never leaves a mark.
+- **Adaptive quality:** Low, Medium, High and Ultra set the scene buffer's pixel ratio (1, 1.5, 2,
+  native), bloom levels, particle cap and shader detail. Auto starts at High, steps down when the
+  90th-percentile frame is over 20 ms in a 90-frame or 1.5 s window, and steps back up after 8 s
+  under 17.6 ms, never retrying a level that failed in the last 30 s. The FPS pill shows the level.
+- **Immersive view:** hides the controls and gives the grid the whole screen; a small button
+  brings them back.
+- Saves, replay logs and the save format are unchanged from v1 (`morph-save` version 1); v1 saves
+  load and continue bit-exactly (tests/fixtures-v1-saves.json, made by v1.0.0 code).

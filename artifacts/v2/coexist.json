@@ -1,0 +1,68 @@
+[
+  {
+    "name": "A1 v1 installs at /morph/",
+    "pass": true,
+    "v": {
+      "v2": false,
+      "tick": 21,
+      "path": "/morph/",
+      "sw": {
+        "scope": "http://127.0.0.1:4194/morph/",
+        "controlled": true
+      }
+    }
+  },
+  {
+    "name": "A2 /morph/v2/ on a v1 device gets v1's cached page (a blank page there; v1 itself is not disturbed)",
+    "pass": true,
+    "v": {
+      "running": false,
+      "v1script": "./assets/index-nmjz8q50.js",
+      "registrations": [
+        "http://127.0.0.1:4194/morph/"
+      ]
+    }
+  },
+  {
+    "name": "A3 v1 still reopens offline",
+    "pass": true,
+    "v": {
+      "v2": false,
+      "tick": 21,
+      "path": "/morph/"
+    }
+  },
+  {
+    "name": "B1 /morph/v2/ runs v2 in a fresh profile with a worker scoped to /morph/v2/",
+    "pass": true,
+    "v": {
+      "v2": true,
+      "tick": 22,
+      "path": "/morph/v2/",
+      "sw": {
+        "scope": "http://127.0.0.1:4194/morph/v2/",
+        "controlled": true
+      },
+      "caches": [
+        "morph-v2-e780233e1ee5"
+      ]
+    }
+  },
+  {
+    "name": "B2 v2 preview reopens offline",
+    "pass": true,
+    "v": {
+      "v2": true,
+      "tick": 23,
+      "path": "/morph/v2/"
+    }
+  },
+  {
+    "name": "B3 the v2 worker does not answer /morph/ (v1 page is untouched in that profile)",
+    "pass": true,
+    "v": {
+      "ok": true,
+      "v2cache": false
+    }
+  }
+]

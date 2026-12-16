@@ -281,7 +281,7 @@ void main() {
 
       if (m == M_FEED) {
         float v = hash12(vec2(c) * 1.7 + 3.1);
-        albedo = mix(vec3(0.42, 0.30, 0.17), vec3(0.72, 0.56, 0.34), v);
+        albedo = mix(vec3(0.55, 0.40, 0.23), vec3(0.88, 0.69, 0.42), v);
         albedo *= 0.85 + 0.3 * vnoise(g * 6.0) * uDetail;
         rough = 0.85;
       } else if (m == M_WALL) {
@@ -312,7 +312,7 @@ void main() {
         float pillow = 1.0 - dot(q, q) * 2.0;
         n = normalize(n + vec3(-q * 0.55 * (1.0 - pillow * 0.3), 0.0));
         float brushed = vnoise(vec2(g.x * 22.0, g.y * 1.5)) * uDetail;
-        albedo = vec3(0.64, 0.6, 0.84) * (0.86 + 0.2 * brushed);
+        albedo = vec3(0.55, 0.43, 0.92) * (0.86 + 0.2 * brushed); // violet alloy: keeps v1 Mesh's colour identity
         // seams between bonded plates
         float seamX = (nb.x ? 1.0 - smoothstep(0.0, 0.05 + pxCell, f.x) : 0.0) + (nb.y ? 1.0 - smoothstep(0.0, 0.05 + pxCell, 1.0 - f.x) : 0.0);
         float seamY = (nb.z ? 1.0 - smoothstep(0.0, 0.05 + pxCell, f.y) : 0.0) + (nb.w ? 1.0 - smoothstep(0.0, 0.05 + pxCell, 1.0 - f.y) : 0.0);
