@@ -97,6 +97,13 @@ v2's worker reads only its own cache and deletes a v1 cache only when it served 
 a profile that already holds the v2 preview, v1's own worker deletes the preview's offline copy;
 the preview re-caches on its next online visit.
 
+### Live preview
+gh-pages commit 2a9b2a2 adds the build of v2 7544f4e under `v2/`; the root files (v1, bff1fbb)
+are byte-for-byte unchanged (`git diff bff1fbb 2a9b2a2` touches only `v2/`). In a cloud browser on
+2026-12-16: https://error404aaron.github.io/morph/ served v1 (no immersive button, no Graphics
+menu) and https://error404aaron.github.io/morph/v2/ served v2. That browser has no WebGL 2, so v2
+ran on its Classic fallback there (the FPS pill showed no quality level).
+
 ## Known limitations
 - No GPU and no device: on-device frame rate, thermal behaviour and memory are unmeasured.
 - Neither engine is iOS Safari. WebKitGTK shares WebKit but not iOS's GPU driver, compositor,
@@ -108,7 +115,7 @@ the preview re-caches on its next online visit.
 
 ## Physical iPhone 16e acceptance checklist (v2 preview)
 In Safari on the iPhone 16e, in a **Private** tab (so v1's offline copy does not answer):
-1. Open the v2 preview address. MORPH opens with "fps · High" in the top-right pill.
+1. Open https://error404aaron.github.io/morph/v2/. MORPH opens with "fps · High" in the top-right pill.
 2. Load each experiment. Materials look distinct: violet Alloy plates with glowing joints, glassy
    Crystal branches, glowing Organic cells, fiery Heater and burning matter, pebble Feed.
 3. Pinch to zoom in on a Crystal Garden branch, pan with two fingers, then draw while zoomed: the
