@@ -799,6 +799,9 @@ async function boot(): Promise<void> {
   if (resumed) app.toast(`Resumed ${getExperiment(app.engine.experimentId).name} at tick ${app.engine.world.tick}`);
   else app.toast(getExperiment(app.engine.experimentId).hint, '', 3600);
   app.start();
+  try {
+    sessionStorage.removeItem('morph.v3.bridge'); // v3 started: a bridge retry counter is no longer needed
+  } catch {}
   if ('serviceWorker' in navigator && import.meta.env.PROD) {
     navigator.serviceWorker.register('./sw.js').catch((err) => console.warn('SW registration failed', err));
   }

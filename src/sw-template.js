@@ -1,10 +1,11 @@
-/* MORPH service worker: precache the app shell, serve cache-first, update in the background. */
+/* MORPH v3 service worker: precache the app shell, serve cache-first, update in the background. */
 const VERSION = '__VERSION__';
-// v2 caches carry their own prefix: v1 and a v2 preview can share an origin (CacheStorage is per
-// origin, not per scope) without one deleting the other's offline copy.
-const PREFIX = 'morph-v2-';
+// Each MORPH build family keeps its own cache prefix: v1, the v2 preview and v3 can share an origin
+// (CacheStorage is per origin, not per scope) without one deleting another's offline copy.
+const PREFIX = 'morph-v3-';
 const CACHE = `${PREFIX}${VERSION}`;
 const PRECACHE = __PRECACHE__;
+const SCOPE = new URL(self.registration.scope).pathname; // e.g. /morph/v3/
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -19,9 +20,9 @@ self.addEventListener('activate', (event) => {
         Promise.all(
           keys.map(async (k) => {
             if (k === CACHE) return;
-            if (k.startsWith(PREFIX)) return caches.delete(k); // older v2 build at any scope
-            // A v1 cache ('morph-<version>') is removed only when it served this same scope, i.e.
-            // when this build replaced v1 at its own address; a v1 app elsewhere on the origin keeps its copy.
+            if (k.startsWith(PREFIX)) return caches.delete(k); // an older v3 build
+            // Another MORPH build's cache is removed only when it served this very scope, i.e. when this
+            // build replaced it at its own address. Builds at other addresses keep their offline copies.
             if (k.startsWith('morph-')) {
               const hit = await (await caches.open(k)).match(self.registration.scope);
               if (hit) return caches.delete(k);
@@ -37,11 +38,13 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;
+  if (url.origin !== self.location.origin || !url.pathname.startsWith(SCOPE)) return;
   // Look only in this build's own cache, never in another MORPH build's on the same origin.
   const own = (r) => caches.open(CACHE).then((c) => c.match(r, { ignoreSearch: true }));
   if (req.mode === 'navigate') {
-    // app shell: cached index first so the app opens offline
+    // Answer only this app's own page. Any other address under the scope goes to the network, so this
+    // worker can never put its page on an address that belongs to something else (the v1 defect).
+    if (url.pathname !== SCOPE && url.pathname !== SCOPE + 'index.html') return;
     event.respondWith(own('./').then((hit) => hit || fetch(req)).catch(() => own('./')));
     return;
   }

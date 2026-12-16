@@ -123,6 +123,9 @@ export class LivingRenderer implements WorldRenderer {
   private levelApplied = -1;
   private fboScale = 1;
   private trailClear = true;
+  private ticksPerFrame = 1;
+  /** Running totals since start, for evidence (moves tracked, births, deaths, particles spawned). */
+  totals = { moves: 0, births: 0, deaths: 0, resets: 0, frames: 0 };
   packMs = 0;
   trackMs = 0;
 
@@ -388,7 +391,7 @@ export class LivingRenderer implements WorldRenderer {
           P.burst(cx, cy, 1, 4, 0.7, 0.6, 0.45, 1.0, 0.3, 6); // a metal fragment falls
         } else if (mat === M.FEED && other === M.CRYSTAL) {
           P.burst(cx, cy, 2, 2.5, 0.8, 0.55, 0.85, 1.2, 0.3, 4); // melting shards
-        } else if (other === M.EMPTY && Math.random() < 0.35) {
+        } else if (other === M.EMPTY && this.ticksPerFrame <= 2 && Math.random() < 0.35) {
           P.burst(cx, cy, 1, 1.2, 0.35, 0.7, 0.75, 0.95, 0.3);
         }
       } else if (kind === EV_DEATH) {
@@ -440,7 +443,11 @@ export class LivingRenderer implements WorldRenderer {
     const q = this.level;
     const sec = Math.min(Math.max(dt, 0), 100) / 1000;
     this.time = (this.time + sec) % 3600;
-    const reset = this.needReset || w !== this.lastWorld || w.tick < this.lastTick || w.tick - this.lastTick > 6;
+    const jump = w.tick - this.lastTick;
+    // Big jumps are loads, seeks or a resumed tab: snap. Several ticks per frame (fast speeds, slow devices)
+    // still track; the matcher reaches 3 cells and larger hand-overs snap per body.
+    const reset = this.needReset || w !== this.lastWorld || jump < 0 || jump > 48;
+    this.ticksPerFrame = jump > 0 && !reset ? jump : this.ticksPerFrame;
     this.needReset = false;
     if (reset) {
       this.particles.clear();
@@ -451,6 +458,14 @@ export class LivingRenderer implements WorldRenderer {
 
     const t0 = performance.now();
     this.tracker.update(w, sec, reset);
+    const T = this.totals;
+    T.frames++;
+    if (reset) T.resets++;
+    else {
+      T.moves += this.tracker.moves;
+      T.births += this.tracker.births;
+      T.deaths += this.tracker.deaths;
+    }
     if (!reset) this.events(w);
     this.trackMs = this.trackMs * 0.9 + (performance.now() - t0) * 0.1;
     this.pack(w);
@@ -631,6 +646,8 @@ export class LivingRenderer implements WorldRenderer {
       moves: this.tracker.moves,
       births: this.tracker.births,
       deaths: this.tracker.deaths,
+      ticksPerFrame: this.ticksPerFrame,
+      totals: { ...this.totals },
       packMs: Math.round(this.packMs * 1000) / 1000,
       trackMs: Math.round(this.trackMs * 1000) / 1000,
       trails: q.trails,
