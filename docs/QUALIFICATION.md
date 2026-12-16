@@ -69,9 +69,12 @@ Even with the CPU slowed 4x, the worst projected frame in this run (Replicator S
 - Saves are local to the device and browser profile. iOS may clear website data for web apps that go unused for several weeks; use save slots as working copies, not archives.
 - Saves are portable between devices only through the same app build (format `morph-save` version 1; future versions must migrate it).
 
+## Live deployment
+GitHub Pages serves the `gh-pages` branch (commit bff1fbb, the build of main 5d83976) at https://error404aaron.github.io/morph/. GitHub reported the deployment successful at 2026-12-16 18:46 UTC. In a cloud Chromium browser the live page loaded and ran, and a request for `sw.js` came back as the app page, which shows the service worker was installed and serving the cached app. Offline reopening was verified on the same files served from a local `/morph/` path; this environment's network blocks direct requests to github.io, so it could not be repeated against the live host.
+
 ## Physical iPhone 16e acceptance (owner step)
-Needs MORPH hosted on an HTTPS address. On the iPhone 16e, in Safari:
-1. Open the address, tap Share > Add to Home Screen, and open MORPH from the new icon. It opens full screen with no Safari bars.
+On the iPhone 16e, in Safari:
+1. Open https://error404aaron.github.io/morph/, tap Share > Add to Home Screen, and open MORPH from the new icon. It opens full screen with no Safari bars.
 2. Load each of the six experiments from the picker; each one moves within a second or two.
 3. Draw Wall and Mesh with a finger; erase and cut them. Strokes follow the finger without gaps.
 4. Use Heat on Fire Lattice and watch the lattice burn and rebuild; use Push on Avalanche.

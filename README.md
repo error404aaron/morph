@@ -5,6 +5,8 @@ growth, bonding, self-repair, replication and mutation emerge from them. MORPH i
 installable, fully offline Progressive Web App (PWA) with no accounts, no network calls
 and no cloud storage.
 
+**Try it:** https://error404aaron.github.io/morph/ (open in Safari on iPhone, then Share > Add to Home Screen).
+
 ![Six experiments after 1800 ticks](artifacts/e2e/gallery-sheet.png)
 
 ## What you can do
