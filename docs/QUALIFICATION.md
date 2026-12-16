@@ -14,7 +14,7 @@ Everything below was run in that environment; nothing here is physical iPhone ac
 | A6 | Touch and layout in real engines | PASS | Chromium 14/14 (390x844 portrait and 844x390 landscape, DPR 3, touch); WebKit 9/9 (touch pointer actions) |
 | A7 | Offline reopen and save recovery | PASS | Chromium: network set offline, page reloads from the service worker. WebKit: preview server stopped, page reloads from the service worker. Both: save slot survives reload with an exact hash match; Chromium: autosave resumes after reload |
 | A8 | Performance measured | PASS (emulated) | tables below |
-| A9 | Physical iPhone 16e acceptance | NOT DONE (owner step) | checklist at the end |
+| A9 | Physical iPhone 16e acceptance | PASS (owner-reported) | see Physical iPhone 16e result below |
 
 Unit tests: 29/29 pass (`npm test`, about 45 s).
 
@@ -72,7 +72,11 @@ Even with the CPU slowed 4x, the worst projected frame in this run (Replicator S
 ## Live deployment
 GitHub Pages serves the `gh-pages` branch (commit bff1fbb, the build of main 5d83976) at https://error404aaron.github.io/morph/. GitHub reported the deployment successful at 2026-12-16 18:46 UTC. In a cloud Chromium browser the live page loaded and ran, and a request for `sw.js` came back as the app page, which shows the service worker was installed and serving the cached app. Offline reopening was verified on the same files served from a local `/morph/` path; this environment's network blocks direct requests to github.io, so it could not be repeated against the live host.
 
-## Physical iPhone 16e acceptance (owner step)
+## Physical iPhone 16e result (owner-reported)
+On 2026-12-16 at 18:51 UTC the owner reported, after running the checklist below on his iPhone 16e against https://error404aaron.github.io/morph/: "All six passed" and "60" (frames per second on Replicator Soup and Selection Pressure).
+This is the owner's own report, not instrument-measured evidence: no device logs, frame traces or screenshots were captured, and the checklist he ran was the six-step version sent in chat (install, experiments and touch tools, frame rate, saves, offline reopen, replay and sideways layout).
+
+## Physical iPhone 16e acceptance checklist
 On the iPhone 16e, in Safari:
 1. Open https://error404aaron.github.io/morph/, tap Share > Add to Home Screen, and open MORPH from the new icon. It opens full screen with no Safari bars.
 2. Load each of the six experiments from the picker; each one moves within a second or two.
