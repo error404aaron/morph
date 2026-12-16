@@ -16,6 +16,7 @@ import { ICON } from './icons';
 
 const TICK_MS = 1000 / 60;
 const MAX_STEPS_PER_FRAME = 8;
+const PINCH_GRACE_MS = 70; // a second finger landing within this window turns a touch into a pinch
 const SPEEDS = [0.25, 0.5, 1, 2, 4];
 const DRAW_MATS = [M.FEED, M.CRYSTAL, M.MESH, M.REPLICATOR, M.WALL, M.HEATER];
 const MAT_SWATCH: Record<number, string> = {
@@ -93,6 +94,8 @@ class App {
   private touches = new Map<number, { x: number; y: number }>();
   private gesture: { cx: number; cy: number; d: number } | null = null;
   private gestureLock = false;
+  /** A single finger that has landed but not yet committed to a stroke (it may be the first of a pinch). */
+  private pendingStroke: { id: number; c: { x: number; y: number }; timer: number } | null = null;
   private root: HTMLElement;
   private toastTimer = 0;
 
@@ -539,12 +542,24 @@ class App {
       const b = pts[1];
       return { cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, d: Math.max(8, Math.hypot(a.x - b.x, a.y - b.y)) };
     };
+    const commit = (id: number) => {
+      const ps = this.pendingStroke;
+      if (!ps || ps.id !== id) return;
+      clearTimeout(ps.timer);
+      this.pendingStroke = null;
+      if (this.replay || this.gestureLock) return;
+      this.strokeCount++;
+      this.pointers.set(id, ps.c);
+      this.brushAt(ps.c.x, ps.c.y, 0, 0);
+    };
     canvas.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       canvas.setPointerCapture(e.pointerId);
       this.touches.set(e.pointerId, local(e));
       if (this.touches.size >= 2) {
-        // two fingers: pinch-zoom / pan, never draw
+        // two fingers: pinch-zoom / pan, never draw (the first finger's stroke is still pending)
+        if (this.pendingStroke) clearTimeout(this.pendingStroke.timer);
+        this.pendingStroke = null;
         this.pointers.clear();
         this.gestureLock = true;
         this.renderer.setTouch(0, 0, false);
@@ -555,11 +570,18 @@ class App {
       const p = local(e);
       const c = this.renderer.view.toCell(p.x, p.y);
       if (!c) return;
-      this.strokeCount++;
-      this.pointers.set(e.pointerId, c);
-      this.brushAt(c.x, c.y, 0, 0);
       const g = this.renderer.view.toGrid(p.x, p.y);
       this.renderer.setTouch(g.x, g.y, true);
+      if (e.pointerType !== 'touch') {
+        this.strokeCount++;
+        this.pointers.set(e.pointerId, c);
+        this.brushAt(c.x, c.y, 0, 0);
+        return;
+      }
+      // Touch: wait briefly for a second finger before committing to a stroke, so a pinch never
+      // leaves a dab of matter where the first finger landed.
+      const id = e.pointerId;
+      this.pendingStroke = { id, c, timer: window.setTimeout(() => commit(id), PINCH_GRACE_MS) };
     });
     canvas.addEventListener('pointermove', (e) => {
       if (this.touches.has(e.pointerId)) this.touches.set(e.pointerId, local(e));
@@ -573,6 +595,12 @@ class App {
         cam.pan((g.cx - this.gesture.cx) / s, (g.cy - this.gesture.cy) / s, true);
         this.gesture = g;
         return;
+      }
+      if (this.pendingStroke?.id === e.pointerId) {
+        const p0 = local(e);
+        const c0 = this.renderer.view.toCell(p0.x, p0.y);
+        const ps = this.pendingStroke.c;
+        if (c0 && (c0.x !== ps.x || c0.y !== ps.y)) commit(e.pointerId); // moved: it is a stroke
       }
       const prev = this.pointers.get(e.pointerId);
       if (!prev || this.replay) return;
@@ -594,6 +622,11 @@ class App {
       this.pointers.set(e.pointerId, c);
     });
     const end = (e: PointerEvent) => {
+      if (e.type === 'pointerup') commit(e.pointerId); // a quick tap still places matter
+      else if (this.pendingStroke?.id === e.pointerId) {
+        clearTimeout(this.pendingStroke.timer);
+        this.pendingStroke = null;
+      }
       this.pointers.delete(e.pointerId);
       this.touches.delete(e.pointerId);
       if (this.touches.size < 2) this.gesture = null;
@@ -729,3 +762,4 @@ async function boot(): Promise<void> {
 void boot();
 // keep replayLog reachable for console diagnostics
 (window as unknown as { __morphReplayLog: typeof replayLog }).__morphReplayLog = replayLog;
+(window as unknown as { __morphHash: typeof hashWorld }).__morphHash = hashWorld;

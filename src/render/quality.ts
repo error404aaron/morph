@@ -18,6 +18,8 @@ export const AUTO_START = 2; // High
 export type QualityMode = 'auto' | 0 | 1 | 2 | 3;
 
 const WINDOW = 90; // frames per evaluation
+const WINDOW_MS = 1500; // or this much measured time, whichever comes first
+const SETTLE_MS = 500; // ignore frames this long after a change (buffer reallocation, shader warm-up)
 const SLOW_MS = 20; // p90 above this = missing vsync too often
 const FAST_MS = 17.6; // p90 below this = holding 60 Hz
 const DOWN_COOLDOWN = 2000;
@@ -31,7 +33,8 @@ export class QualityController {
   private buf: number[] = [];
   private lastChange = 0;
   private failedAt = new Map<number, number>();
-  private settle = 0; // frames to ignore after a change (buffer reallocation, shader warm-up)
+  private bufMs = 0;
+  private settleUntil = 0;
 
   constructor(start = AUTO_START) {
     this.level = start;
@@ -40,6 +43,7 @@ export class QualityController {
   setMode(m: QualityMode, now = 0): void {
     this.mode = m;
     this.buf = [];
+    this.bufMs = 0;
     this.lastChange = now;
     if (m !== 'auto') this.level = m;
     else this.level = Math.min(this.level, AUTO_START);
@@ -48,19 +52,23 @@ export class QualityController {
   /** Feed one frame interval. Returns true when the level changed. */
   sample(dt: number, now: number): boolean {
     if (this.mode !== 'auto') return false;
-    if (dt > 100) {
-      // tab switch, GC pause or the first frame: not representative
+    if (dt > 1000) {
+      // tab switch or the first frame after a pause: not representative
       this.buf = [];
+      this.bufMs = 0;
       return false;
     }
-    if (this.settle > 0) {
-      this.settle--;
-      return false;
-    }
-    this.buf.push(dt);
-    if (this.buf.length < WINDOW) return false;
+    if (now < this.settleUntil) return false;
+    // A slow device must still be measured: clamp long frames rather than drop them. An isolated
+    // GC hitch stays under the 90th percentile; sustained slow frames do not.
+    const v = Math.min(dt, 250);
+    this.buf.push(v);
+    this.bufMs += v;
+    // Evaluate every WINDOW frames, or every WINDOW_MS on a device too slow to reach WINDOW quickly.
+    if (this.buf.length < WINDOW && !(this.bufMs >= WINDOW_MS && this.buf.length >= 10)) return false;
     const s = this.buf.slice().sort((a, b) => a - b);
     this.buf = [];
+    this.bufMs = 0;
     const p90 = s[Math.floor(s.length * 0.9)];
     const since = now - this.lastChange;
     if (p90 > SLOW_MS && this.level > 0 && since > DOWN_COOLDOWN) {
@@ -79,7 +87,7 @@ export class QualityController {
     if (this.changes.length > 20) this.changes.shift();
     this.level = to;
     this.lastChange = now;
-    this.settle = 30;
+    this.settleUntil = now + SETTLE_MS;
     return true;
   }
 

@@ -68,14 +68,21 @@ describe('adaptive quality', () => {
     };
     run(16.7, 300);
     expect(q.level).toBe(AUTO_START);
-    run(33.3, 95); // one evaluation window of missed frames: one step down
+    run(33.3, 45); // about one evaluation window (1.5 s) of missed frames: one step down
     expect(q.level).toBe(AUTO_START - 1);
     run(16.7, 600); // ~10 s stable: upgrade is blocked for 30 s after a failure
     expect(q.level).toBe(AUTO_START - 1);
     run(16.7, 1500); // > 30 s later
     expect(q.level).toBe(AUTO_START);
-    run(500, 50); // hitches over 100 ms are ignored
+    for (let k = 0; k < 20; k++) {
+      run(16.7, 19);
+      run(500, 1); // an isolated GC hitch (5% of frames) is not a reason to drop quality
+    }
     expect(q.level).toBe(AUTO_START);
+    run(150, 15); // sustained very slow frames are measured, not ignored: one step down within ~2 s
+    expect(q.level).toBe(AUTO_START - 1);
+    run(5000, 1); // a tab switch is ignored
+    expect(q.level).toBe(AUTO_START - 1);
   });
   it('manual modes are fixed', () => {
     const q = new QualityController();

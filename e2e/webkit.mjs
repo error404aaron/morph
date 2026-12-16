@@ -64,6 +64,7 @@ await R.check('app loads without errors', async () => {
   await js('window.__errs = []; return 1');
   await wd('POST', `${S}/url`, { url: BASE });
   await waitFor('return !!(window.__morph && window.__morph.debug().tick > 30)');
+  await js("window.__errs = []; addEventListener('error', (e) => window.__errs.push(String(e.message))); addEventListener('unhandledrejection', (e) => window.__errs.push(String(e.reason))); return 1");
   const vp = await js('return [innerWidth, innerHeight, devicePixelRatio, navigator.userAgent]');
   R.meta.viewport = vp;
   assert((await wd('GET', `${S}/title`)) === 'MORPH', 'title');
@@ -131,7 +132,7 @@ await R.check('pause, single step, speed and reset controls', async () => {
   const r = await dbg();
   assert(r.tick === 0 && r.logLength === 0, 'reset');
   await tap('#play-btn');
-  await sleep(500);
+  await waitFor('return window.__morph.debug().tick > 10', 5000).catch(() => {});
   assert((await dbg()).tick > 10, 'resume');
   return true;
 });
@@ -188,6 +189,88 @@ await R.check('reopens offline from the service worker (server stopped)', async 
   return { tick: d.tick, experiment: d.experiment };
 });
 
+
+// ---------------- v2 graphics checks ----------------
+await R.check('v2: renderer starts (WebGL 2 where available, Classic otherwise) with no errors', async () => {
+  const d = await dbg();
+  const info = await js(`const c = document.createElement('canvas'); const g = c.getContext('webgl2');
+    let r = null; if (g) { const e = g.getExtension('WEBGL_debug_renderer_info'); r = e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : g.getParameter(g.RENDERER); }
+    return { webgl2: !!g, gpu: r, ua: navigator.userAgent }`);
+  R.meta.webgl2 = info;
+  assert(d.render.renderer === (info.webgl2 ? 'gl' : 'classic'), `renderer ${d.render.renderer} but webgl2=${info.webgl2}`);
+  // (re)install the error listener: the offline check reloaded the page
+  await js("window.__errs = []; addEventListener('error', (e) => window.__errs.push(String(e.message))); addEventListener('unhandledrejection', (e) => window.__errs.push(String(e.reason))); return 1");
+  return { render: d.render, ...info };
+});
+
+await R.check('v2: rendering never changes the simulation (real frames vs headless replay)', async () => {
+  const out = {};
+  for (const id of ['fire-lattice', 'replicator-soup']) {
+    await js('const a = window.__morph; a.loadExperiment(arguments[0], 1); a.speedIdx = 4; a.playing = true; return 1', id);
+    await sleep(500);
+    await waitFor('return window.__morph.debug().tick > 300', 30000).catch(() => {});
+    const r = await js(`const a = window.__morph; a.playing = false; a.speedIdx = 2; a.engine.flush();
+      const w = window.__morphReplayLog(a.engine.base, a.engine.log, a.engine.world.tick);
+      return { tick: a.engine.world.tick, live: a.engine.hash(), replay: window.__morphHash(w), renderer: a.renderer.kind }`);
+    assert(r.tick > 100, 'too few ticks: ' + r.tick);
+    assert(r.live === r.replay, `${id}: live ${r.live} != replay ${r.replay}`);
+    out[id] = r;
+  }
+  await js('window.__morph.playing = true; window.__morph.syncControls(); return 1');
+  return out;
+});
+
+await R.check('v2: zoom maps drawing to the cell under the pointer', async () => {
+  await js(`const a = window.__morph; a.loadExperiment('avalanche', 1); a.playing = false; a.syncControls();
+    const cam = a.renderer.view.camera; cam.zoomAt(3, 64, 88, true); return 1`);
+  await sleep(200);
+  await tap('[data-tool="draw"]');
+  await tap('[data-mat="1"]');
+  const d = await dbg();
+  assert(d.zoom > 2.9, 'zoom not applied: ' + d.zoom);
+  const target = { x: 66, y: 86 };
+  const p = cellToCss(d.rect, target.x, target.y);
+  await gesture([p, [p[0] + 1, p[1]]]);
+  await sleep(200);
+  const t = await js('window.__morph.engine.flush(); return window.__morph.engine.world.type[arguments[0].y * 128 + arguments[0].x]', target);
+  assert(t === 1, `cell under the pointer is ${t}, expected wall`);
+  await shot('v2-zoomed');
+  await js('window.__morph.renderer.view.camera.reset(true); window.__morph.playing = true; window.__morph.syncControls(); return 1');
+  return { zoom: d.zoom, target };
+});
+
+await R.check('v2: renderer and quality settings switch live', async () => {
+  const sizes = {};
+  for (const q of [0, 2]) {
+    await js('window.__morph.setQuality(arguments[0]); return 1', q);
+    await sleep(300);
+    sizes[q] = (await dbg()).render.buffer ?? null;
+  }
+  await js("window.__morph.setQuality('auto'); window.__morph.switchRenderer('classic', false); return 1");
+  await sleep(300);
+  const c = await dbg();
+  assert(c.render.renderer === 'classic', 'did not switch to classic');
+  await waitFor(`return window.__morph.debug().tick > ${c.tick + 5}`, 5000);
+  await js("window.__morph.switchRenderer('enhanced', false); return 1");
+  await sleep(300);
+  const g = await dbg();
+  if (R.meta.webgl2?.webgl2) assert(g.render.renderer === 'gl', 'did not switch back to enhanced');
+  return { buffers: sizes, back: g.render.renderer };
+});
+
+await R.check('v2: immersive view hides the controls and restores them', async () => {
+  await tap('#immersive-btn');
+  await waitFor("return getComputedStyle(document.getElementById('dock')).opacity === '0'", 3000).catch(() => {});
+  const op = await js("return getComputedStyle(document.getElementById('dock')).opacity");
+  assert(op === '0', 'dock still visible: ' + op);
+  await shot('v2-immersive');
+  await tap('#exit-immersive');
+  await waitFor("return getComputedStyle(document.getElementById('dock')).opacity === '1'", 3000);
+  const errs = await js('return window.__errs || []');
+  assert(errs.length === 0, 'page errors during the v2 checks: ' + errs.join('; '));
+  return true;
+});
+
 await R.check('performance at 1x speed', async () => {
   const out = {};
   for (const id of EXPERIMENT_IDS) {
@@ -200,7 +283,7 @@ await R.check('performance at 1x speed', async () => {
     const fps = 1000 / d.frameP50;
     const tps = (d.tick - t0) / 4;
     const msPerTick = d.stepMs / Math.max(1, tps / fps);
-    out[id] = { fps: +fps.toFixed(1), frameP95ms: +d.frameP95.toFixed(1), ticksPerSec: +tps.toFixed(1), msPerTick: +msPerTick.toFixed(2), drawMs: +d.drawMs.toFixed(2), projected60HzFrameMs: +(msPerTick + d.drawMs).toFixed(2) };
+    out[id] = { fps: +fps.toFixed(1), frameP95ms: +d.frameP95.toFixed(1), ticksPerSec: +tps.toFixed(1), msPerTick: +msPerTick.toFixed(2), drawMs: +d.drawMs.toFixed(2), projected60HzFrameMs: +(msPerTick + d.drawMs).toFixed(2), renderer: d.render.renderer, quality: d.render.quality ?? null };
   }
   R.meta.perf = out;
   return out;

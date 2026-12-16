@@ -28,6 +28,9 @@ async function touchDrag(points) {
   }
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 }
+// Wait for the sim to pass a tick. Under SwiftShader (software GPU) frames can be slow on this
+// shared machine; these checks are about correctness, so they wait for ticks rather than time.
+const waitTick = (t, timeout = 20000) => page.waitForFunction((x) => window.__morph.debug().tick > x, t, { timeout });
 const cellToCss = (rect, cx, cy) => [rect.x + (cx + 0.5) * rect.scale, rect.y + (cy + 0.5) * rect.scale];
 
 await R.check('app loads without errors', async () => {
@@ -88,10 +91,12 @@ await R.check('touch drawing places matter, erase removes it', async () => {
   assert(!d0.playing && d0.tool === 'draw' && d0.mat === 1, 'wall draw not selected');
   const pts = [];
   for (let x = 30; x <= 100; x += 3) pts.push(cellToCss(d0.rect, x, 120));
+  await page.evaluate(() => { window.__ev = []; for (const t of ['pointerdown', 'pointerup', 'pointercancel']) document.addEventListener(t, (e) => window.__ev.push(t + ':' + e.pointerId + ':' + (e.target.id || e.target.className)), true); });
   await touchDrag(pts);
   await page.waitForTimeout(100);
   const d1 = await dbg();
-  assert(d1.counts.Wall > d0.counts.Wall + 60, `wall count ${d0.counts.Wall} -> ${d1.counts.Wall}`);
+  const ev = await page.evaluate(() => ({ ev: window.__ev.slice(0, 6), t: window.__morph.touches.size, lock: window.__morph.gestureLock, p: window.__morph.pointers.size }));
+  assert(d1.counts.Wall > d0.counts.Wall + 60, `wall count ${d0.counts.Wall} -> ${d1.counts.Wall} ${JSON.stringify(ev)}`);
   assert(d1.logLength > d0.logLength, 'input not logged');
   await page.locator('[data-tool="erase"]').tap();
   await touchDrag(pts);
@@ -130,7 +135,7 @@ await R.check('pause, single step, speed and reset controls', async () => {
   const r = await dbg();
   assert(r.tick === 0 && r.logLength === 0, 'reset did not restore tick 0');
   await page.locator('#play-btn').tap();
-  await page.waitForTimeout(500);
+  await waitTick(10, 5000).catch(() => {});
   assert((await dbg()).tick > 10, 'did not resume');
   return { speeds };
 });
@@ -219,12 +224,146 @@ async function measure(label, throttle) {
     const tps = (d.tick - t0) / 4;
     const msPerTick = d.stepMs / Math.max(1, tps / fps);
     // projected cost of one 60 Hz frame (one tick + one draw) against the 16.7 ms budget
-    out[id] = { fps: +fps.toFixed(1), frameP95ms: +d.frameP95.toFixed(1), ticksPerSec: +tps.toFixed(1), msPerTick: +msPerTick.toFixed(2), drawMs: +d.drawMs.toFixed(2), projected60HzFrameMs: +(msPerTick + d.drawMs).toFixed(2) };
+    out[id] = { fps: +fps.toFixed(1), frameP95ms: +d.frameP95.toFixed(1), ticksPerSec: +tps.toFixed(1), msPerTick: +msPerTick.toFixed(2), drawMs: +d.drawMs.toFixed(2), projected60HzFrameMs: +(msPerTick + d.drawMs).toFixed(2), quality: d.render.quality ?? null, buffer: d.render.buffer ?? null };
   }
   if (throttle > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
   R.meta[label] = out;
   return out;
 }
+
+// ---------------- v2 graphics checks ----------------
+await R.check('v2: WebGL 2 renderer is active by default with no errors', async () => {
+  const d = await dbg();
+  assert(d.render.renderer === 'gl', 'renderer is ' + d.render.renderer);
+  const info = await page.evaluate(() => {
+    const c = document.getElementById('world');
+    const g = c.getContext('webgl2');
+    return { webgl2: !!g, w: c.width, h: c.height };
+  });
+  assert(info.webgl2, 'no webgl2 context on the canvas');
+  assert(errors.length === 0, 'errors: ' + errors.join('; '));
+  return { render: d.render, canvas: info };
+});
+
+await R.check('v2: rendering never changes the simulation (real frames vs headless replay)', async () => {
+  const out = {};
+  for (const id of ['fire-lattice', 'replicator-soup']) {
+    await page.evaluate((x) => { const a = window.__morph; a.loadExperiment(x, 1); a.speedIdx = 4; a.playing = true; }, id);
+    await page.waitForTimeout(500);
+    await waitTick(300, 30000).catch(() => {}); // real rAF frames: GL renderer draws every frame
+    const r = await page.evaluate(() => {
+      const a = window.__morph;
+      a.playing = false;
+      a.speedIdx = 2;
+      a.engine.flush();
+      const w = window.__morphReplayLog(a.engine.base, a.engine.log, a.engine.world.tick);
+      return { tick: a.engine.world.tick, live: a.engine.hash(), replay: window.__morphHash(w) };
+    });
+    assert(r.tick > 100, 'too few ticks: ' + r.tick);
+    assert(r.live === r.replay, `${id}: live ${r.live} != replay ${r.replay}`);
+    out[id] = r;
+  }
+  await page.evaluate(() => { window.__morph.playing = true; window.__morph.syncControls(); });
+  return out;
+});
+
+await R.check('v2: pinch zooms and pans without drawing; drawing maps correctly while zoomed', async () => {
+  await page.evaluate(() => { const a = window.__morph; a.loadExperiment('avalanche', 1); a.playing = false; a.syncControls(); });
+  await page.waitForTimeout(200);
+  const d0 = await dbg();
+  const cx = d0.rect.x + d0.rect.w / 2, cy = d0.rect.y + d0.rect.h / 2;
+  await page.waitForTimeout(120);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: cx - 30, y: cy, id: 1 }, { x: cx + 30, y: cy, id: 2 }] });
+  for (let k = 1; k <= 10; k++) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: cx - 30 - k * 9, y: cy - k * 2, id: 1 }, { x: cx + 30 + k * 9, y: cy - k * 2, id: 2 }] });
+    await page.waitForTimeout(16);
+  }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.waitForTimeout(150);
+  const d1 = await dbg();
+  assert(d1.zoom > 2, 'pinch did not zoom: ' + d1.zoom);
+  assert(d1.logLength === d0.logLength, 'pinch drew matter');
+  assert(await page.locator('#zoom-reset').isVisible(), 'reset-zoom button not shown');
+  // draw a wall at a chosen cell while zoomed
+  await page.locator('[data-mat="1"]').tap();
+  const target = { x: 66, y: 86 };
+  const p = cellToCss(d1.rect, target.x, target.y);
+  await touchDrag([p, [p[0] + 1, p[1]]]);
+  await page.waitForTimeout(120);
+  await page.evaluate(() => window.__morph.engine.flush());
+  const t = await page.evaluate((c) => window.__morph.engine.world.type[c.y * 128 + c.x], target);
+  assert(t === 1, `cell under the finger is ${t}, expected wall`);
+  await page.screenshot({ path: `${OUT}chromium-v2-zoomed.png` });
+  await page.locator('#zoom-reset').tap();
+  await page.waitForTimeout(900);
+  const d2 = await dbg();
+  assert(Math.abs(d2.zoom - 1) < 0.01, 'zoom not reset: ' + d2.zoom);
+  assert(Math.abs(d2.rect.x - d0.rect.x) < 0.5 && Math.abs(d2.rect.scale - d0.rect.scale) < 1e-6, 'view not restored');
+  await page.evaluate(() => { window.__morph.playing = true; window.__morph.syncControls(); });
+  return { zoom: d1.zoom, drawnCell: target };
+});
+
+await R.check('v2: renderer and quality settings switch live; Classic still renders v1', async () => {
+  const sizes = {};
+  for (const q of [0, 1, 2, 3]) {
+    await page.evaluate((x) => window.__morph.setQuality(x), q);
+    await page.waitForTimeout(300);
+    sizes[q] = (await dbg()).render.buffer;
+  }
+  assert(sizes[0][0] < sizes[2][0] && sizes[2][0] <= sizes[3][0], 'quality levels did not change the buffer: ' + JSON.stringify(sizes));
+  await page.evaluate(() => window.__morph.setQuality('auto'));
+  await page.locator('#menu-btn').tap();
+  await page.waitForTimeout(350);
+  await page.locator('#rend [data-r="classic"]').tap();
+  await page.waitForTimeout(300);
+  const c = await dbg();
+  assert(c.render.renderer === 'classic', 'did not switch to classic');
+  const t0 = c.tick;
+  await waitTick(t0 + 5, 5000).catch(() => {});
+  assert((await dbg()).tick > t0, 'sim stalled after switch');
+  await page.locator('#rend [data-r="enhanced"]').tap();
+  await page.waitForTimeout(300);
+  const g = await dbg();
+  assert(g.render.renderer === 'gl', 'did not switch back to enhanced');
+  await page.locator('#scrim').tap({ position: { x: 20, y: 20 } });
+  await page.waitForTimeout(300);
+  assert(errors.length === 0, 'errors: ' + errors.join('; '));
+  return { buffers: sizes };
+});
+
+await R.check('v2: immersive view hides the controls and restores them', async () => {
+  await page.evaluate(() => window.__morph.closeSheets()); // independent of the previous check's outcome
+  await page.waitForTimeout(300);
+  await page.locator('#immersive-btn').tap();
+  await page.waitForFunction(() => getComputedStyle(document.getElementById('dock')).opacity === '0', null, { timeout: 3000 }).catch(() => {});
+  const dockOpacity = await page.$eval('#dock', (e) => getComputedStyle(e).opacity);
+  assert(await page.evaluate(() => document.body.classList.contains('immersive')), 'immersive class not set');
+  const d = await dbg();
+  assert(dockOpacity === '0', 'dock still visible: opacity ' + dockOpacity);
+  assert(d.rect.h > 800 || d.rect.w >= 389, 'grid did not grow: ' + JSON.stringify(d.rect));
+  await page.screenshot({ path: `${OUT}chromium-v2-immersive.png` });
+  await page.locator('#exit-immersive').tap();
+  await page.waitForFunction(() => getComputedStyle(document.getElementById('dock')).opacity === '1', null, { timeout: 3000 }).catch(() => {});
+  assert((await page.$eval('#dock', (e) => getComputedStyle(e).opacity)) === '1', 'dock not restored');
+  return { immersiveRect: d.rect };
+});
+
+await R.check('v2: losing the GPU context falls back to Classic and keeps running', async () => {
+  await page.evaluate(() => { const a = window.__morph; a.setImmersive(false); if (a.renderer.kind !== 'gl') a.switchRenderer('enhanced', false); });
+  await page.waitForTimeout(300);
+  const before = await dbg();
+  await page.evaluate(() => window.__morph.renderer.canvas.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
+  await page.waitForTimeout(600);
+  const after = await dbg();
+  assert(after.render.renderer === 'classic', 'no fallback: ' + after.render.renderer);
+  assert(after.tick > before.tick, 'sim stopped');
+  errors.length = 0; // the context-loss warning itself is expected
+  await page.evaluate(() => window.__morph.switchRenderer('enhanced', false));
+  await page.waitForTimeout(300);
+  assert((await dbg()).render.renderer === 'gl', 'enhanced renderer did not come back');
+  return { before: before.tick, after: after.tick };
+});
+
 await R.check('landscape 844x390: controls move to the side, grid stays clear of them', async () => {
   await page.setViewportSize({ width: 844, height: 390 });
   await page.waitForTimeout(400);
@@ -243,8 +382,11 @@ await R.check('landscape 844x390: controls move to the side, grid stays clear of
   return { landscape: { rect: d.rect, dock }, portraitRestored: p.rect };
 });
 
-await R.check('performance at 1x speed (no throttle)', () => measure('perfNoThrottle', 1));
-await R.check('performance at 1x speed with 4x CPU throttle', () => measure('perf4xThrottle', 4));
+await R.check('performance, Enhanced (WebGL 2 on SwiftShader), no throttle', () => measure('perfGL', 1));
+await R.check('performance, Enhanced (WebGL 2 on SwiftShader), 4x CPU throttle', () => measure('perfGL4x', 4));
+await page.evaluate(() => window.__morph.switchRenderer('classic', false));
+await R.check('performance, Classic (v1 renderer), no throttle', () => measure('perfClassic', 1));
+await R.check('performance, Classic (v1 renderer), 4x CPU throttle', () => measure('perfClassic4x', 4));
 
 await browser.close();
 server.stop();
