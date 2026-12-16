@@ -1,0 +1,103 @@
+import { M } from './materials';
+import { chance } from './rng';
+import type { Params, World } from './world';
+
+export type Tool = 'draw' | 'erase' | 'cut' | 'heat' | 'cool' | 'push';
+
+export interface BrushInput {
+  k: 'brush';
+  t: number; // tick at which it applies (before stepping that tick)
+  tool: Tool;
+  mat?: number;
+  gene?: number;
+  x: number;
+  y: number;
+  r: number;
+  dx?: number;
+  dy?: number;
+}
+export interface ParamInput {
+  k: 'param';
+  t: number;
+  key: keyof Params;
+  value: number;
+}
+export type Input = BrushInput | ParamInput;
+
+export function applyInput(w: World, inp: Input): void {
+  if (inp.k === 'param') {
+    applyParam(w, inp.key, inp.value);
+    return;
+  }
+  const r = Math.max(0, Math.min(8, inp.r | 0));
+  const r2 = r * r + r; // rounder discs
+  const cx = inp.x | 0;
+  const cy = inp.y | 0;
+  for (let oy = -r; oy <= r; oy++) {
+    for (let ox = -r; ox <= r; ox++) {
+      if (ox * ox + oy * oy > r2) continue;
+      const x = cx + ox;
+      const y = cy + oy;
+      if (x < 0 || y < 0 || x >= w.w || y >= w.h) continue;
+      brushCell(w, inp, y * w.w + x);
+    }
+  }
+}
+
+function applyParam(w: World, key: keyof Params, value: number): void {
+  const p = w.params;
+  if (key === 'gx' || key === 'gy') p[key] = value > 0 ? 1 : value < 0 ? -1 : 0;
+  else if (key === 'mutation') p.mutation = Math.max(0, Math.min(1000, Math.round(value)));
+  else if (key === 'ambient') p.ambient = Math.max(0, Math.min(1, Math.fround(value)));
+}
+
+function clearCell(w: World, i: number): void {
+  w.type[i] = M.EMPTY;
+  w.energy[i] = 0;
+  w.gene[i] = 0;
+  w.age[i] = 0;
+}
+
+export function placeCell(w: World, i: number, mat: number, gene = 0): void {
+  w.type[i] = mat;
+  w.gene[i] = gene & 255;
+  w.age[i] = 0;
+  w.energy[i] = mat === M.MESH ? 60 : mat === M.REPLICATOR ? 40 : 0;
+  w.blue[i] = mat === M.MESH ? M.MESH : 0;
+}
+
+function brushCell(w: World, inp: BrushInput, i: number): void {
+  switch (inp.tool) {
+    case 'draw': {
+      const mat = inp.mat ?? M.FEED;
+      const cur = w.type[i];
+      if (mat === M.FEED) {
+        // feed is sprayed at 50% density so it reads as granular matter
+        if (cur === M.EMPTY && chance(w.rng, 32768)) placeCell(w, i, mat);
+      } else if (cur === M.EMPTY || cur === M.FEED || mat === M.WALL || mat === M.HEATER) {
+        placeCell(w, i, mat, inp.gene ?? 0);
+      }
+      break;
+    }
+    case 'erase':
+      clearCell(w, i);
+      w.blue[i] = 0;
+      break;
+    case 'cut':
+      if (w.type[i] !== M.WALL && w.type[i] !== M.HEATER) clearCell(w, i);
+      break;
+    case 'heat':
+      w.temp[i] = Math.min(1, w.temp[i] + 0.35);
+      break;
+    case 'cool':
+      w.temp[i] = Math.max(0, w.temp[i] - 0.35);
+      break;
+    case 'push': {
+      const dx = Math.sign(inp.dx ?? 0);
+      const dy = Math.sign(inp.dy ?? 0);
+      w.fx[i] = dx * 6;
+      w.fy[i] = dy * 6;
+      break;
+    }
+  }
+}
