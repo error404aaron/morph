@@ -9,6 +9,7 @@ import { cloneWorld, countMaterial, copyInto, type World } from '../sim/world';
 import { makeSave, encodeSave, decodeSave } from '../sim/serialize';
 import { ClassicRenderer, replicatorRGB } from './classicRenderer';
 import { GLRenderer } from '../render/glRenderer';
+import { LivingRenderer, V3_LEVELS } from '../render/v3/livingRenderer';
 import { QualityController, LEVELS, type QualityMode } from '../render/quality';
 import type { WorldRenderer } from '../render/types';
 import { putSave, getSave, listSaves, deleteSave, requestPersistence, type SaveMeta } from './storage';
@@ -27,7 +28,9 @@ const MAT_SWATCH: Record<number, string> = {
   [M.WALL]: 'linear-gradient(160deg, #5c6478, #2a3040)',
   [M.HEATER]: 'radial-gradient(circle at 50% 50%, #fff3c0 0 10%, #ff9a30 35%, #ff2d55 100%)',
 };
-type RendererPref = 'enhanced' | 'classic';
+type RendererPref = 'living' | 'enhanced' | 'classic';
+const RESTORE_WAIT_MS = 2500;
+const MAX_REBUILDS = 2;
 const PREF_RENDERER = 'morph.renderer';
 const PREF_QUALITY = 'morph.quality';
 function readPref(key: string): string | null {
@@ -72,7 +75,9 @@ class App {
   engine: Engine;
   renderer: WorldRenderer;
   quality = new QualityController();
-  rendererPref: RendererPref = 'enhanced';
+  rendererPref: RendererPref = 'living';
+  private rebuilds = 0;
+  private restoreTimer = 0;
   rendererNote = '';
   immersive = false;
   tool: Tool = 'draw';
@@ -105,7 +110,7 @@ class App {
     this.engine = new Engine(EXPERIMENTS[0].id, 1);
     const params = new URLSearchParams(location.search);
     const rp = params.get('renderer');
-    this.rendererPref = rp === 'classic' ? 'classic' : rp === 'gl' || rp === 'enhanced' ? 'enhanced' : readPref(PREF_RENDERER) === 'classic' ? 'classic' : 'enhanced';
+    this.rendererPref = parseRendererPref(rp) ?? parseRendererPref(readPref(PREF_RENDERER)) ?? 'living';
     const qp = params.get('quality') ?? readPref(PREF_QUALITY) ?? 'auto';
     this.quality.setMode(qp === 'auto' || !/^[0-3]$/.test(qp) ? 'auto' : (Number(qp) as QualityMode));
     this.renderer = this.makeRenderer(this.rendererPref);
@@ -129,7 +134,24 @@ class App {
     const { w, h: gh } = this.engine.world;
     let r: WorldRenderer;
     this.rendererNote = '';
-    if (pref === 'enhanced') {
+    if (pref === 'living') {
+      try {
+        const g = new LivingRenderer(canvas, w, gh, this.quality);
+        g.onLost = () => this.onLivingLost(g);
+        g.onRestored = () => {
+          window.clearTimeout(this.restoreTimer);
+          this.rendererNote = '';
+          this.syncMenu();
+        };
+        r = g;
+      } catch (err) {
+        console.warn('v3 renderer unavailable, using Classic', err);
+        this.rendererNote = 'Living graphics need WebGL 2; using Classic.';
+        const c2 = h('<canvas id="world" aria-label="Simulation canvas"></canvas>') as HTMLCanvasElement;
+        canvas.replaceWith(c2);
+        r = new ClassicRenderer(c2, w, gh);
+      }
+    } else if (pref === 'enhanced') {
       try {
         const g = new GLRenderer(canvas, w, gh, this.quality);
         g.onLost = () => {
@@ -156,6 +178,27 @@ class App {
     }
     this.bindCanvas(r.canvas);
     return r;
+  }
+
+  /**
+   * The GPU context went away (background tab, memory pressure, driver reset). Give the browser a moment
+   * to restore it; if it does not, build a fresh renderer on a new canvas; after repeated failure fall back
+   * to Classic so the simulation is never left without a picture. The simulation itself is unaffected.
+   */
+  private onLivingLost(g: LivingRenderer): void {
+    window.clearTimeout(this.restoreTimer);
+    this.restoreTimer = window.setTimeout(() => {
+      if (this.renderer !== g || !g.lost) return;
+      if (this.rebuilds < MAX_REBUILDS) {
+        this.rebuilds++;
+        this.rendererNote = '';
+        this.switchRenderer('living', false);
+      } else {
+        this.rendererNote = 'Graphics context lost; switched to Classic.';
+        this.switchRenderer('classic', false);
+        this.toast(this.rendererNote, 'err', 4000);
+      }
+    }, RESTORE_WAIT_MS);
   }
 
   switchRenderer(pref: RendererPref, persist = true): void {
@@ -290,7 +333,7 @@ class App {
       <input class="range" id="mut" type="range" min="0" max="200" step="5" aria-label="Mutation rate per thousand" />
       <h3>Graphics</h3>
       <div class="seg" id="rend">
-        <button data-r="enhanced">Enhanced</button><button data-r="classic">Classic</button>
+        <button data-r="living">Living</button><button data-r="enhanced">v2</button><button data-r="classic">Classic</button>
       </div>
       <div class="seg" id="qual">
         <button data-q="auto">Auto</button>${LEVELS.map((l, i) => `<button data-q="${i}">${l.name}</button>`).join('')}
@@ -376,13 +419,15 @@ class App {
     ($('#mut') as HTMLInputElement).value = String(p.mutation);
     $('#mut-val').textContent = `(${(p.mutation / 10).toFixed(1)}%)`;
     $('#heat-view').setAttribute('aria-checked', String(this.renderer.heatView));
-    const gl = this.renderer.kind === 'gl';
-    document.querySelectorAll<HTMLElement>('#rend [data-r]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.r === (gl ? 'enhanced' : 'classic'))));
+    const kind = this.renderer.kind;
+    const gl = kind !== 'classic';
+    const active = kind === 'living' ? 'living' : kind === 'gl' ? 'enhanced' : 'classic';
+    document.querySelectorAll<HTMLElement>('#rend [data-r]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.r === active)));
     document.querySelectorAll<HTMLElement>('#qual [data-q]').forEach((b) => {
       b.setAttribute('aria-pressed', String(b.dataset.q === String(this.quality.mode)));
       (b as HTMLButtonElement).disabled = !gl;
     });
-    $('#gfx-note').textContent = this.rendererNote || (gl ? `WebGL 2 · ${LEVELS[this.quality.level].name}${this.quality.mode === 'auto' ? ' (auto)' : ''}` : 'Canvas 2D (v1 look)');
+    $('#gfx-note').textContent = this.rendererNote || (gl ? `${kind === 'living' ? 'Living matter engine' : 'WebGL 2'} · ${(kind === 'living' ? V3_LEVELS : LEVELS)[this.quality.level].name}${this.quality.mode === 'auto' ? ' (auto)' : ''}` : 'Canvas 2D (v1 look)');
     const sw = 'serviceWorker' in navigator ? (navigator.serviceWorker.controller ? 'Available offline.' : 'Offline cache not active yet.') : 'Offline mode not supported here.';
     $('#about').textContent = `v${__APP_VERSION__} · seed ${this.engine.seed} · ${sw}`;
   }
@@ -709,7 +754,7 @@ class App {
     this.fps = this.fps * 0.95 + (1000 / Math.max(dt, 1)) * 0.05;
     if ((this.engine.world.tick & 15) === 0 || !this.playing) {
       $('#st-a').textContent = `tick ${this.engine.world.tick}`;
-      $('#st-b').textContent = this.renderer.kind === 'gl' ? `${this.fps.toFixed(0)} fps · ${this.quality.current.name}` : `${this.fps.toFixed(0)} fps`;
+      $('#st-b').textContent = this.renderer.kind !== 'classic' ? `${this.fps.toFixed(0)} fps · ${this.quality.current.name}` : `${this.fps.toFixed(0)} fps`;
     }
     requestAnimationFrame(this.frame);
   };
@@ -763,3 +808,10 @@ void boot();
 // keep replayLog reachable for console diagnostics
 (window as unknown as { __morphReplayLog: typeof replayLog }).__morphReplayLog = replayLog;
 (window as unknown as { __morphHash: typeof hashWorld }).__morphHash = hashWorld;
+
+function parseRendererPref(v: string | null | undefined): RendererPref | null {
+  if (v === 'living' || v === 'v3') return 'living';
+  if (v === 'enhanced' || v === 'gl' || v === 'v2') return 'enhanced';
+  if (v === 'classic') return 'classic';
+  return null;
+}

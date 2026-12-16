@@ -3,25 +3,39 @@
  * so it cannot affect determinism. Positions are in grid units.
  */
 export const P_STRIDE = 7; // x, y, r, g, b, life, size
-const MAX = 1200;
 
+/** Structure-of-arrays pool, allocated once (the PULSAR LIVE pattern): no per-frame allocation. */
 export class Particles {
-  readonly data = new Float32Array(MAX * P_STRIDE);
-  private vx = new Float32Array(MAX);
-  private vy = new Float32Array(MAX);
-  private life = new Float32Array(MAX);
-  private maxLife = new Float32Array(MAX);
-  private drag = new Float32Array(MAX);
-  private grav = new Float32Array(MAX);
-  private col = new Float32Array(MAX * 3);
-  private size = new Float32Array(MAX);
-  private x = new Float32Array(MAX);
-  private y = new Float32Array(MAX);
+  readonly data: Float32Array;
+  private vx: Float32Array;
+  private vy: Float32Array;
+  private life: Float32Array;
+  private maxLife: Float32Array;
+  private drag: Float32Array;
+  private grav: Float32Array;
+  private col: Float32Array;
+  private size: Float32Array;
+  private x: Float32Array;
+  private y: Float32Array;
   count = 0;
   cap = 600;
 
+  constructor(readonly max = 1200) {
+    this.data = new Float32Array(max * P_STRIDE);
+    this.vx = new Float32Array(max);
+    this.vy = new Float32Array(max);
+    this.life = new Float32Array(max);
+    this.maxLife = new Float32Array(max);
+    this.drag = new Float32Array(max);
+    this.grav = new Float32Array(max);
+    this.col = new Float32Array(max * 3);
+    this.size = new Float32Array(max);
+    this.x = new Float32Array(max);
+    this.y = new Float32Array(max);
+  }
+
   spawn(x: number, y: number, vx: number, vy: number, life: number, r: number, g: number, b: number, size: number, grav = 0, drag = 1.5): void {
-    if (this.count >= this.cap) return;
+    if (this.count >= this.cap || this.count >= this.max) return;
     const i = this.count++;
     this.x[i] = x;
     this.y[i] = y;
