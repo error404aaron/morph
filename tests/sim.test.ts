@@ -3,7 +3,7 @@ import { createWorld, countMaterial, cloneWorld, defaultParams } from '../src/si
 import { step } from '../src/sim/step';
 import { M } from '../src/sim/materials';
 import { applyInput, placeCell } from '../src/sim/inputs';
-import { EXPERIMENTS, getExperiment } from '../src/sim/experiments';
+import { EXPERIMENTS, getExperiment, LAYOUT } from '../src/sim/experiments';
 import { hashWorld } from '../src/sim/hash';
 import { seedState, nextU32 } from '../src/sim/rng';
 import { Engine } from '../src/sim/engine';
@@ -54,7 +54,7 @@ describe('determinism', () => {
     const e2 = new Engine('avalanche', 11);
     for (const e of [e1, e2]) {
       for (let t = 0; t < 200; t++) {
-        if (t % 20 === 0) e.queue({ k: 'brush', tool: 'push', x: 64, y: 40 + t / 10, r: 4, dx: 1, dy: 0 });
+        if (t % 20 === 0) e.queue({ k: 'brush', tool: 'push', x: 64, y: 30 + t / 10, r: 4, dx: 1, dy: 0 });
         if (t === 50) e.queue({ k: 'param', key: 'gx', value: -1 });
         e.tick();
       }
@@ -121,7 +121,7 @@ describe('materials', () => {
     const e = new Engine('healing-bridge', 5);
     for (let i = 0; i < 400; i++) e.tick();
     const before = countMaterial(e.world, M.MESH);
-    e.queue({ k: 'brush', tool: 'cut', x: 64, y: 148, r: 6 });
+    e.queue({ k: 'brush', tool: 'cut', x: 64, y: LAYOUT.bridgeDeckY - 2, r: 6 });
     e.tick();
     const cut = countMaterial(e.world, M.MESH);
     expect(before - cut).toBeGreaterThan(40);
@@ -133,10 +133,10 @@ describe('materials', () => {
   it('heat burns mesh to debris and the lattice rebuilds after cooling', () => {
     const e = new Engine('fire-lattice', 9);
     // remove the heater so only the tool heat matters
-    e.queue({ k: 'brush', tool: 'erase', x: 63, y: 227, r: 8 });
+    e.queue({ k: 'brush', tool: 'erase', x: 63, y: LAYOUT.fireFloorY - 2, r: 8 });
     for (let i = 0; i < 300; i++) e.tick();
     const before = countMaterial(e.world, M.MESH);
-    for (let k = 0; k < 4; k++) e.queue({ k: 'brush', tool: 'heat', x: 64, y: 120, r: 8 });
+    for (let k = 0; k < 4; k++) e.queue({ k: 'brush', tool: 'heat', x: 64, y: Math.round((LAYOUT.fireLatticeTop + LAYOUT.fireLatticeBottom) / 2), r: 8 });
     for (let i = 0; i < 5; i++) e.tick();
     const burnt = countMaterial(e.world, M.MESH);
     expect(before - burnt).toBeGreaterThan(30);

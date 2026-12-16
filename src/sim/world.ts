@@ -1,7 +1,7 @@
 import { seedState } from './rng';
 
 export const GRID_W = 128;
-export const GRID_H = 256;
+export const GRID_H = 176;
 
 export interface Params {
   gx: number; // gravity x: -1, 0, 1

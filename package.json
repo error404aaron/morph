@@ -8,12 +8,16 @@
     "test": "vitest run",
     "build": "vite build",
     "preview": "vite preview --port 4173 --strictPort",
-    "bench": "esbuild scripts/bench.ts --bundle --platform=node --format=esm --outfile=dist-bench/bench.mjs --log-level=warning && node dist-bench/bench.mjs"
+    "bench": "esbuild scripts/bench.ts --bundle --platform=node --format=esm --outfile=dist-bench/bench.mjs --log-level=warning && node dist-bench/bench.mjs",
+    "e2e:chromium": "node e2e/chromium.mjs",
+    "e2e:webkit": "node e2e/webkit.mjs",
+    "icons": "node scripts/icons.mjs"
   },
   "license": "UNLICENSED",
   "devDependencies": {
     "@playwright/test": "1.56",
     "@sparticuz/chromium": "^141.0.0",
+    "@types/node": "^22.20.8",
     "typescript": "^5.9.3",
     "vite": "^6.4.6",
     "vitest": "^3.2.7"

@@ -1,7 +1,16 @@
 import { M } from './materials';
 import { nextInt, chance } from './rng';
-import { createWorld, defaultParams, type Params, type World } from './world';
+import { createWorld, defaultParams, GRID_H, type Params, type World } from './world';
 import { placeCell } from './inputs';
+
+const Y = (f: number) => Math.round(GRID_H * f);
+/** Key coordinates, exported so tests and docs can target structures. */
+export const LAYOUT = {
+  bridgeDeckY: Y(0.6),
+  fireLatticeTop: Y(0.2),
+  fireLatticeBottom: Y(0.76),
+  fireFloorY: Y(0.9),
+} as const;
 
 export interface Experiment {
   id: string;
@@ -65,12 +74,13 @@ export const EXPERIMENTS: Experiment[] = [
     hint: 'Use Cut on the bridge and watch it regrow.',
     build(seed) {
       const w = world(seed, { gx: 0, gy: 1, ambient: 0.2 });
-      rect(w, 1, 150, 14, w.h - 2, M.WALL);
-      rect(w, w.w - 15, 150, w.w - 2, w.h - 2, M.WALL);
-      rect(w, 15, 146, w.w - 16, 151, M.MESH);
-      for (let x = 20; x < w.w - 20; x += 12) rect(w, x, 136, x + 1, 145, M.MESH);
-      rect(w, 15, 134, w.w - 16, 135, M.MESH);
-      scatter(w, 16, 40, w.w - 17, 110, M.FEED, Math.floor(65536 * 0.35));
+      const d = LAYOUT.bridgeDeckY;
+      rect(w, 1, d, 14, w.h - 2, M.WALL);
+      rect(w, w.w - 15, d, w.w - 2, w.h - 2, M.WALL);
+      rect(w, 15, d - 4, w.w - 16, d + 1, M.MESH);
+      for (let x = 20; x < w.w - 20; x += 12) rect(w, x, d - 14, x + 1, d - 5, M.MESH);
+      rect(w, 15, d - 16, w.w - 16, d - 15, M.MESH);
+      scatter(w, 16, 12, w.w - 17, d - 40, M.FEED, Math.floor(65536 * 0.4));
       return w;
     },
   },
@@ -81,12 +91,15 @@ export const EXPERIMENTS: Experiment[] = [
     hint: 'Heat the lattice, or erase the heater to let it heal.',
     build(seed) {
       const w = world(seed, { gx: 0, gy: 1, ambient: 0.2 });
-      for (let y = 60; y <= 200; y += 10) rect(w, 10, y, w.w - 11, y + 1, M.MESH);
-      for (let x = 10; x <= w.w - 11; x += 12) rect(w, x, 60, x + 1, 201, M.MESH);
-      rect(w, 1, 230, w.w - 2, w.h - 2, M.WALL);
-      scatter(w, 2, 210, w.w - 3, 229, M.FEED, Math.floor(65536 * 0.6));
-      scatter(w, 2, 5, w.w - 3, 50, M.FEED, Math.floor(65536 * 0.25));
-      rect(w, 58, 226, 69, 229, M.HEATER);
+      const top = LAYOUT.fireLatticeTop;
+      const bot = LAYOUT.fireLatticeBottom;
+      const floor = LAYOUT.fireFloorY;
+      for (let y = top; y <= bot; y += 10) rect(w, 10, y, w.w - 11, y + 1, M.MESH);
+      for (let x = 10; x <= w.w - 11; x += 12) rect(w, x, top, x + 1, bot + 1, M.MESH);
+      rect(w, 1, floor, w.w - 2, w.h - 2, M.WALL);
+      scatter(w, 2, bot + 8, w.w - 3, floor - 1, M.FEED, Math.floor(65536 * 0.6));
+      scatter(w, 2, 3, w.w - 3, top - 6, M.FEED, Math.floor(65536 * 0.3));
+      rect(w, 58, floor - 4, 69, floor - 1, M.HEATER);
       return w;
     },
   },
@@ -113,16 +126,16 @@ export const EXPERIMENTS: Experiment[] = [
     hint: 'Push matter around or change gravity in the menu.',
     build(seed) {
       const w = world(seed, { gx: 0, gy: 1, ambient: 0.2 });
-      scatter(w, 20, 4, w.w - 21, 80, M.FEED, Math.floor(65536 * 0.7));
+      scatter(w, 20, 3, w.w - 21, Y(0.3), M.FEED, Math.floor(65536 * 0.7));
       for (let k = 0; k < 6; k++) {
-        const y = 100 + k * 24;
+        const y = Y(0.36) + k * 16;
         const left = k % 2 === 0;
         for (let s = 0; s < 50; s++) {
           const x = left ? 8 + s : w.w - 9 - s;
           rect(w, x, y + (s >> 2), x, y + (s >> 2), M.WALL);
         }
       }
-      rect(w, 40, 244, 87, 246, M.MESH);
+      rect(w, 40, w.h - 12, 87, w.h - 10, M.MESH);
       return w;
     },
   },

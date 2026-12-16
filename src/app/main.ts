@@ -1,0 +1,546 @@
+import './styles.css';
+import { Engine, replayLog } from '../sim/engine';
+import { EXPERIMENTS, getExperiment } from '../sim/experiments';
+import { M, MATERIAL_NAMES } from '../sim/materials';
+import { step } from '../sim/step';
+import { hashWorld } from '../sim/hash';
+import { applyInput, type Input, type Tool } from '../sim/inputs';
+import { cloneWorld, countMaterial, copyInto, type World } from '../sim/world';
+import { makeSave, encodeSave, decodeSave } from '../sim/serialize';
+import { Renderer, replicatorRGB } from './renderer';
+import { putSave, getSave, listSaves, deleteSave, requestPersistence, type SaveMeta } from './storage';
+import { ICON } from './icons';
+
+const TICK_MS = 1000 / 60;
+const MAX_STEPS_PER_FRAME = 8;
+const SPEEDS = [0.25, 0.5, 1, 2, 4];
+const DRAW_MATS = [M.FEED, M.CRYSTAL, M.MESH, M.REPLICATOR, M.WALL, M.HEATER];
+const MAT_SWATCH: Record<number, string> = {
+  [M.FEED]: '#a07a4e',
+  [M.CRYSTAL]: '#78dcff',
+  [M.MESH]: '#9660ff',
+  [M.REPLICATOR]: `rgb(${replicatorRGB(2).map((v) => v | 0).join(',')})`,
+  [M.WALL]: '#4a5468',
+  [M.HEATER]: '#ff6a28',
+};
+const TOOLS: { id: Tool; label: string }[] = [
+  { id: 'draw', label: 'Draw' },
+  { id: 'erase', label: 'Erase' },
+  { id: 'cut', label: 'Cut' },
+  { id: 'heat', label: 'Heat' },
+  { id: 'cool', label: 'Cool' },
+  { id: 'push', label: 'Push' },
+];
+
+interface ReplayState {
+  world: World;
+  log: Input[];
+  li: number;
+  target: number;
+  expectHash: string;
+}
+
+const $ = <T extends HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector(sel) as T;
+const h = (html: string) => {
+  const t = document.createElement('template');
+  t.innerHTML = html.trim();
+  return t.content.firstElementChild as HTMLElement;
+};
+
+class App {
+  engine: Engine;
+  renderer: Renderer;
+  tool: Tool = 'draw';
+  mat: number = M.FEED;
+  brush = 2;
+  playing = true;
+  speedIdx = 2;
+  strokeCount = 0;
+  replay: ReplayState | null = null;
+  dirty = false;
+  // metrics
+  fps = 0;
+  stepMs = 0;
+  drawMs = 0;
+  frameTimes: number[] = [];
+  private acc = 0;
+  private last = 0;
+  private pointers = new Map<number, { x: number; y: number }>();
+  private toastTimer = 0;
+
+  constructor(root: HTMLElement) {
+    root.innerHTML = '';
+    const canvas = h('<canvas id="world" aria-label="Simulation canvas"></canvas>') as HTMLCanvasElement;
+    root.append(canvas);
+    this.engine = new Engine(EXPERIMENTS[0].id, 1);
+    this.renderer = new Renderer(canvas, this.engine.world.w, this.engine.world.h);
+    this.buildUI(root);
+    this.bindCanvas(canvas);
+    this.onResize();
+    window.addEventListener('resize', () => this.onResize());
+    window.visualViewport?.addEventListener('resize', () => this.onResize());
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') void this.autosave();
+    });
+    window.addEventListener('pagehide', () => void this.autosave());
+    setInterval(() => void this.autosave(), 15000);
+  }
+
+  // ---------- UI ----------
+  private buildUI(root: HTMLElement): void {
+    root.append(
+      h(`<div class="hud-top">
+        <button class="pill" id="exp-btn" aria-haspopup="dialog"><span id="exp-name"></span><span class="caret">▼</span></button>
+        <div class="stats" id="stats" aria-live="off"><div id="st-a">tick 0</div><div id="st-b">-- fps</div></div>
+        <button class="icon-btn" id="menu-btn" aria-label="Menu">${ICON.menu}</button>
+      </div>`),
+      h('<div class="replay-banner" id="replay-banner">Replaying…</div>'),
+      h('<div class="toast" id="toast" role="status"></div>'),
+    );
+    const dock = h('<div class="dock" id="dock"></div>');
+    const mats = h('<div class="row mats" id="mats" role="toolbar" aria-label="Material"></div>');
+    for (const m of DRAW_MATS) {
+      mats.append(
+        h(`<button class="chip" data-mat="${m}" aria-pressed="false"><span class="sw" style="background:${MAT_SWATCH[m]}"></span>${MATERIAL_NAMES[m]}</button>`),
+      );
+    }
+    const tools = h('<div class="row tools" id="tools" role="toolbar" aria-label="Tools"></div>');
+    for (const t of TOOLS) {
+      tools.append(h(`<button class="tool" data-tool="${t.id}" aria-pressed="false">${ICON[t.id]}<span>${t.label}</span></button>`));
+    }
+    const transport = h(`<div class="row transport">
+      <button class="tbtn" id="reset-btn" aria-label="Reset experiment">${ICON.reset}</button>
+      <button class="tbtn" id="step-btn" aria-label="Single step">${ICON.step}</button>
+      <button class="tbtn primary" id="play-btn" aria-label="Pause"></button>
+      <button class="tbtn" id="speed-btn" aria-label="Speed">1x</button>
+      <button class="tbtn" id="brush-btn" aria-label="Brush size"><span class="brush-dot"></span></button>
+    </div>`);
+    dock.append(mats, tools, transport);
+    root.append(dock);
+    root.append(h('<div class="scrim" id="scrim"></div>'));
+    root.append(this.buildExperimentSheet(), this.buildMenuSheet());
+
+    $('#exp-btn').addEventListener('click', () => this.openSheet('exp-sheet'));
+    $('#menu-btn').addEventListener('click', () => {
+      void this.refreshSlots();
+      this.syncMenu();
+      this.openSheet('menu-sheet');
+    });
+    $('#scrim').addEventListener('click', () => this.closeSheets());
+    mats.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest('[data-mat]') as HTMLElement | null;
+      if (!b) return;
+      this.mat = Number(b.dataset.mat);
+      this.tool = 'draw';
+      this.syncControls();
+    });
+    tools.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest('[data-tool]') as HTMLElement | null;
+      if (!b) return;
+      this.tool = b.dataset.tool as Tool;
+      this.syncControls();
+    });
+    $('#play-btn').addEventListener('click', () => {
+      this.playing = !this.playing;
+      this.syncControls();
+    });
+    $('#step-btn').addEventListener('click', () => {
+      if (this.replay) return;
+      this.playing = false;
+      this.engine.tick();
+      this.dirty = true;
+      this.syncControls();
+    });
+    $('#speed-btn').addEventListener('click', () => {
+      this.speedIdx = (this.speedIdx + 1) % SPEEDS.length;
+      this.syncControls();
+    });
+    $('#brush-btn').addEventListener('click', () => {
+      this.brush = (this.brush % 4) + 1;
+      this.syncControls();
+    });
+    $('#reset-btn').addEventListener('click', () => this.loadExperiment(this.engine.experimentId, this.engine.seed));
+    this.syncControls();
+  }
+
+  private buildExperimentSheet(): HTMLElement {
+    const sheet = h(`<div class="sheet" id="exp-sheet" role="dialog" aria-label="Experiments"><div class="grab"></div><h2>Experiments</h2><div class="cards" id="exp-cards"></div></div>`);
+    const cards = $('#exp-cards', sheet);
+    EXPERIMENTS.forEach((ex, i) => {
+      const b = h(`<button class="card" data-exp="${ex.id}"><span class="t">${i + 1}. ${ex.name}</span><span class="d">${ex.blurb}</span></button>`);
+      b.addEventListener('click', () => {
+        this.loadExperiment(ex.id, 1);
+        this.closeSheets();
+      });
+      cards.append(b);
+    });
+    return sheet;
+  }
+
+  private buildMenuSheet(): HTMLElement {
+    const sheet = h(`<div class="sheet" id="menu-sheet" role="dialog" aria-label="Menu"><div class="grab"></div>
+      <h2>MORPH</h2>
+      <h3>Saves</h3>
+      <div class="btn-row"><button class="btn accent" id="save-btn">Save now</button><button class="btn" id="replay-btn">Replay &amp; verify</button></div>
+      <div id="slots"></div>
+      <h3>Gravity</h3>
+      <div class="seg" id="grav">
+        <button data-g="0,1">Down</button><button data-g="0,-1">Up</button><button data-g="-1,0">Left</button><button data-g="1,0">Right</button><button data-g="0,0">Off</button>
+      </div>
+      <h3>Mutation <span id="mut-val"></span></h3>
+      <input class="range" id="mut" type="range" min="0" max="200" step="5" aria-label="Mutation rate per thousand" />
+      <h3>View</h3>
+      <div class="row-between"><span>Heat overlay</span><button class="switch" id="heat-view" role="switch" aria-checked="false" aria-label="Heat overlay"></button></div>
+      <h3>Run</h3>
+      <div class="btn-row"><button class="btn" id="reseed-btn">New random seed</button></div>
+      <p class="muted" id="about"></p>
+    </div>`);
+    $('#save-btn', sheet).addEventListener('click', () => void this.saveSlot());
+    $('#replay-btn', sheet).addEventListener('click', () => {
+      this.closeSheets();
+      this.startReplay();
+    });
+    $('#grav', sheet).addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest('[data-g]') as HTMLElement | null;
+      if (!b) return;
+      const [gx, gy] = (b.dataset.g ?? '0,1').split(',').map(Number);
+      this.engine.queue({ k: 'param', key: 'gx', value: gx });
+      this.engine.queue({ k: 'param', key: 'gy', value: gy });
+      this.engine.flush();
+      this.dirty = true;
+      this.syncMenu();
+    });
+    $('#mut', sheet).addEventListener('change', (e) => {
+      this.engine.queue({ k: 'param', key: 'mutation', value: Number((e.target as HTMLInputElement).value) });
+      this.engine.flush();
+      this.dirty = true;
+      this.syncMenu();
+    });
+    $('#heat-view', sheet).addEventListener('click', () => {
+      this.renderer.heatView = !this.renderer.heatView;
+      this.syncMenu();
+    });
+    $('#reseed-btn', sheet).addEventListener('click', () => {
+      this.loadExperiment(this.engine.experimentId, (Date.now() % 1_000_000) + 2);
+      this.closeSheets();
+    });
+    return sheet;
+  }
+
+  openSheet(id: string): void {
+    this.closeSheets();
+    $('#scrim').classList.add('open');
+    $('#' + id).classList.add('open');
+  }
+  closeSheets(): void {
+    $('#scrim').classList.remove('open');
+    document.querySelectorAll('.sheet.open').forEach((s) => s.classList.remove('open'));
+  }
+
+  syncControls(): void {
+    document.querySelectorAll<HTMLElement>('[data-tool]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tool === this.tool)));
+    document.querySelectorAll<HTMLElement>('[data-mat]').forEach((b) =>
+      b.setAttribute('aria-pressed', String(this.tool === 'draw' && Number(b.dataset.mat) === this.mat)),
+    );
+    const play = $('#play-btn');
+    play.innerHTML = this.playing ? `${ICON.pause}<span>Pause</span>` : `${ICON.play}<span>Play</span>`;
+    play.setAttribute('aria-label', this.playing ? 'Pause' : 'Play');
+    play.classList.toggle('paused', !this.playing);
+    $('#speed-btn').textContent = `${SPEEDS[this.speedIdx]}x`;
+    const dot = $('.brush-dot');
+    const px = 4 + this.brush * 4;
+    dot.style.width = dot.style.height = `${px}px`;
+    $('#brush-btn').setAttribute('aria-label', `Brush size ${this.brush}`);
+    const ex = getExperiment(this.engine.experimentId);
+    $('#exp-name').textContent = ex.name;
+    document.querySelectorAll<HTMLElement>('[data-exp]').forEach((c) => c.setAttribute('aria-current', String(c.dataset.exp === ex.id)));
+  }
+
+  syncMenu(): void {
+    const p = this.engine.world.params;
+    document.querySelectorAll<HTMLElement>('#grav [data-g]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.g === `${p.gx},${p.gy}`)));
+    ($('#mut') as HTMLInputElement).value = String(p.mutation);
+    $('#mut-val').textContent = `(${(p.mutation / 10).toFixed(1)}%)`;
+    $('#heat-view').setAttribute('aria-checked', String(this.renderer.heatView));
+    const sw = 'serviceWorker' in navigator ? (navigator.serviceWorker.controller ? 'Available offline.' : 'Offline cache not active yet.') : 'Offline mode not supported here.';
+    $('#about').textContent = `v${__APP_VERSION__} · seed ${this.engine.seed} · ${sw}`;
+  }
+
+  toast(msg: string, kind: '' | 'ok' | 'err' = '', ms = 2600): void {
+    const t = $('#toast');
+    t.textContent = msg;
+    t.className = `toast show ${kind}`;
+    clearTimeout(this.toastTimer);
+    this.toastTimer = window.setTimeout(() => t.classList.remove('show'), ms);
+  }
+
+  // ---------- experiments & saves ----------
+  loadExperiment(id: string, seed: number): void {
+    this.replay = null;
+    $('#replay-banner').classList.remove('on');
+    this.engine.reset(id, seed);
+    this.acc = 0;
+    this.dirty = true;
+    this.syncControls();
+    this.toast(getExperiment(id).hint, '', 3600);
+  }
+
+  private currentSaveBytes(): Promise<Uint8Array> {
+    const e = this.engine;
+    return encodeSave(makeSave(getExperiment(e.experimentId).name, e.experimentId, e.seed, e.world, e.base, e.log));
+  }
+
+  async autosave(): Promise<void> {
+    if (!this.dirty || this.replay) return;
+    this.dirty = false;
+    try {
+      const bytes = await this.currentSaveBytes();
+      await putSave({
+        id: 'autosave',
+        name: 'Autosave',
+        createdAt: new Date().toISOString(),
+        experimentId: this.engine.experimentId,
+        tick: this.engine.world.tick,
+        bytes,
+      });
+    } catch (err) {
+      this.dirty = true;
+      console.warn('autosave failed', err);
+    }
+  }
+
+  async saveSlot(): Promise<void> {
+    try {
+      const bytes = await this.currentSaveBytes();
+      const id = `slot-${Date.now()}`;
+      const ex = getExperiment(this.engine.experimentId);
+      await putSave({ id, name: ex.name, createdAt: new Date().toISOString(), experimentId: ex.id, tick: this.engine.world.tick, bytes });
+      void requestPersistence();
+      this.toast(`Saved ${ex.name} at tick ${this.engine.world.tick}`, 'ok');
+      await this.refreshSlots();
+    } catch (err) {
+      this.toast(`Save failed: ${(err as Error).message}`, 'err', 4000);
+    }
+  }
+
+  async loadSlot(id: string, quiet = false): Promise<boolean> {
+    try {
+      const rec = await getSave(id);
+      if (!rec) throw new Error('Save not found');
+      const s = await decodeSave(rec.bytes);
+      getExperiment(s.experimentId);
+      this.engine = Engine.fromWorlds(s.experimentId, s.seed, s.current, s.base, s.log);
+      this.replay = null;
+      this.acc = 0;
+      this.syncControls();
+      if (!quiet) {
+        this.toast(`Loaded ${s.name} · tick ${s.current.tick}`, 'ok');
+        this.closeSheets();
+      }
+      return true;
+    } catch (err) {
+      if (!quiet) this.toast(`Could not load: ${(err as Error).message}`, 'err', 4000);
+      return false;
+    }
+  }
+
+  async refreshSlots(): Promise<void> {
+    const box = $('#slots');
+    let saves: SaveMeta[] = [];
+    try {
+      saves = await listSaves();
+    } catch {
+      box.innerHTML = '<p class="muted">Storage is unavailable in this browser mode.</p>';
+      return;
+    }
+    box.innerHTML = saves.length ? '' : '<p class="muted">No saves yet.</p>';
+    for (const s of saves) {
+      const when = new Date(s.createdAt).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+      const row = h(`<div class="slot" data-slot="${s.id}"><div class="meta"><div class="n"></div><div class="s"></div></div>
+        <button class="btn" data-act="load">Load</button>${s.id === 'autosave' ? '' : '<button class="btn del" data-act="del" aria-label="Delete save">✕</button>'}</div>`);
+      $('.n', row).textContent = s.name;
+      $('.s', row).textContent = `${when} · tick ${s.tick} · ${(s.size / 1024).toFixed(0)} KB`;
+      row.addEventListener('click', async (e) => {
+        const act = (e.target as HTMLElement).closest('[data-act]') as HTMLElement | null;
+        if (!act) return;
+        if (act.dataset.act === 'load') await this.loadSlot(s.id);
+        else {
+          await deleteSave(s.id);
+          await this.refreshSlots();
+        }
+      });
+      box.append(row);
+    }
+  }
+
+  // ---------- deterministic replay ----------
+  startReplay(): void {
+    this.engine.flush();
+    const e = this.engine;
+    if (e.world.tick === e.base.tick) {
+      this.toast('Nothing to replay yet.');
+      return;
+    }
+    const world = cloneWorld(e.base);
+    copyInto(world, e.base);
+    this.replay = { world, log: e.log.slice(), li: 0, target: e.world.tick, expectHash: e.hash() };
+    while (this.replay.li < this.replay.log.length && this.replay.log[this.replay.li].t < world.tick) this.replay.li++;
+    $('#replay-banner').classList.add('on');
+  }
+
+  private advanceReplay(steps: number): void {
+    const r = this.replay;
+    if (!r) return;
+    for (let k = 0; k < steps && r.world.tick < r.target; k++) {
+      while (r.li < r.log.length && r.log[r.li].t === r.world.tick) applyInput(r.world, r.log[r.li++]);
+      step(r.world);
+    }
+    $('#replay-banner').textContent = `Replaying ${r.world.tick} / ${r.target}`;
+    if (r.world.tick >= r.target) {
+      while (r.li < r.log.length && r.log[r.li].t === r.world.tick) applyInput(r.world, r.log[r.li++]);
+      const got = hashWorld(r.world);
+      const ok = got === r.expectHash;
+      this.replay = null;
+      $('#replay-banner').classList.remove('on');
+      (window as unknown as { __morphLastReplay: unknown }).__morphLastReplay = { ok, got, expected: r.expectHash, tick: r.target };
+      this.toast(ok ? `Replay matched exactly (hash ${got})` : `Replay mismatch: ${got} ≠ ${r.expectHash}`, ok ? 'ok' : 'err', 4200);
+    }
+  }
+
+  // ---------- input ----------
+  private bindCanvas(canvas: HTMLCanvasElement): void {
+    const pos = (e: PointerEvent) => {
+      const b = canvas.getBoundingClientRect();
+      return this.renderer.toCell(e.clientX - b.left, e.clientY - b.top);
+    };
+    canvas.addEventListener('pointerdown', (e) => {
+      if (this.replay) return;
+      e.preventDefault();
+      canvas.setPointerCapture(e.pointerId);
+      const c = pos(e);
+      if (!c) return;
+      this.strokeCount++;
+      this.pointers.set(e.pointerId, c);
+      this.brushAt(c.x, c.y, 0, 0);
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      const prev = this.pointers.get(e.pointerId);
+      if (!prev || this.replay) return;
+      e.preventDefault();
+      const c = pos(e);
+      if (!c) return;
+      const dx = c.x - prev.x;
+      const dy = c.y - prev.y;
+      const dist = Math.max(Math.abs(dx), Math.abs(dy));
+      if (dist === 0) return;
+      const stepLen = Math.max(1, Math.floor(this.brush / 2));
+      const n = Math.ceil(dist / stepLen);
+      for (let k = 1; k <= n; k++) {
+        this.brushAt(Math.round(prev.x + (dx * k) / n), Math.round(prev.y + (dy * k) / n), dx, dy);
+      }
+      this.pointers.set(e.pointerId, c);
+    });
+    const end = (e: PointerEvent) => this.pointers.delete(e.pointerId);
+    canvas.addEventListener('pointerup', end);
+    canvas.addEventListener('pointercancel', end);
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+    document.addEventListener('gesturestart', (e) => e.preventDefault());
+  }
+
+  brushAt(x: number, y: number, dx: number, dy: number): void {
+    if (this.tool === 'push' && dx === 0 && dy === 0) return;
+    const gene = this.mat === M.CRYSTAL ? this.strokeCount & 3 : this.mat === M.REPLICATOR ? 2 : 0;
+    this.engine.queue({ k: 'brush', tool: this.tool, mat: this.tool === 'draw' ? this.mat : undefined, gene, x, y, r: this.brush - 1, dx: Math.sign(dx), dy: Math.sign(dy) });
+    this.dirty = true;
+  }
+
+  // ---------- loop ----------
+  onResize(): void {
+    const vv = window.visualViewport;
+    const w = Math.round(vv?.width ?? window.innerWidth);
+    const hh = Math.round(vv?.height ?? window.innerHeight);
+    const top = $('.hud-top').getBoundingClientRect().bottom - 4;
+    const dockTop = $('#dock').getBoundingClientRect().top;
+    this.renderer.resize(w, hh, Math.min(window.devicePixelRatio || 1, 3), Math.max(0, top), Math.max(0, hh - dockTop + 2));
+  }
+
+  frame = (now: number): void => {
+    const dt = this.last ? Math.min(now - this.last, 250) : TICK_MS;
+    this.last = now;
+    this.frameTimes.push(dt);
+    if (this.frameTimes.length > 240) this.frameTimes.shift();
+    const t0 = performance.now();
+    if (this.replay) {
+      this.advanceReplay(Math.max(1, SPEEDS[this.speedIdx] * 4));
+    } else if (this.playing) {
+      this.acc += dt * SPEEDS[this.speedIdx];
+      let n = 0;
+      while (this.acc >= TICK_MS && n < MAX_STEPS_PER_FRAME) {
+        this.engine.tick();
+        this.acc -= TICK_MS;
+        n++;
+      }
+      if (n === MAX_STEPS_PER_FRAME) this.acc = 0; // drop backlog instead of spiralling
+      if (n > 0) this.dirty = true;
+    } else {
+      this.engine.flush();
+    }
+    const t1 = performance.now();
+    this.renderer.draw(this.replay ? this.replay.world : this.engine.world);
+    const t2 = performance.now();
+    this.stepMs = this.stepMs * 0.9 + (t1 - t0) * 0.1;
+    this.drawMs = this.drawMs * 0.9 + (t2 - t1) * 0.1;
+    this.fps = this.fps * 0.95 + (1000 / Math.max(dt, 1)) * 0.05;
+    if ((this.engine.world.tick & 15) === 0 || !this.playing) {
+      $('#st-a').textContent = `tick ${this.engine.world.tick}`;
+      $('#st-b').textContent = `${this.fps.toFixed(0)} fps`;
+    }
+    requestAnimationFrame(this.frame);
+  };
+
+  start(): void {
+    requestAnimationFrame(this.frame);
+  }
+
+  /** Read-only diagnostics used by automated browser tests. */
+  debug() {
+    const w = this.engine.world;
+    const ft = this.frameTimes.slice().sort((a, b) => a - b);
+    return {
+      experiment: this.engine.experimentId,
+      tick: w.tick,
+      hash: this.engine.hash(),
+      playing: this.playing,
+      tool: this.tool,
+      mat: this.mat,
+      logLength: this.engine.log.length,
+      counts: Object.fromEntries([1, 2, 3, 4, 5, 6].map((m) => [MATERIAL_NAMES[m], countMaterial(w, m)])),
+      fps: this.fps,
+      stepMs: this.stepMs,
+      drawMs: this.drawMs,
+      frameP50: ft[Math.floor(ft.length * 0.5)] ?? 0,
+      frameP95: ft[Math.floor(ft.length * 0.95)] ?? 0,
+      rect: this.renderer.rect,
+      replaying: !!this.replay,
+      swControlled: !!navigator.serviceWorker?.controller,
+    };
+  }
+}
+
+declare const __APP_VERSION__: string;
+
+async function boot(): Promise<void> {
+  const app = new App(document.getElementById('app')!);
+  (window as unknown as { __morph: App }).__morph = app;
+  const resumed = await app.loadSlot('autosave', true);
+  if (resumed) app.toast(`Resumed ${getExperiment(app.engine.experimentId).name} at tick ${app.engine.world.tick}`);
+  else app.toast(getExperiment(app.engine.experimentId).hint, '', 3600);
+  app.start();
+  if ('serviceWorker' in navigator && import.meta.env.PROD) {
+    navigator.serviceWorker.register('./sw.js').catch((err) => console.warn('SW registration failed', err));
+  }
+}
+
+void boot();
+// keep replayLog reachable for console diagnostics
+(window as unknown as { __morphReplayLog: typeof replayLog }).__morphReplayLog = replayLog;

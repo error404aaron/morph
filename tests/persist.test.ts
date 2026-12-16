@@ -9,8 +9,8 @@ function drive(e: Engine, ticks: number, salt = 0) {
   for (let t = 0; t < ticks; t++) {
     const k = e.world.tick + salt;
     if (k % 37 === 0) e.queue({ k: 'brush', tool: 'draw', mat: M.MESH, x: 20 + (k % 80), y: 60, r: 2 });
-    if (k % 53 === 0) e.queue({ k: 'brush', tool: 'cut', x: 64, y: 148, r: 3 });
-    if (k % 71 === 0) e.queue({ k: 'brush', tool: 'heat', x: 40, y: 140, r: 4 });
+    if (k % 53 === 0) e.queue({ k: 'brush', tool: 'cut', x: 64, y: 104, r: 3 });
+    if (k % 71 === 0) e.queue({ k: 'brush', tool: 'heat', x: 40, y: 100, r: 4 });
     if (k % 97 === 0) e.queue({ k: 'brush', tool: 'push', x: 64, y: 80, r: 5, dx: -1, dy: 0 });
     e.tick();
   }

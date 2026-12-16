@@ -23,6 +23,7 @@ export interface ParamInput {
   value: number;
 }
 export type Input = BrushInput | ParamInput;
+export type InputDraft = Omit<BrushInput, 't'> | Omit<ParamInput, 't'>;
 
 export function applyInput(w: World, inp: Input): void {
   if (inp.k === 'param') {

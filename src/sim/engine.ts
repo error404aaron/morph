@@ -1,4 +1,4 @@
-import { applyInput, type Input } from './inputs';
+import { applyInput, type Input, type InputDraft } from './inputs';
 import { step } from './step';
 import { cloneWorld, copyInto, type World } from './world';
 import { getExperiment } from './experiments';
@@ -44,8 +44,8 @@ export class Engine {
   }
 
   /** Queue an input; it applies before the next tick (or immediately via flush). */
-  queue(inp: Omit<Input, 't'>): void {
-    this.pending.push({ ...(inp as Input), t: this.world.tick });
+  queue(inp: InputDraft): void {
+    this.pending.push({ ...inp, t: this.world.tick } as Input);
   }
 
   /** Apply queued inputs at the current tick (used while paused so edits show at once). */
