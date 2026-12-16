@@ -21,6 +21,7 @@
 html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; overscroll-behavior: none; }
 body { position: fixed; inset: 0; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 #app { position: absolute; inset: 0; }
+#safe-probe { position: absolute; left: 0; top: 0; width: var(--sal); height: var(--sab); visibility: hidden; pointer-events: none; }
 canvas#world { position: absolute; inset: 0; touch-action: none; display: block; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; }
 button:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
@@ -112,7 +113,15 @@ button:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; 
 .switch[aria-checked='true']::after { transform: translateX(20px); }
 .replay-banner { position: absolute; left: 50%; top: calc(var(--sat) + 56px); transform: translateX(-50%); padding: 6px 12px; border-radius: 10px; background: rgba(111,224,255,0.16); border: 1px solid rgba(111,224,255,0.5); font-size: 12px; font-weight: 600; display: none; }
 .replay-banner.on { display: block; }
-@media (min-width: 700px) {
+/* Phone turned sideways: controls move to a column on the right, grid fills the left. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .dock {
+    left: auto; right: 0; top: 0; bottom: 0; transform: none; width: calc(var(--sar) + 316px);
+    justify-content: flex-end; padding: calc(var(--sat) + 8px) calc(var(--sar) + 8px) calc(var(--sab) + 8px) 8px;
+  }
+  .hud-top { right: calc(var(--sar) + 316px); padding-right: 8px; }
+}
+@media (min-width: 700px) and (min-height: 521px), (min-width: 700px) and (orientation: portrait) {
   .dock { left: 50%; right: auto; transform: translateX(-50%); width: 560px; }
   .sheet { left: 50%; right: auto; width: 560px; transform: translate(-50%, 105%); }
   .sheet.open { transform: translate(-50%, 0); }

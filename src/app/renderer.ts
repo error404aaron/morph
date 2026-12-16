@@ -73,7 +73,7 @@ export class Renderer {
   }
 
   /** Fit the grid into the play area between the top HUD and the bottom dock. */
-  resize(cssW: number, cssH: number, dpr: number, insetTop = 0, insetBottom = 0): void {
+  resize(cssW: number, cssH: number, dpr: number, insetTop = 0, insetBottom = 0, insetRight = 0, insetLeft = 0): void {
     this.dpr = dpr;
     this.canvas.width = Math.max(1, Math.round(cssW * dpr));
     this.canvas.height = Math.max(1, Math.round(cssH * dpr));
@@ -81,11 +81,12 @@ export class Renderer {
     this.canvas.style.height = `${cssH}px`;
     const gw = this.off.width;
     const gh = this.off.height;
-    const areaH = Math.max(gh, cssH - insetTop - insetBottom);
-    const scale = Math.min(cssW / gw, areaH / gh);
+    const areaW = Math.max(gw / 2, cssW - insetRight - insetLeft);
+    const areaH = Math.max(gh / 2, cssH - insetTop - insetBottom);
+    const scale = Math.min(areaW / gw, areaH / gh);
     const w = gw * scale;
     const h = gh * scale;
-    this.rect = { x: (cssW - w) / 2, y: insetTop + (areaH - h) / 2, w, h, scale };
+    this.rect = { x: insetLeft + (areaW - w) / 2, y: insetTop + (areaH - h) / 2, w, h, scale };
   }
 
   /** CSS-pixel point (relative to the canvas) to grid cell, or null when outside. */

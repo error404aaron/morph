@@ -96,6 +96,7 @@ class App {
       </div>`),
       h('<div class="replay-banner" id="replay-banner">Replaying…</div>'),
       h('<div class="toast" id="toast" role="status"></div>'),
+      h('<div id="safe-probe" aria-hidden="true"></div>'),
     );
     const dock = h('<div class="dock" id="dock"></div>');
     const mats = h('<div class="row mats" id="mats" role="toolbar" aria-label="Material"></div>');
@@ -460,8 +461,15 @@ class App {
     const w = Math.round(vv?.width ?? window.innerWidth);
     const hh = Math.round(vv?.height ?? window.innerHeight);
     const top = $('.hud-top').getBoundingClientRect().bottom - 4;
-    const dockTop = $('#dock').getBoundingClientRect().top;
-    this.renderer.resize(w, hh, Math.min(window.devicePixelRatio || 1, 3), Math.max(0, top), Math.max(0, hh - dockTop + 2));
+    const dock = $('#dock').getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 3);
+    if (dock.top < hh / 2) {
+      // landscape: the dock is a column on the right
+      const probe = $('#safe-probe').getBoundingClientRect(); // width = left inset, height = bottom inset
+      this.renderer.resize(w, hh, dpr, Math.max(0, top), probe.height + 4, Math.max(0, w - dock.left + 2), probe.width);
+    } else {
+      this.renderer.resize(w, hh, dpr, Math.max(0, top), Math.max(0, hh - dock.top + 2));
+    }
   }
 
   frame = (now: number): void => {

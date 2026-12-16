@@ -4,7 +4,7 @@ MORPH is an iPhone-first, offline-capable PWA that simulates 2D programmable mat
 Every cell follows local rules; growth, bonding, repair and replication emerge from them.
 
 ## Scope (v1)
-- 2D cellular simulation on a fixed 128 x 256 grid (portrait, device-independent so saves and replays are portable).
+- 2D cellular simulation on a fixed 128 x 176 grid (portrait, device-independent so saves and replays are portable).
 - Canvas 2D rendering, nearest-neighbour scaled to fill the screen. No WebGL, 3D, accounts, cloud, network APIs or multiplayer.
 - TypeScript, typed-array state, fixed 60 Hz simulation timestep, seeded xoshiro128** RNG, no transcendental math in the step (bit-exact across engines).
 
@@ -31,6 +31,9 @@ Tools: Draw (any material), Erase (removes matter and blueprint), Cut (damages m
 
 ## Controls
 Play/pause, single step, speed 0.25x-4x, reset experiment.
+
+## Layout
+Portrait: HUD at the top, controls docked at the bottom, grid scaled to fill the space between. Landscape on a phone: controls move to a column on the right. Safe-area insets (notch, home indicator) are respected in both.
 
 ## Persistence
 - Save slots + autosave in IndexedDB. Versioned format (`morph-save`, version 1), gzip-compressed JSON; unknown versions are rejected with a clear message.

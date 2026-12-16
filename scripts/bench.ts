@@ -1,7 +1,7 @@
 // Headless simulation benchmark: ms per tick for each experiment (after warm-up).
 import { EXPERIMENTS } from '../src/sim/experiments';
 import { step } from '../src/sim/step';
-import { countMaterial } from '../src/sim/world';
+import { countMaterial, GRID_W, GRID_H } from '../src/sim/world';
 import { M } from '../src/sim/materials';
 
 const WARM = 600;
@@ -22,7 +22,7 @@ for (const ex of EXPERIMENTS) {
   const live = w.n - countMaterial(w, M.EMPTY);
   rows.push(`| ${ex.name} | ${mean.toFixed(3)} | ${p95.toFixed(3)} | ${live} |`);
 }
-console.log(`Node ${process.version}, ${N} ticks after ${WARM} warm-up, grid 128x256`);
+console.log(`Node ${process.version}, ${N} ticks after ${WARM} warm-up, grid ${GRID_W}x${GRID_H}`);
 console.log('| Experiment | mean ms/tick | p95 ms/tick | non-empty cells |');
 console.log('|---|---|---|---|');
 console.log(rows.join('\n'));

@@ -18,7 +18,9 @@ const dbg = () => page.evaluate(() => window.__morph.debug());
 let cdp;
 
 async function touchDrag(points) {
-  cdp ??= await ctx.newCDPSession(page);
+  // Let the previous gesture (e.g. a chip tap) finish before starting a new touch stream;
+  // observed: a touch stream started within a few ms of the previous tap is dropped by this headless build.
+  await page.waitForTimeout(120);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: points[0][0], y: points[0][1] }] });
   for (const [x, y] of points.slice(1)) {
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y }] });
@@ -34,6 +36,9 @@ await R.check('app loads without errors', async () => {
   assert((await page.title()) === 'MORPH', 'title');
   assert(await page.locator('link[rel=manifest]').count() === 1, 'manifest link');
   assert(errors.length === 0, 'console errors: ' + errors.join('; '));
+  // Attach the CDP session once the page has loaded (attaching before navigation, or right
+  // before the first touch, drops the first synthetic touch stream in this Chromium build).
+  cdp = await ctx.newCDPSession(page);
   return await dbg();
 });
 
@@ -220,6 +225,24 @@ async function measure(label, throttle) {
   R.meta[label] = out;
   return out;
 }
+await R.check('landscape 844x390: controls move to the side, grid stays clear of them', async () => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.waitForTimeout(400);
+  const d = await dbg();
+  const dock = await page.locator('#dock').boundingBox();
+  assert(dock.x > 844 / 2 && dock.height > 300, 'dock not in a side column');
+  assert(d.rect.x + d.rect.w <= dock.x + 1, 'grid overlaps the controls');
+  assert(d.rect.y + d.rect.h <= 390 + 0.5 && d.rect.y >= 40, 'grid outside the play area');
+  assert(d.rect.scale >= 1.5, 'grid too small: ' + d.rect.scale);
+  await page.screenshot({ path: `${OUT}chromium-landscape.png` });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(400);
+  const p = await dbg();
+  const pd = await page.locator('#dock').boundingBox();
+  assert(p.rect.y + p.rect.h <= pd.y + 1 && p.rect.w >= 380, 'portrait layout not restored');
+  return { landscape: { rect: d.rect, dock }, portraitRestored: p.rect };
+});
+
 await R.check('performance at 1x speed (no throttle)', () => measure('perfNoThrottle', 1));
 await R.check('performance at 1x speed with 4x CPU throttle', () => measure('perf4xThrottle', 4));
 
