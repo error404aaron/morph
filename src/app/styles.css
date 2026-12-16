@@ -126,3 +126,18 @@ button:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; 
   .sheet { left: 50%; right: auto; width: 560px; transform: translate(-50%, 105%); }
   .sheet.open { transform: translate(-50%, 0); }
 }
+
+/* ---- v2: graphics settings, zoom reset, immersive view ---- */
+#zoom-reset[hidden] { display: none; }
+.seg + .seg { margin-top: 6px; }
+.seg button:disabled { opacity: 0.35; }
+.muted.small { font-size: 12px; margin: 6px 0 10px; }
+.exit-immersive {
+  position: absolute; top: calc(var(--sat) + 10px); right: calc(var(--sar) + 10px);
+  display: none; opacity: 0.55;
+}
+body.immersive .hud-top, body.immersive .dock { opacity: 0; pointer-events: none; transform: translateY(8px); }
+body.immersive .hud-top > *, body.immersive .dock > * { pointer-events: none; }
+body.immersive .exit-immersive { display: grid; }
+.hud-top, .dock { transition: opacity 0.25s ease, transform 0.25s ease; }
+.chip .sw { box-shadow: 0 0 8px rgba(160, 180, 255, 0.25); }

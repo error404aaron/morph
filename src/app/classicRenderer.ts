@@ -1,5 +1,7 @@
 import { M, geneDir, geneMeta, geneTol } from '../sim/materials';
 import type { World } from '../sim/world';
+import { Viewport, type WorldRenderer } from '../render/types';
+import type { DrawRect } from '../render/camera';
 
 const rgba = (r: number, g: number, b: number) => ((255 << 24) | (b << 16) | (g << 8) | r) >>> 0;
 const clamp = (v: number) => (v < 0 ? 0 : v > 255 ? 255 : v | 0);
@@ -22,16 +24,13 @@ export function replicatorRGB(g: number): [number, number, number] {
   return hsl((hue + 360) % 360, 0.85, 0.52 + geneMeta(g) * 0.02);
 }
 
-export interface DrawRect {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  scale: number;
-}
+export type { DrawRect };
 
-export class Renderer {
+/** The accepted v1 Canvas 2D renderer, kept as the fallback and the visual baseline ("Classic"). */
+export class ClassicRenderer implements WorldRenderer {
+  readonly kind = 'classic' as const;
   readonly canvas: HTMLCanvasElement;
+  readonly view: Viewport;
   private ctx: CanvasRenderingContext2D;
   private off: HTMLCanvasElement;
   private offCtx: CanvasRenderingContext2D;
@@ -41,11 +40,11 @@ export class Renderer {
   private crystalPal: Uint32Array;
   private thermal = new Uint32Array(256);
   heatView = false;
-  rect: DrawRect = { x: 0, y: 0, w: 1, h: 1, scale: 1 };
   private dpr = 1;
 
   constructor(canvas: HTMLCanvasElement, gw: number, gh: number) {
     this.canvas = canvas;
+    this.view = new Viewport(gw, gh);
     const ctx = canvas.getContext('2d', { alpha: false });
     if (!ctx) throw new Error('Canvas 2D unavailable');
     this.ctx = ctx;
@@ -79,26 +78,22 @@ export class Renderer {
     this.canvas.height = Math.max(1, Math.round(cssH * dpr));
     this.canvas.style.width = `${cssW}px`;
     this.canvas.style.height = `${cssH}px`;
-    const gw = this.off.width;
-    const gh = this.off.height;
-    const areaW = Math.max(gw / 2, cssW - insetRight - insetLeft);
-    const areaH = Math.max(gh / 2, cssH - insetTop - insetBottom);
-    const scale = Math.min(areaW / gw, areaH / gh);
-    const w = gw * scale;
-    const h = gh * scale;
-    this.rect = { x: insetLeft + (areaW - w) / 2, y: insetTop + (areaH - h) / 2, w, h, scale };
+    this.view.layout(cssW, cssH, dpr, insetTop, insetBottom, insetRight, insetLeft);
   }
 
-  /** CSS-pixel point (relative to the canvas) to grid cell, or null when outside. */
-  toCell(px: number, py: number): { x: number; y: number } | null {
-    const r = this.rect;
-    const x = Math.floor((px - r.x) / r.scale);
-    const y = Math.floor((py - r.y) / r.scale);
-    if (x < 0 || y < 0 || x >= this.off.width || y >= this.off.height) return null;
-    return { x, y };
+  get rect(): DrawRect {
+    return this.view.rect;
   }
 
-  draw(w: World): void {
+  setTouch(): void {}
+
+  stats(): Record<string, unknown> {
+    return { renderer: 'classic' };
+  }
+
+  dispose(): void {}
+
+  draw(w: World, _now = 0, _dt = 0): void {
     const { px, replPal, crystalPal, thermal } = this;
     const { type, temp, energy, gene, blue } = w;
     const W = w.w;

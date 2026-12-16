@@ -7,7 +7,10 @@ import { hashWorld } from '../sim/hash';
 import { applyInput, type Input, type Tool } from '../sim/inputs';
 import { cloneWorld, countMaterial, copyInto, type World } from '../sim/world';
 import { makeSave, encodeSave, decodeSave } from '../sim/serialize';
-import { Renderer, replicatorRGB } from './renderer';
+import { ClassicRenderer, replicatorRGB } from './classicRenderer';
+import { GLRenderer } from '../render/glRenderer';
+import { QualityController, LEVELS, type QualityMode } from '../render/quality';
+import type { WorldRenderer } from '../render/types';
 import { putSave, getSave, listSaves, deleteSave, requestPersistence, type SaveMeta } from './storage';
 import { ICON } from './icons';
 
@@ -16,13 +19,30 @@ const MAX_STEPS_PER_FRAME = 8;
 const SPEEDS = [0.25, 0.5, 1, 2, 4];
 const DRAW_MATS = [M.FEED, M.CRYSTAL, M.MESH, M.REPLICATOR, M.WALL, M.HEATER];
 const MAT_SWATCH: Record<number, string> = {
-  [M.FEED]: '#a07a4e',
-  [M.CRYSTAL]: '#78dcff',
-  [M.MESH]: '#9660ff',
-  [M.REPLICATOR]: `rgb(${replicatorRGB(2).map((v) => v | 0).join(',')})`,
-  [M.WALL]: '#4a5468',
-  [M.HEATER]: '#ff6a28',
+  [M.FEED]: 'radial-gradient(circle at 35% 30%, #d9b27a, #8a6438)',
+  [M.CRYSTAL]: 'linear-gradient(135deg, #e8fbff 0%, #6fdcff 45%, #2a6f9c 100%)',
+  [M.MESH]: 'linear-gradient(160deg, #f2eeff 0%, #a497d8 40%, #4b3f82 100%)',
+  [M.REPLICATOR]: `radial-gradient(circle at 40% 40%, #fff 0 12%, rgb(${replicatorRGB(2).map((v) => v | 0).join(',')}) 30%, #12331f 100%)`,
+  [M.WALL]: 'linear-gradient(160deg, #5c6478, #2a3040)',
+  [M.HEATER]: 'radial-gradient(circle at 50% 50%, #fff3c0 0 10%, #ff9a30 35%, #ff2d55 100%)',
 };
+type RendererPref = 'enhanced' | 'classic';
+const PREF_RENDERER = 'morph.renderer';
+const PREF_QUALITY = 'morph.quality';
+function readPref(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+function writePref(key: string, v: string): void {
+  try {
+    localStorage.setItem(key, v);
+  } catch {
+    /* private mode */
+  }
+}
 const TOOLS: { id: Tool; label: string }[] = [
   { id: 'draw', label: 'Draw' },
   { id: 'erase', label: 'Erase' },
@@ -49,7 +69,11 @@ const h = (html: string) => {
 
 class App {
   engine: Engine;
-  renderer: Renderer;
+  renderer: WorldRenderer;
+  quality = new QualityController();
+  rendererPref: RendererPref = 'enhanced';
+  rendererNote = '';
+  immersive = false;
   tool: Tool = 'draw';
   mat: number = M.FEED;
   brush = 2;
@@ -66,16 +90,23 @@ class App {
   private acc = 0;
   private last = 0;
   private pointers = new Map<number, { x: number; y: number }>();
+  private touches = new Map<number, { x: number; y: number }>();
+  private gesture: { cx: number; cy: number; d: number } | null = null;
+  private gestureLock = false;
+  private root: HTMLElement;
   private toastTimer = 0;
 
   constructor(root: HTMLElement) {
     root.innerHTML = '';
-    const canvas = h('<canvas id="world" aria-label="Simulation canvas"></canvas>') as HTMLCanvasElement;
-    root.append(canvas);
+    this.root = root;
     this.engine = new Engine(EXPERIMENTS[0].id, 1);
-    this.renderer = new Renderer(canvas, this.engine.world.w, this.engine.world.h);
+    const params = new URLSearchParams(location.search);
+    const rp = params.get('renderer');
+    this.rendererPref = rp === 'classic' ? 'classic' : rp === 'gl' || rp === 'enhanced' ? 'enhanced' : readPref(PREF_RENDERER) === 'classic' ? 'classic' : 'enhanced';
+    const qp = params.get('quality') ?? readPref(PREF_QUALITY) ?? 'auto';
+    this.quality.setMode(qp === 'auto' || !/^[0-3]$/.test(qp) ? 'auto' : (Number(qp) as QualityMode));
+    this.renderer = this.makeRenderer(this.rendererPref);
     this.buildUI(root);
-    this.bindCanvas(canvas);
     this.onResize();
     window.addEventListener('resize', () => this.onResize());
     window.visualViewport?.addEventListener('resize', () => this.onResize());
@@ -86,14 +117,75 @@ class App {
     setInterval(() => void this.autosave(), 15000);
   }
 
+  // ---------- renderer ----------
+  private makeRenderer(pref: RendererPref): WorldRenderer {
+    const canvas = h('<canvas id="world" aria-label="Simulation canvas"></canvas>') as HTMLCanvasElement;
+    const old = document.getElementById('world');
+    if (old) old.replaceWith(canvas);
+    else this.root.prepend(canvas);
+    const { w, h: gh } = this.engine.world;
+    let r: WorldRenderer;
+    this.rendererNote = '';
+    if (pref === 'enhanced') {
+      try {
+        const g = new GLRenderer(canvas, w, gh, this.quality);
+        g.onLost = () => {
+          this.rendererNote = 'Graphics context lost; switched to Classic.';
+          this.switchRenderer('classic', false);
+          this.toast(this.rendererNote, 'err', 4000);
+        };
+        r = g;
+      } catch (err) {
+        console.warn('WebGL 2 renderer unavailable, using Classic', err);
+        this.rendererNote = 'Enhanced graphics need WebGL 2; using Classic.';
+        const c2 = h('<canvas id="world" aria-label="Simulation canvas"></canvas>') as HTMLCanvasElement;
+        canvas.replaceWith(c2);
+        r = new ClassicRenderer(c2, w, gh);
+      }
+    } else {
+      r = new ClassicRenderer(canvas, w, gh);
+    }
+    if (this.renderer) {
+      // carry the view over
+      r.view.camera.copyFrom(this.renderer.view.camera);
+      r.heatView = this.renderer.heatView;
+      this.renderer.dispose();
+    }
+    this.bindCanvas(r.canvas);
+    return r;
+  }
+
+  switchRenderer(pref: RendererPref, persist = true): void {
+    this.rendererPref = pref;
+    if (persist) writePref(PREF_RENDERER, pref);
+    this.renderer = this.makeRenderer(pref);
+    this.onResize();
+    this.syncMenu();
+  }
+
+  setQuality(mode: QualityMode): void {
+    this.quality.setMode(mode, performance.now());
+    writePref(PREF_QUALITY, String(mode));
+    this.syncMenu();
+  }
+
+  setImmersive(on: boolean): void {
+    this.immersive = on;
+    document.body.classList.toggle('immersive', on);
+    this.onResize();
+  }
+
   // ---------- UI ----------
   private buildUI(root: HTMLElement): void {
     root.append(
       h(`<div class="hud-top">
         <button class="pill" id="exp-btn" aria-haspopup="dialog"><span id="exp-name"></span><span class="caret">▼</span></button>
         <div class="stats" id="stats" aria-live="off"><div id="st-a">tick 0</div><div id="st-b">-- fps</div></div>
+        <button class="icon-btn" id="zoom-reset" aria-label="Reset zoom" hidden>${ICON.zoomOut}</button>
+        <button class="icon-btn" id="immersive-btn" aria-label="Immersive view">${ICON.expand}</button>
         <button class="icon-btn" id="menu-btn" aria-label="Menu">${ICON.menu}</button>
       </div>`),
+      h(`<button class="icon-btn exit-immersive" id="exit-immersive" aria-label="Show controls">${ICON.collapse}</button>`),
       h('<div class="replay-banner" id="replay-banner">Replaying…</div>'),
       h('<div class="toast" id="toast" role="status"></div>'),
       h('<div id="safe-probe" aria-hidden="true"></div>'),
@@ -128,6 +220,9 @@ class App {
       this.openSheet('menu-sheet');
     });
     $('#scrim').addEventListener('click', () => this.closeSheets());
+    $('#zoom-reset').addEventListener('click', () => this.renderer.view.camera.reset());
+    $('#immersive-btn').addEventListener('click', () => this.setImmersive(true));
+    $('#exit-immersive').addEventListener('click', () => this.setImmersive(false));
     mats.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest('[data-mat]') as HTMLElement | null;
       if (!b) return;
@@ -190,7 +285,14 @@ class App {
       </div>
       <h3>Mutation <span id="mut-val"></span></h3>
       <input class="range" id="mut" type="range" min="0" max="200" step="5" aria-label="Mutation rate per thousand" />
-      <h3>View</h3>
+      <h3>Graphics</h3>
+      <div class="seg" id="rend">
+        <button data-r="enhanced">Enhanced</button><button data-r="classic">Classic</button>
+      </div>
+      <div class="seg" id="qual">
+        <button data-q="auto">Auto</button>${LEVELS.map((l, i) => `<button data-q="${i}">${l.name}</button>`).join('')}
+      </div>
+      <p class="muted small" id="gfx-note"></p>
       <div class="row-between"><span>Heat overlay</span><button class="switch" id="heat-view" role="switch" aria-checked="false" aria-label="Heat overlay"></button></div>
       <h3>Run</h3>
       <div class="btn-row"><button class="btn" id="reseed-btn">New random seed</button></div>
@@ -216,6 +318,14 @@ class App {
       this.engine.flush();
       this.dirty = true;
       this.syncMenu();
+    });
+    $('#rend', sheet).addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest('[data-r]') as HTMLElement | null;
+      if (b) this.switchRenderer(b.dataset.r as RendererPref);
+    });
+    $('#qual', sheet).addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest('[data-q]') as HTMLElement | null;
+      if (b) this.setQuality(b.dataset.q === 'auto' ? 'auto' : (Number(b.dataset.q) as QualityMode));
     });
     $('#heat-view', sheet).addEventListener('click', () => {
       this.renderer.heatView = !this.renderer.heatView;
@@ -263,6 +373,13 @@ class App {
     ($('#mut') as HTMLInputElement).value = String(p.mutation);
     $('#mut-val').textContent = `(${(p.mutation / 10).toFixed(1)}%)`;
     $('#heat-view').setAttribute('aria-checked', String(this.renderer.heatView));
+    const gl = this.renderer.kind === 'gl';
+    document.querySelectorAll<HTMLElement>('#rend [data-r]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.r === (gl ? 'enhanced' : 'classic'))));
+    document.querySelectorAll<HTMLElement>('#qual [data-q]').forEach((b) => {
+      b.setAttribute('aria-pressed', String(b.dataset.q === String(this.quality.mode)));
+      (b as HTMLButtonElement).disabled = !gl;
+    });
+    $('#gfx-note').textContent = this.rendererNote || (gl ? `WebGL 2 · ${LEVELS[this.quality.level].name}${this.quality.mode === 'auto' ? ' (auto)' : ''}` : 'Canvas 2D (v1 look)');
     const sw = 'serviceWorker' in navigator ? (navigator.serviceWorker.controller ? 'Available offline.' : 'Offline cache not active yet.') : 'Offline mode not supported here.';
     $('#about').textContent = `v${__APP_VERSION__} · seed ${this.engine.seed} · ${sw}`;
   }
@@ -280,6 +397,7 @@ class App {
     this.replay = null;
     $('#replay-banner').classList.remove('on');
     this.engine.reset(id, seed);
+    (this.renderer as Partial<GLRenderer>).snap?.();
     this.acc = 0;
     this.dirty = true;
     this.syncControls();
@@ -331,6 +449,7 @@ class App {
       const s = await decodeSave(rec.bytes);
       getExperiment(s.experimentId);
       this.engine = Engine.fromWorlds(s.experimentId, s.seed, s.current, s.base, s.log);
+      (this.renderer as Partial<GLRenderer>).snap?.();
       this.replay = null;
       this.acc = 0;
       this.syncControls();
@@ -410,25 +529,58 @@ class App {
 
   // ---------- input ----------
   private bindCanvas(canvas: HTMLCanvasElement): void {
-    const pos = (e: PointerEvent) => {
+    const local = (e: PointerEvent) => {
       const b = canvas.getBoundingClientRect();
-      return this.renderer.toCell(e.clientX - b.left, e.clientY - b.top);
+      return { x: e.clientX - b.left, y: e.clientY - b.top };
+    };
+    const gestureInfo = () => {
+      const pts = [...this.touches.values()];
+      const a = pts[0];
+      const b = pts[1];
+      return { cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, d: Math.max(8, Math.hypot(a.x - b.x, a.y - b.y)) };
     };
     canvas.addEventListener('pointerdown', (e) => {
-      if (this.replay) return;
       e.preventDefault();
       canvas.setPointerCapture(e.pointerId);
-      const c = pos(e);
+      this.touches.set(e.pointerId, local(e));
+      if (this.touches.size >= 2) {
+        // two fingers: pinch-zoom / pan, never draw
+        this.pointers.clear();
+        this.gestureLock = true;
+        this.renderer.setTouch(0, 0, false);
+        this.gesture = gestureInfo();
+        return;
+      }
+      if (this.replay || this.gestureLock) return;
+      const p = local(e);
+      const c = this.renderer.view.toCell(p.x, p.y);
       if (!c) return;
       this.strokeCount++;
       this.pointers.set(e.pointerId, c);
       this.brushAt(c.x, c.y, 0, 0);
+      const g = this.renderer.view.toGrid(p.x, p.y);
+      this.renderer.setTouch(g.x, g.y, true);
     });
     canvas.addEventListener('pointermove', (e) => {
+      if (this.touches.has(e.pointerId)) this.touches.set(e.pointerId, local(e));
+      if (this.gesture && this.touches.size >= 2) {
+        e.preventDefault();
+        const g = gestureInfo();
+        const cam = this.renderer.view.camera;
+        const at = this.renderer.view.toGrid(this.gesture.cx, this.gesture.cy);
+        cam.zoomAt(g.d / this.gesture.d, at.x, at.y, true);
+        const s = this.renderer.view.rect.scale;
+        cam.pan((g.cx - this.gesture.cx) / s, (g.cy - this.gesture.cy) / s, true);
+        this.gesture = g;
+        return;
+      }
       const prev = this.pointers.get(e.pointerId);
       if (!prev || this.replay) return;
       e.preventDefault();
-      const c = pos(e);
+      const p = local(e);
+      const gp = this.renderer.view.toGrid(p.x, p.y);
+      this.renderer.setTouch(gp.x, gp.y, true);
+      const c = this.renderer.view.toCell(p.x, p.y);
       if (!c) return;
       const dx = c.x - prev.x;
       const dy = c.y - prev.y;
@@ -441,10 +593,26 @@ class App {
       }
       this.pointers.set(e.pointerId, c);
     });
-    const end = (e: PointerEvent) => this.pointers.delete(e.pointerId);
+    const end = (e: PointerEvent) => {
+      this.pointers.delete(e.pointerId);
+      this.touches.delete(e.pointerId);
+      if (this.touches.size < 2) this.gesture = null;
+      if (this.touches.size === 0) this.gestureLock = false;
+      if (this.pointers.size === 0) this.renderer.setTouch(0, 0, false);
+    };
     canvas.addEventListener('pointerup', end);
     canvas.addEventListener('pointercancel', end);
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+    canvas.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault();
+        const b = canvas.getBoundingClientRect();
+        const at = this.renderer.view.toGrid(e.clientX - b.left, e.clientY - b.top);
+        this.renderer.view.camera.zoomAt(Math.exp(-e.deltaY * 0.0015), at.x, at.y);
+      },
+      { passive: false },
+    );
     document.addEventListener('gesturestart', (e) => e.preventDefault());
   }
 
@@ -463,7 +631,9 @@ class App {
     const top = $('.hud-top').getBoundingClientRect().bottom - 4;
     const dock = $('#dock').getBoundingClientRect();
     const dpr = Math.min(window.devicePixelRatio || 1, 3);
-    if (dock.top < hh / 2) {
+    if (this.immersive) {
+      this.renderer.resize(w, hh, dpr, 0, 0);
+    } else if (dock.top < hh / 2) {
       // landscape: the dock is a column on the right
       const probe = $('#safe-probe').getBoundingClientRect(); // width = left inset, height = bottom inset
       this.renderer.resize(w, hh, dpr, Math.max(0, top), probe.height + 4, Math.max(0, w - dock.left + 2), probe.width);
@@ -494,7 +664,12 @@ class App {
       this.engine.flush();
     }
     const t1 = performance.now();
-    this.renderer.draw(this.replay ? this.replay.world : this.engine.world);
+    const cam = this.renderer.view.camera;
+    cam.update(dt);
+    const zr = $('#zoom-reset');
+    if (zr.hidden === cam.isZoomed) zr.hidden = !cam.isZoomed;
+    if (this.quality.sample(dt, now)) this.syncMenu();
+    this.renderer.draw(this.replay ? this.replay.world : this.engine.world, now, dt);
     const t2 = performance.now();
     this.stepMs = this.stepMs * 0.9 + (t1 - t0) * 0.1;
     this.drawMs = this.drawMs * 0.9 + (t2 - t1) * 0.1;
@@ -528,7 +703,9 @@ class App {
       drawMs: this.drawMs,
       frameP50: ft[Math.floor(ft.length * 0.5)] ?? 0,
       frameP95: ft[Math.floor(ft.length * 0.95)] ?? 0,
-      rect: this.renderer.rect,
+      rect: this.renderer.view.rect,
+      zoom: this.renderer.view.camera.zoom,
+      render: this.renderer.stats(),
       replaying: !!this.replay,
       swControlled: !!navigator.serviceWorker?.controller,
     };
