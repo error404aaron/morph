@@ -127,6 +127,8 @@ export class LivingRenderer implements WorldRenderer {
   /** Running totals since start, for evidence (moves tracked, births, deaths, particles spawned). */
   totals = { moves: 0, births: 0, deaths: 0, resets: 0, frames: 0 };
   packMs = 0;
+  /** Diagnostics only (profiling): bit 1 bodies, 2 particles, 4 trails, 8 substrate. */
+  skip = 0;
   trackMs = 0;
 
   constructor(canvas: HTMLCanvasElement, gw: number, gh: number, readonly quality: QualityController) {
@@ -199,10 +201,10 @@ export class LivingRenderer implements WorldRenderer {
     gl.vertexAttribPointer(1, 2, gl.FLOAT, false, STRIDE, 0);
     gl.vertexAttribDivisor(1, 1);
     gl.enableVertexAttribArray(2);
-    gl.vertexAttribIPointer(2, 4, gl.UNSIGNED_BYTE, STRIDE, 8);
+    gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, false, STRIDE, 8);
     gl.vertexAttribDivisor(2, 1);
     gl.enableVertexAttribArray(3);
-    gl.vertexAttribIPointer(3, 4, gl.UNSIGNED_BYTE, STRIDE, 12);
+    gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, false, STRIDE, 12);
     gl.vertexAttribDivisor(3, 1);
     gl.enableVertexAttribArray(4);
     gl.vertexAttribPointer(4, 2, gl.BYTE, true, STRIDE, 16);
@@ -508,7 +510,7 @@ export class LivingRenderer implements WorldRenderer {
     this.fullscreen();
 
     // 2. bodies (premultiplied alpha into colour + bright)
-    if (this.count > 0) {
+    if (this.count > 0 && !(this.skip & 1)) {
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       p = s.pBody;
@@ -526,7 +528,7 @@ export class LivingRenderer implements WorldRenderer {
     }
 
     // 3. particles (additive)
-    if (P.count > 0) {
+    if (P.count > 0 && !(this.skip & 2)) {
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE);
       p = s.pPart;

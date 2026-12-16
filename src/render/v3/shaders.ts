@@ -116,8 +116,8 @@ export const BODY_VS = /* glsl */ `#version 300 es
 precision highp float;
 layout(location = 0) in vec2 aCorner;
 layout(location = 1) in vec2 aPos;    // body centre in grid units (cell centre + eased offset)
-layout(location = 2) in uvec4 aMat;   // type, energy, gene, temperature
-layout(location = 3) in uvec4 aBody;  // bonds, seed, grow, flags
+layout(location = 2) in vec4 aMatF;   // type, energy, gene, temperature (bytes as floats: portable fast path)
+layout(location = 3) in vec4 aBodyF;  // bonds, seed, grow, flags
 layout(location = 4) in vec2 aVel;    // recent motion (offset toward where it came from), cells / 3
 uniform vec2 uRes;
 uniform vec3 uView;
@@ -127,7 +127,13 @@ flat out uvec4 vMat;
 flat out uvec4 vBody;
 flat out vec2 vVel;
 void main() {
-  vec2 local = aCorner * 0.85;
+  // Quad just large enough for each shape (bonds reach 0.5 + strut radius; grains add jitter and motion
+  // smear). Smaller quads mean fewer fragments: the body pass is most of the GPU time.
+  uvec4 aMat = uvec4(aMatF + 0.5);
+  uvec4 aBody = uvec4(aBodyF + 0.5);
+  uint t = aMat.x;
+  float half_ = t == 2u ? 0.6 + length(aVel) * 1.4 : t == 1u ? 0.57 : t == 5u || t == 6u ? 0.68 : 0.66;
+  vec2 local = aCorner * half_;
   vec2 g = aPos + local;
   vec2 px = uView.xy + g * uView.z;
   gl_Position = vec4(px.x / uRes.x * 2.0 - 1.0, 1.0 - px.y / uRes.y * 2.0, 0.0, 1.0);
@@ -212,7 +218,7 @@ void main() {
     d = sdCapsule(p, vVel * 0.45 + vec2(1e-4), r);
     h = sqrt(clamp(-d / r, 0.0, 1.0));
     albedo = mix(vec3(0.80, 0.62, 0.38), vec3(0.52, 0.38, 0.24), fract(seed * 7.13));
-    albedo *= 0.9 + 0.2 * vnoise(vGrid * 5.0 + seed * 9.0) * uDetail;
+    if (uDetail > 0.0) albedo *= 0.9 + 0.2 * vnoise(vGrid * 5.0 + seed * 9.0) * uDetail;
     spec = 0.18; shin = 16.0;
     emis = blackbody(temp) * smoothstep(0.55, 0.95, temp) * 0.9;
   } else if (type == M_WALL) {
@@ -233,7 +239,7 @@ void main() {
     if ((bonds & 4u) == 0u) ex = min(ex, y1 - p.y);
     if ((bonds & 64u) == 0u) ex = min(ex, p.y - y0);
     h = clamp(ex / 0.22, 0.0, 1.0);
-    float n = vnoise(vGrid * 0.9) * 0.6 + vnoise(vGrid * 3.1) * 0.4 * uDetail;
+    float n = vnoise(vGrid * 0.9) * 0.6 + (uDetail > 0.0 ? vnoise(vGrid * 3.1) * 0.4 * uDetail : 0.2);
     albedo = mix(vec3(0.20, 0.23, 0.31), vec3(0.33, 0.36, 0.45), n);
     h = h * 0.85 + n * 0.15 * uDetail;
     spec = 0.12; shin = 12.0;
@@ -258,7 +264,7 @@ void main() {
     vec3 tint = latticeTint(gene);
     albedo = tint * 0.42;
     spec = 1.4; shin = 70.0;
-    float tw = step(0.985 - 0.02 * uDetail, hash12(vec2(seed * 91.0, floor(t * 3.0 + seed * 7.0))));
+    float tw = uDetail > 0.0 ? step(0.985 - 0.02 * uDetail, hash12(vec2(seed * 91.0, floor(t * 3.0 + seed * 7.0)))) : 0.0;
     emis = tint * (0.18 + 0.25 * (1.0 - clamp(-dh / r, 0.0, 1.0))) + vec3(1.0) * tw * 0.9 * uDetail;
     emis += tint * (1.0 - grow) * 2.0;
     emis += blackbody(temp) * smoothstep(0.5, 0.72, temp) * 0.8;
