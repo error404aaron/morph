@@ -1,7 +1,7 @@
-// Extended workload: a renderer (R=living for v3 by default, R=enhanced for v2) on real frames for a long run, cycling experiments with drawing,
+// Extended workload: a renderer (R=engine for v4, R=living for v3 by default, R=enhanced for v2) on real frames for a long run, cycling experiments with drawing,
 // at 4x speed. Checks: no page errors, renderer stays WebGL 2, JS heap does not grow without bound,
 // particle count respects its cap, and every segment's live hash matches a headless replay.
-// Usage: [R=living|enhanced] node scripts/soak.mjs [minutes=10] [dist=dist] [outDir=artifacts/v3]
+// Usage: [R=engine|living|enhanced] node scripts/soak.mjs [minutes=10] [dist=dist] [outDir=artifacts/v3]
 import { chromium } from '@playwright/test';
 import sc from '@sparticuz/chromium';
 import { createServer } from 'node:http';
@@ -11,9 +11,9 @@ import { join, extname, resolve } from 'node:path';
 const MIN = Number(process.argv[2] ?? 10);
 const DIST = resolve(process.argv[3] ?? 'dist');
 const R = process.env.R ?? 'living';
-const OUTDIR = process.argv[4] ?? (R === 'living' ? 'artifacts/v3' : 'artifacts/v2');
-const KIND = R === 'living' ? 'living' : 'gl';
-const PCAP = R === 'living' ? 3000 : 900;
+const OUTDIR = process.argv[4] ?? (R === 'engine' ? 'artifacts/v4' : R === 'living' ? 'artifacts/v3' : 'artifacts/v2');
+const KIND = R === 'engine' ? 'engine' : R === 'living' ? 'living' : 'gl';
+const PCAP = R === 'engine' ? 4000 : R === 'living' ? 3000 : 900;
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
 const srv = createServer((req, res) => {
   let f = join(DIST, decodeURIComponent(new URL(req.url, 'http://x').pathname));
@@ -51,7 +51,7 @@ while (Date.now() - t0 < MIN * 60000) {
     const w = window.__morphReplayLog(a.engine.base, a.engine.log, a.engine.world.tick);
     window.gc?.(); window.gc?.(); // measure live memory, not garbage awaiting collection
     const d = a.debug();
-    const res = { tick: d.tick, live: a.engine.hash(), replay: window.__morphHash(w), renderer: d.render.renderer, quality: d.render.quality, particles: d.render.particles,
+    const res = { tick: d.tick, live: a.engine.hash(), replay: window.__morphHash(w), renderer: d.render.renderer, quality: d.render.quality, particles: d.render.particles ?? ((d.render.shards ?? 0) + (d.render.sparks ?? 0)),
       heapMB: performance.memory ? +(performance.memory.usedJSHeapSize / 1048576).toFixed(1) : null };
     a.playing = true; a.speedIdx = 2;
     return res;

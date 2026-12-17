@@ -40,9 +40,10 @@ async function gesture(points) {
   for (const [x, y] of points.slice(1)) actions.push({ type: 'pointerMove', duration: 16, x: Math.round(x), y: Math.round(y), origin: 'viewport' });
   actions.push({ type: 'pointerUp', button: 0 });
   try {
-    await wd('POST', `${S}/actions`, { actions: [{ type: 'pointer', id: 'p1', parameters: { pointerType }, actions }] });
+    await wd('POST', `${S}/actions`, { actions: [{ type: 'pointer', id: pointerType === 'touch' ? 'p1' : 'm1', parameters: { pointerType }, actions }] });
   } catch (e) {
-    if (pointerType === 'touch') {
+    // fall back to a mouse pointer only when touch input itself is unsupported, and under its own id
+    if (pointerType === 'touch' && !/out of bounds/.test(String(e.message))) {
       pointerType = 'mouse';
       R.meta.touchFallback = String(e.message);
       return gesture(points);
@@ -52,8 +53,18 @@ async function gesture(points) {
   await wd('DELETE', `${S}/actions`).catch(() => {});
 }
 async function tap(sel) {
-  const r = await js(`const el = document.querySelector(arguments[0]); el.scrollIntoView({ block: 'nearest', inline: 'center' }); const r = el.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2];`, sel);
-  await gesture([r]);
+  // Sheets slide in with a CSS transition, and with a software GPU the page can be a few frames behind:
+  // wait until the target sits inside the viewport and has stopped moving, then tap its centre.
+  let r = null, prev = null;
+  const t0 = Date.now();
+  while (Date.now() - t0 < 8000) {
+    r = await js(`const el = document.querySelector(arguments[0]); el.scrollIntoView({ block: 'nearest', inline: 'center' }); const r = el.getBoundingClientRect();
+      const c = [r.x + r.width / 2, r.y + r.height / 2]; return { c, inside: c[0] > 0 && c[1] > 0 && c[0] < innerWidth && c[1] < innerHeight };`, sel);
+    if (r.inside && prev && Math.abs(prev[0] - r.c[0]) < 0.5 && Math.abs(prev[1] - r.c[1]) < 0.5) break;
+    prev = r.c;
+    await sleep(120);
+  }
+  await gesture([r.c]);
   await sleep(60);
 }
 const cellToCss = (rect, cx, cy) => [rect.x + (cx + 0.5) * rect.scale, rect.y + (cy + 0.5) * rect.scale];
@@ -240,6 +251,8 @@ await R.check('v4: zoom maps drawing to the cell under the pointer', async () =>
 });
 
 await R.check('v4: renderer and quality settings switch live; v3, v2 and Classic stay available', async () => {
+  // independent of the previous check: make sure the sim is playing
+  await js('window.__morph.playing = true; window.__morph.syncControls(); return 1');
   const sizes = {};
   for (const q of [0, 2]) {
     await js('window.__morph.setQuality(arguments[0]); return 1', q);
@@ -286,12 +299,12 @@ await R.check('v4: a lost GPU context is restored in place and the simulation ke
 
 await R.check('v4: immersive view hides the controls and restores them', async () => {
   await tap('#immersive-btn');
-  await waitFor("return getComputedStyle(document.getElementById('dock')).opacity === '0'", 3000).catch(() => {});
+  await waitFor("return getComputedStyle(document.getElementById('dock')).opacity === '0'", 15000).catch(() => {});
   const op = await js("return getComputedStyle(document.getElementById('dock')).opacity");
   assert(op === '0', 'dock still visible: ' + op);
   await shot('v4-immersive');
   await tap('#exit-immersive');
-  await waitFor("return getComputedStyle(document.getElementById('dock')).opacity === '1'", 3000);
+  await waitFor("return getComputedStyle(document.getElementById('dock')).opacity === '1'", 15000);
   const errs = await js('return window.__errs || []');
   assert(errs.length === 0, 'page errors during the graphics checks: ' + errs.join('; '));
   return true;

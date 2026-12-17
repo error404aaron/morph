@@ -14,6 +14,7 @@ const page = await ctx.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+page.on('crash', () => { errors.push('renderer process crashed'); console.log('NOTE renderer process crashed'); });
 const dbg = () => page.evaluate(() => window.__morph.debug());
 let cdp;
 
@@ -310,6 +311,8 @@ await R.check('v2: pinch zooms and pans without drawing; drawing maps correctly 
 });
 
 await R.check('v4: renderer and quality settings switch live; v3, v2 and Classic stay available', async () => {
+  // independent of the previous check: make sure the sim is playing
+  await page.evaluate(() => { window.__morph.playing = true; window.__morph.syncControls(); });
   const sizes = {};
   for (const q of [0, 1, 2, 3]) {
     await page.evaluate((x) => window.__morph.setQuality(x), q);
@@ -350,7 +353,7 @@ await R.check('v2: immersive view hides the controls and restores them', async (
   await page.evaluate(() => window.__morph.closeSheets()); // independent of the previous check's outcome
   await page.waitForTimeout(300);
   await page.locator('#immersive-btn').tap();
-  await page.waitForFunction(() => getComputedStyle(document.getElementById('dock')).opacity === '0', null, { timeout: 3000 }).catch(() => {});
+  await page.waitForFunction(() => getComputedStyle(document.getElementById('dock')).opacity === '0', null, { timeout: 15000 }).catch(() => {});
   const dockOpacity = await page.$eval('#dock', (e) => getComputedStyle(e).opacity);
   assert(await page.evaluate(() => document.body.classList.contains('immersive')), 'immersive class not set');
   const d = await dbg();
@@ -358,7 +361,7 @@ await R.check('v2: immersive view hides the controls and restores them', async (
   assert(d.rect.h > 800 || d.rect.w >= 389, 'grid did not grow: ' + JSON.stringify(d.rect));
   await page.screenshot({ path: `${OUT}chromium-v3-immersive.png` });
   await page.locator('#exit-immersive').tap();
-  await page.waitForFunction(() => getComputedStyle(document.getElementById('dock')).opacity === '1', null, { timeout: 3000 }).catch(() => {});
+  await page.waitForFunction(() => getComputedStyle(document.getElementById('dock')).opacity === '1', null, { timeout: 15000 }).catch(() => {});
   assert((await page.$eval('#dock', (e) => getComputedStyle(e).opacity)) === '1', 'dock not restored');
   return { immersiveRect: d.rect };
 });
