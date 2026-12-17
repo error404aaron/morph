@@ -1,0 +1,138 @@
+[
+  {
+    "name": "A1 live v1 installs at /morph/ (the phone that already runs v1)",
+    "pass": true,
+    "v": {
+      "app": "v1",
+      "tick": 21,
+      "path": "/morph/",
+      "registrations": [
+        "/morph/"
+      ]
+    }
+  },
+  {
+    "name": "A2 that device also runs v3 at /morph/v3/ (through v3's own bridge)",
+    "pass": true,
+    "v": {
+      "app": "v3",
+      "tick": 22,
+      "path": "/morph/v3/",
+      "registrations": [
+        "/morph/",
+        "/morph/v3/"
+      ]
+    }
+  },
+  {
+    "name": "A3 /morph/v4/ on that device starts v4 (no blank page)",
+    "pass": true,
+    "v": {
+      "app": "v4",
+      "tick": 25,
+      "path": "/morph/v4/",
+      "registrations": [
+        "/morph/",
+        "/morph/v3/",
+        "/morph/v4/"
+      ],
+      "ms": 12958
+    }
+  },
+  {
+    "name": "A4 a second visit to /morph/v4/ goes straight to v4",
+    "pass": true,
+    "v": {
+      "app": "v4",
+      "tick": 27,
+      "path": "/morph/v4/"
+    }
+  },
+  {
+    "name": "A5 /morph/ is still v1 and /morph/v3/ is still v3 on that device",
+    "pass": true,
+    "v": {
+      "v1": {
+        "app": "v1",
+        "tick": 21,
+        "path": "/morph/"
+      },
+      "v3": {
+        "app": "v3",
+        "tick": 27,
+        "path": "/morph/v3/"
+      }
+    }
+  },
+  {
+    "name": "A6 all three apps reopen offline on that device",
+    "pass": true,
+    "v": {
+      "v4": {
+        "app": "v4",
+        "tick": 29,
+        "path": "/morph/v4/"
+      },
+      "v3": {
+        "app": "v3",
+        "tick": 28,
+        "path": "/morph/v3/"
+      },
+      "v1": {
+        "app": "v1",
+        "tick": 21,
+        "path": "/morph/"
+      }
+    }
+  },
+  {
+    "name": "A7 caches stay separate (v1 and v3 keep their offline copies)",
+    "pass": true,
+    "v": [
+      "morph-9c21b37f27a7",
+      "morph-v3-aa69afaf9af0",
+      "morph-v4-c9ce15703f08"
+    ]
+  },
+  {
+    "name": "A8 the v4 worker answers only its own page",
+    "pass": true,
+    "v": {
+      "status": 404,
+      "direct": 404
+    }
+  },
+  {
+    "name": "B1 fresh profile: /morph/v4/ starts v4 directly with a worker scoped to /morph/v4/",
+    "pass": true,
+    "v": {
+      "app": "v4",
+      "tick": 30,
+      "path": "/morph/v4/",
+      "registrations": [
+        "/morph/v4/"
+      ],
+      "caches": [
+        "morph-v4-c9ce15703f08"
+      ]
+    }
+  },
+  {
+    "name": "B2 fresh profile: v4 reopens offline",
+    "pass": true,
+    "v": {
+      "app": "v4",
+      "tick": 29,
+      "path": "/morph/v4/"
+    }
+  },
+  {
+    "name": "B3 fresh profile: /morph/ still serves v1 from the network",
+    "pass": true,
+    "v": {
+      "app": "v1",
+      "tick": 21,
+      "path": "/morph/"
+    }
+  }
+]

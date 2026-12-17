@@ -5,3 +5,4 @@ artifacts/tmp/
 dist-bench/
 dist-lab/
 artifacts/v4/proto-*/
+artifacts/v4/compare/v?-*.png

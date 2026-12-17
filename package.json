@@ -20,7 +20,15 @@
     "v3:soak": "node scripts/soak.mjs",
     "v3:coexist": "node scripts/v3-coexist.mjs",
     "v3:perf": "node scripts/v3-perf.mjs",
-    "v3:look": "node scripts/v3-look.mjs"
+    "v3:look": "node scripts/v3-look.mjs",
+    "lab:build": "vite build -c vite.lab.config.ts",
+    "v4:compare": "node scripts/compare4.mjs",
+    "v4:soak": "R=engine node scripts/soak.mjs",
+    "v4:coexist": "node scripts/v4-coexist.mjs",
+    "v4:coexist-webkit": "node scripts/v4-coexist-webkit.mjs",
+    "v4:sequence": "node scripts/v4-seq.mjs",
+    "v4:direct": "node scripts/v4-direct.mjs",
+    "v4:drawms": "node scripts/v4-drawms.mjs"
   },
   "license": "UNLICENSED",
   "devDependencies": {
