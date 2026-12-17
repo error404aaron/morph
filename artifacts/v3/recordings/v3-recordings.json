@@ -1,0 +1,127 @@
+{
+  "note": "Frame-stepped capture: each video frame is exactly 1/30 s of simulation and animation at 60 ticks/s. Rendered by headless Chromium on a software GPU; playback speed is real time, frame cost is not.",
+  "seconds": 4,
+  "fps": 30,
+  "rows": [
+    {
+      "id": "crystal-garden",
+      "renderer": "living",
+      "quality": "High",
+      "ticks": [
+        260,
+        500
+      ],
+      "frames": 120,
+      "hash": "04dbd65f",
+      "mp4": "v3-crystal-garden.mp4",
+      "totals": {
+        "moves": 283720,
+        "births": 1025,
+        "deaths": 507,
+        "resets": 2,
+        "frames": 290
+      },
+      "captureMsMean": 1442
+    },
+    {
+      "id": "healing-bridge",
+      "renderer": "living",
+      "quality": "High",
+      "ticks": [
+        220,
+        459
+      ],
+      "frames": 120,
+      "hash": "4577d0e0",
+      "mp4": "v3-healing-bridge.mp4",
+      "totals": {
+        "moves": 283729,
+        "births": 1103,
+        "deaths": 951,
+        "resets": 3,
+        "frames": 550
+      },
+      "captureMsMean": 1108
+    },
+    {
+      "id": "fire-lattice",
+      "renderer": "living",
+      "quality": "High",
+      "ticks": [
+        319,
+        559
+      ],
+      "frames": 120,
+      "hash": "01c35935",
+      "mp4": "v3-fire-lattice.mp4",
+      "totals": {
+        "moves": 283729,
+        "births": 1103,
+        "deaths": 951,
+        "resets": 4,
+        "frames": 810
+      },
+      "captureMsMean": 1488
+    },
+    {
+      "id": "replicator-soup",
+      "renderer": "living",
+      "quality": "High",
+      "ticks": [
+        379,
+        620
+      ],
+      "frames": 120,
+      "hash": "cf513f7c",
+      "mp4": "v3-replicator-soup.mp4",
+      "totals": {
+        "moves": 535525,
+        "births": 5013,
+        "deaths": 2779,
+        "resets": 5,
+        "frames": 1070
+      },
+      "captureMsMean": 1565
+    },
+    {
+      "id": "avalanche",
+      "renderer": "living",
+      "quality": "High",
+      "ticks": [
+        140,
+        380
+      ],
+      "frames": 120,
+      "hash": "41334073",
+      "mp4": "v3-avalanche.mp4",
+      "totals": {
+        "moves": 536203,
+        "births": 7008,
+        "deaths": 5255,
+        "resets": 6,
+        "frames": 1330
+      },
+      "captureMsMean": 892
+    },
+    {
+      "id": "selection-pressure",
+      "renderer": "living",
+      "quality": "High",
+      "ticks": [
+        420,
+        660
+      ],
+      "frames": 120,
+      "hash": "638889ef",
+      "mp4": "v3-selection-pressure.mp4",
+      "totals": {
+        "moves": 785225,
+        "births": 12649,
+        "deaths": 7321,
+        "resets": 7,
+        "frames": 1590
+      },
+      "captureMsMean": 1079
+    }
+  ]
+}

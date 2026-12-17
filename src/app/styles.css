@@ -18,7 +18,8 @@
   -webkit-text-size-adjust: 100%;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; overscroll-behavior: none; }
+html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; overflow: clip; overscroll-behavior: none; }
+#app { overflow: hidden; overflow: clip; }
 body { position: fixed; inset: 0; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 #app { position: absolute; inset: 0; }
 #safe-probe { position: absolute; left: 0; top: 0; width: var(--sal); height: var(--sab); visibility: hidden; pointer-events: none; }

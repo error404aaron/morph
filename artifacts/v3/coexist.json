@@ -1,0 +1,111 @@
+[
+  {
+    "name": "A1 live v1 installs at /morph/ (the phone that already runs v1)",
+    "pass": true,
+    "v": {
+      "app": "v1",
+      "tick": 21,
+      "path": "/morph/",
+      "registrations": [
+        "/morph/"
+      ]
+    }
+  },
+  {
+    "name": "A2 /morph/v3/ on that device starts v3 (previously a blank page)",
+    "pass": true,
+    "v": {
+      "app": "v3",
+      "tick": 24,
+      "path": "/morph/v3/",
+      "registrations": [
+        "/morph/",
+        "/morph/v3/"
+      ],
+      "ms": 2571
+    }
+  },
+  {
+    "name": "A3 a second visit to /morph/v3/ goes straight to v3",
+    "pass": true,
+    "v": {
+      "app": "v3",
+      "tick": 25,
+      "path": "/morph/v3/"
+    }
+  },
+  {
+    "name": "A4 /morph/ is still v1 on that device",
+    "pass": true,
+    "v": {
+      "app": "v1",
+      "tick": 21,
+      "path": "/morph/"
+    }
+  },
+  {
+    "name": "A5 both apps reopen offline on that device",
+    "pass": true,
+    "v": {
+      "v3": {
+        "app": "v3",
+        "tick": 25,
+        "path": "/morph/v3/"
+      },
+      "v1": {
+        "app": "v1",
+        "tick": 21,
+        "path": "/morph/"
+      }
+    }
+  },
+  {
+    "name": "A6 caches stay separate (v1 keeps its offline copy)",
+    "pass": true,
+    "v": [
+      "morph-9c21b37f27a7",
+      "morph-v3-aa69afaf9af0"
+    ]
+  },
+  {
+    "name": "A7 the v3 worker answers only its own page",
+    "pass": true,
+    "v": {
+      "status": 404,
+      "direct": 404
+    }
+  },
+  {
+    "name": "B1 fresh profile: /morph/v3/ starts v3 directly with a worker scoped to /morph/v3/",
+    "pass": true,
+    "v": {
+      "app": "v3",
+      "tick": 25,
+      "path": "/morph/v3/",
+      "registrations": [
+        "/morph/v3/"
+      ],
+      "caches": [
+        "morph-v3-aa69afaf9af0"
+      ]
+    }
+  },
+  {
+    "name": "B2 fresh profile: v3 reopens offline",
+    "pass": true,
+    "v": {
+      "app": "v3",
+      "tick": 25,
+      "path": "/morph/v3/"
+    }
+  },
+  {
+    "name": "B3 fresh profile: /morph/ still serves v1 from the network",
+    "pass": true,
+    "v": {
+      "app": "v1",
+      "tick": 21,
+      "path": "/morph/"
+    }
+  }
+]

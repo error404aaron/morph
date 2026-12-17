@@ -214,9 +214,10 @@ void main() {
     // loose grains: irregular pebbles, smeared along recent motion
     p -= (vec2(fract(seed * 13.7), fract(seed * 29.3)) - 0.5) * 0.16; // break the grid
     float ang = atan(p.y, p.x);
-    float r = (mix(0.43, 0.33, lod) + 0.08 * seed) * (1.0 + 0.07 * sin(ang * 3.0 + seed * 40.0) * uDetail) * sz;
+    float r = (mix(0.46, 0.41, lod) + 0.07 * seed) * (1.0 + 0.07 * sin(ang * 3.0 + seed * 40.0) * uDetail) * sz;
     d = sdCapsule(p, vVel * 0.45 + vec2(1e-4), r);
-    h = sqrt(clamp(-d / r, 0.0, 1.0));
+    // flattened dome: packed grains read as a pile rather than separate dots
+    h = 0.35 + 0.65 * smoothstep(0.0, 0.85, -d / r);
     albedo = mix(vec3(0.80, 0.62, 0.38), vec3(0.52, 0.38, 0.24), fract(seed * 7.13));
     if (uDetail > 0.0) albedo *= 0.9 + 0.2 * vnoise(vGrid * 5.0 + seed * 9.0) * uDetail;
     spec = 0.18; shin = 16.0;
@@ -356,7 +357,8 @@ void main() {
   float a = (1.0 - smoothstep(-aa, aa * 0.5, d)) * alphaK;
   if (a < 0.003) discard;
 
-  float bump = type == M_CRYSTAL ? 0.55 : type == M_WALL ? 0.35 : 0.42;
+  // grains get a gentle bump: steep rims put half of each grain in shadow and the pile reads as dots
+  float bump = type == M_CRYSTAL ? 0.55 : type == M_WALL ? 0.35 : type == M_FEED ? 0.16 : 0.42;
   vec3 n = normalize(vec3(-gx * bump, -gy * bump, 1.0));
   vec3 L = normalize(vec3(-0.55, -0.7, 0.9));
   float diff = max(dot(n, L), 0.0);

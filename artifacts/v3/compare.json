@@ -1,0 +1,318 @@
+{
+  "ticks": 600,
+  "zoom": 3,
+  "rows": [
+    {
+      "id": "crystal-garden",
+      "tick": 600,
+      "hash": "b835a591",
+      "focal": [
+        40.5,
+        32.5
+      ],
+      "cells": 24,
+      "v2render": {
+        "renderer": "gl",
+        "quality": "High",
+        "qualityMode": 2,
+        "buffer": [
+          780,
+          1688
+        ],
+        "particles": 3,
+        "packMs": 0.468,
+        "qualityChanges": []
+      },
+      "v3render": {
+        "renderer": "living",
+        "engine": "v3",
+        "quality": "High",
+        "qualityMode": 2,
+        "buffer": [
+          780,
+          1688
+        ],
+        "bodies": 6814,
+        "particles": 25,
+        "moves": 871,
+        "births": 4,
+        "deaths": 0,
+        "ticksPerFrame": 1,
+        "totals": {
+          "moves": 23605,
+          "births": 345,
+          "deaths": 298,
+          "resets": 2,
+          "frames": 23
+        },
+        "packMs": 0.526,
+        "trackMs": 1.035,
+        "trails": true,
+        "distort": true,
+        "restores": 0,
+        "lost": false,
+        "qualityChanges": []
+      }
+    },
+    {
+      "id": "healing-bridge",
+      "tick": 600,
+      "hash": "bb40d3bc",
+      "focal": [
+        80.5,
+        96.5
+      ],
+      "cells": 24,
+      "v2render": {
+        "renderer": "gl",
+        "quality": "High",
+        "qualityMode": 2,
+        "buffer": [
+          780,
+          1688
+        ],
+        "particles": 0,
+        "packMs": 0.248,
+        "qualityChanges": []
+      },
+      "v3render": {
+        "renderer": "living",
+        "engine": "v3",
+        "quality": "High",
+        "qualityMode": 2,
+        "buffer": [
+          780,
+          1688
+        ],
+        "bodies": 3729,
+        "particles": 0,
+        "moves": 0,
+        "births": 0,
+        "deaths": 0,
+        "ticksPerFrame": 1,
+        "totals": {
+          "moves": 24447,
+          "births": 350,
+          "deaths": 313,
+          "resets": 3,
+          "frames": 91
+        },
+        "packMs": 0.285,
+        "trackMs": 0.255,
+        "trails": true,
+        "distort": true,
+        "restores": 0,
+        "lost": false,
+        "qualityChanges": []
+      }
+    },
+    {
+      "id": "fire-lattice",
+      "tick": 600,
+      "hash": "333aca6d",
+      "focal": [
+        16.5,
+        144.5
+      ],
+      "cells": 24,
+      "v2render": {
+        "renderer": "gl",
+        "quality": "High",
+        "qualityMode": 2,
+        "buffer": [
+          780,
+          1688
+        ],
+        "particles": 2,
+        "packMs": 0.315,
+        "qualityChanges": []
+      },
+      "v3render": {
+        "renderer": "living",
+        "engine": "v3",
+        "quality": "High",
+        "qualityMode": 2,
+        "buffer": [
+          780,
+          1688
+        ],
+        "bodies": 7708,
+        "particles": 1,
+        "moves": 0,
+        "births": 0,
+        "deaths": 0,
+        "ticksPerFrame": 1,
+        "totals": {
+          "moves": 24447,
+          "births": 350,
+          "deaths": 317,
+          "resets": 4,
+          "frames": 164
+        },
+        "packMs": 0.642,
+        "trackMs": 0.233,
+        "trails": true,
+        "distort": true,
+        "restores": 0,
+        "lost": false,
+        "qualityChanges": []
+      }
+    },
+    {
+      "id": "replicator-soup",
+      "tick": 600,
+      "hash": "8c3216e0",
+      "focal": [
+        44.5,
+        160.5
+      ],
+      "cells": 24,
+      "v2render": {
+        "renderer": "gl",
+        "quality": "High",
+        "qualityMode": 2,
+        "buffer": [
+          780,
+          1688
+        ],
+        "particles": 13,
+        "packMs": 0.387,
+        "qualityChanges": []
+      },
+      "v3render": {
+        "renderer": "living",
+        "engine": "v3",
+        "quality": "High",
+        "qualityMode": 2,
+        "buffer": [
+          780,
+          1688
+        ],
+        "bodies": 7885,
+        "particles": 81,
+        "moves": 884,
+        "births": 10,
+        "deaths": 8,
+        "ticksPerFrame": 1,
+        "totals": {
+          "moves": 41052,
+          "births": 594,
+          "deaths": 448,
+          "resets": 5,
+          "frames": 231
+        },
+        "packMs": 0.671,
+        "trackMs": 0.499,
+        "trails": true,
+        "distort": true,
+        "restores": 0,
+        "lost": false,
+        "qualityChanges": []
+      }
+    },
+    {
+      "id": "avalanche",
+      "tick": 600,
+      "hash": "edbe6944",
+      "focal": [
+        56.5,
+        152.5
+      ],
+      "cells": 24,
+      "v2render": {
+        "renderer": "gl",
+        "quality": "High",
+        "qualityMode": 2,
+        "buffer": [
+          780,
+          1688
+        ],
+        "particles": 0,
+        "packMs": 0.215,
+        "qualityChanges": []
+      },
+      "v3render": {
+        "renderer": "living",
+        "engine": "v3",
+        "quality": "High",
+        "qualityMode": 2,
+        "buffer": [
+          780,
+          1688
+        ],
+        "bodies": 3591,
+        "particles": 0,
+        "moves": 0,
+        "births": 0,
+        "deaths": 0,
+        "ticksPerFrame": 1,
+        "totals": {
+          "moves": 41886,
+          "births": 607,
+          "deaths": 454,
+          "resets": 6,
+          "frames": 297
+        },
+        "packMs": 0.289,
+        "trackMs": 0.253,
+        "trails": true,
+        "distort": true,
+        "restores": 0,
+        "lost": false,
+        "qualityChanges": []
+      }
+    },
+    {
+      "id": "selection-pressure",
+      "tick": 600,
+      "hash": "2ad52317",
+      "focal": [
+        72.5,
+        124.5
+      ],
+      "cells": 24,
+      "v2render": {
+        "renderer": "gl",
+        "quality": "High",
+        "qualityMode": 2,
+        "buffer": [
+          780,
+          1688
+        ],
+        "particles": 38,
+        "packMs": 0.28,
+        "qualityChanges": []
+      },
+      "v3render": {
+        "renderer": "living",
+        "engine": "v3",
+        "quality": "High",
+        "qualityMode": 2,
+        "buffer": [
+          780,
+          1688
+        ],
+        "bodies": 8612,
+        "particles": 163,
+        "moves": 898,
+        "births": 26,
+        "deaths": 12,
+        "ticksPerFrame": 1,
+        "totals": {
+          "moves": 59328,
+          "births": 1044,
+          "deaths": 607,
+          "resets": 7,
+          "frames": 366
+        },
+        "packMs": 0.678,
+        "trackMs": 0.437,
+        "trails": true,
+        "distort": true,
+        "restores": 0,
+        "lost": false,
+        "qualityChanges": []
+      }
+    }
+  ]
+}

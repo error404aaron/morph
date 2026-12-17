@@ -14,7 +14,13 @@
     "icons": "node scripts/icons.mjs",
     "v2:compare": "node scripts/compare.mjs",
     "v2:soak": "node scripts/soak.mjs",
-    "v2:coexist": "node scripts/coexist.mjs"
+    "v2:coexist": "node scripts/coexist.mjs",
+    "v3:compare": "node scripts/compare3.mjs",
+    "v3:record": "node scripts/v3-record.mjs",
+    "v3:soak": "node scripts/soak.mjs",
+    "v3:coexist": "node scripts/v3-coexist.mjs",
+    "v3:perf": "node scripts/v3-perf.mjs",
+    "v3:look": "node scripts/v3-look.mjs"
   },
   "license": "UNLICENSED",
   "devDependencies": {

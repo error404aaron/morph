@@ -1,0 +1,35 @@
+{
+  "note": "Frame-stepped capture: each video frame is exactly 1/30 s of simulation and animation at 60 ticks/s. Rendered by headless Chromium on a software GPU; playback speed is real time, frame cost is not.",
+  "seconds": 4,
+  "fps": 30,
+  "rows": [
+    {
+      "id": "healing-bridge",
+      "renderer": "classic (v1 build)",
+      "quality": null,
+      "ticks": [
+        220,
+        460
+      ],
+      "frames": 120,
+      "hash": "6430ee24",
+      "mp4": "v1-classic-healing-bridge.mp4",
+      "totals": null,
+      "captureMsMean": 122
+    },
+    {
+      "id": "replicator-soup",
+      "renderer": "classic (v1 build)",
+      "quality": null,
+      "ticks": [
+        380,
+        619
+      ],
+      "frames": 120,
+      "hash": "02f306e0",
+      "mp4": "v1-classic-replicator-soup.mp4",
+      "totals": null,
+      "captureMsMean": 115
+    }
+  ]
+}

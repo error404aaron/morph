@@ -97,7 +97,7 @@ await R.check('touch drawing places matter, erase removes it', async () => {
   await touchDrag(pts);
   await page.waitForTimeout(100);
   const d1 = await dbg();
-  const ev = await page.evaluate(() => ({ stack: document.elementsFromPoint(195, 453).map((q) => q.tagName + '#' + q.id).join(','),  ev: window.__ev.slice(0, 6), t: window.__morph.touches.size, lock: window.__morph.gestureLock, p: window.__morph.pointers.size }));
+  const ev = await page.evaluate(() => ({ scroll: [document.documentElement.scrollTop, document.body.scrollTop, document.getElementById('app').scrollTop], stack: document.elementsFromPoint(195, 453).map((q) => q.tagName + '#' + q.id).join(','),  ev: window.__ev.slice(0, 6), t: window.__morph.touches.size, lock: window.__morph.gestureLock, p: window.__morph.pointers.size }));
   assert(d1.counts.Wall > d0.counts.Wall + 60, `wall count ${d0.counts.Wall} -> ${d1.counts.Wall} ${JSON.stringify(ev)}`);
   assert(d1.logLength > d0.logLength, 'input not logged');
   await page.locator('[data-tool="erase"]').tap();

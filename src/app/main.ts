@@ -760,6 +760,13 @@ class App {
   };
 
   start(): void {
+    // The shell is a fixed full-screen layout: nothing should ever scroll it (a programmatic
+    // scrollIntoView can scroll an overflow:hidden body and slide the controls over the grid).
+    const pin = (el: Element) => el.addEventListener('scroll', () => { if (el.scrollTop || el.scrollLeft) el.scrollTo(0, 0); }, { passive: true });
+    pin(document.documentElement);
+    pin(document.body);
+    pin(this.root);
+    window.addEventListener('scroll', () => { if (window.scrollX || window.scrollY) window.scrollTo(0, 0); }, { passive: true });
     requestAnimationFrame(this.frame);
   }
 

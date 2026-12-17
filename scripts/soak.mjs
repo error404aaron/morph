@@ -1,7 +1,7 @@
-// Extended workload: the v2 renderer on real frames for a long run, cycling experiments with drawing,
+// Extended workload: a renderer (R=living for v3 by default, R=enhanced for v2) on real frames for a long run, cycling experiments with drawing,
 // at 4x speed. Checks: no page errors, renderer stays WebGL 2, JS heap does not grow without bound,
 // particle count respects its cap, and every segment's live hash matches a headless replay.
-// Usage: node scripts/soak.mjs [minutes=10] [dist=dist]
+// Usage: [R=living|enhanced] node scripts/soak.mjs [minutes=10] [dist=dist] [outDir=artifacts/v3]
 import { chromium } from '@playwright/test';
 import sc from '@sparticuz/chromium';
 import { createServer } from 'node:http';
@@ -10,6 +10,10 @@ import { join, extname, resolve } from 'node:path';
 
 const MIN = Number(process.argv[2] ?? 10);
 const DIST = resolve(process.argv[3] ?? 'dist');
+const R = process.env.R ?? 'living';
+const OUTDIR = process.argv[4] ?? (R === 'living' ? 'artifacts/v3' : 'artifacts/v2');
+const KIND = R === 'living' ? 'living' : 'gl';
+const PCAP = R === 'living' ? 3000 : 900;
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
 const srv = createServer((req, res) => {
   let f = join(DIST, decodeURIComponent(new URL(req.url, 'http://x').pathname));
@@ -25,7 +29,7 @@ const p = await ctx.newPage();
 const errors = [];
 p.on('pageerror', (e) => errors.push(String(e)));
 p.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-await p.goto('http://127.0.0.1:4193/');
+await p.goto(`http://127.0.0.1:4193/?renderer=${R}`);
 await p.waitForFunction(() => window.__morph && window.__morph.debug().tick > 5);
 const EXPS = ['crystal-garden', 'healing-bridge', 'fire-lattice', 'replicator-soup', 'avalanche', 'selection-pressure'];
 const samples = [];
@@ -63,14 +67,14 @@ const secondHalf = heaps.slice(Math.ceil(heaps.length / 2));
 const avg = (a) => a.reduce((s, x) => s + x, 0) / Math.max(1, a.length);
 const result = {
   minutes: MIN, segments: segments.length, ticksTotal: segments.reduce((s, x) => s + x.tick, 0),
-  allHashesMatch: segments.every((s) => s.ok), rendererAlwaysGL: segments.every((s) => s.renderer === 'gl'),
+  allHashesMatch: segments.every((s) => s.ok), rendererAlwaysGL: segments.every((s) => s.renderer === KIND), renderer: KIND,
   maxParticles: Math.max(...segments.map((s) => s.particles ?? 0)),
   heapMB: { min: Math.min(...heaps), max: Math.max(...heaps), firstHalfAvg: +avg(firstHalf).toFixed(1), secondHalfAvg: +avg(secondHalf).toFixed(1) },
   errors, segmentsDetail: segments, samples,
 };
-result.pass = result.allHashesMatch && result.rendererAlwaysGL && errors.length === 0 && result.maxParticles <= 900 && result.heapMB.secondHalfAvg < result.heapMB.firstHalfAvg * 1.5 + 5;
-mkdirSync('artifacts/v2', { recursive: true });
-writeFileSync('artifacts/v2/soak.json', JSON.stringify(result, null, 2));
+result.pass = result.allHashesMatch && result.rendererAlwaysGL && errors.length === 0 && result.maxParticles <= PCAP && result.heapMB.secondHalfAvg < result.heapMB.firstHalfAvg * 1.5 + 5;
+mkdirSync(OUTDIR, { recursive: true });
+writeFileSync(`${OUTDIR}/soak.json`, JSON.stringify(result, null, 2));
 console.log(JSON.stringify({ ...result, segmentsDetail: undefined, samples: undefined }, null, 1));
 await b.close();
 srv.close();

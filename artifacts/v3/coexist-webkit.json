@@ -1,0 +1,99 @@
+{
+  "engine": "MiniBrowser 2.52.6",
+  "results": [
+    {
+      "name": "W1 live v1 installs at /morph/ (a browser that already runs v1)",
+      "pass": true,
+      "v": {
+        "title": "MORPH",
+        "tick": 11,
+        "app": "v1",
+        "path": "/morph/",
+        "text": "\nCrystal Garden\n▼\ntick 0\n-- fps\n\nDraw crystal seeds or heat a branch to melt it.",
+        "registrations": [
+          "/morph/"
+        ]
+      }
+    },
+    {
+      "name": "W1b control: /morph/v2/ in that browser shows the blank page (the defect, reproduced)",
+      "pass": true,
+      "v": {
+        "title": "MORPH",
+        "tick": null,
+        "app": "none",
+        "path": "/morph/v2/",
+        "text": "",
+        "registrations": [
+          "/morph/"
+        ]
+      }
+    },
+    {
+      "name": "W2 /morph/v3/ in that browser starts v3 (previously a blank page)",
+      "pass": true,
+      "v": {
+        "title": "MORPH",
+        "tick": 19,
+        "app": "v3",
+        "path": "/morph/v3/",
+        "text": "\nCrystal Garden\n▼\ntick 16\n4 fps · High\n\n\nDraw crystal seeds or heat a branch to ",
+        "registrations": [
+          "/morph/",
+          "/morph/v3/"
+        ],
+        "ms": 709
+      }
+    },
+    {
+      "name": "W3 a second visit to /morph/v3/ goes straight to v3",
+      "pass": true,
+      "v": {
+        "title": "MORPH",
+        "tick": 10,
+        "app": "v3",
+        "path": "/morph/v3/",
+        "text": "\nCrystal Garden\n▼\ntick 0\n-- fps\n\n\nDraw crystal seeds or heat a branch to melt it"
+      }
+    },
+    {
+      "name": "W4 /morph/ is still v1 in that browser",
+      "pass": true,
+      "v": {
+        "title": "MORPH",
+        "tick": 14,
+        "app": "v1",
+        "path": "/morph/",
+        "text": "\nCrystal Garden\n▼\ntick 0\n-- fps\n\nDraw crystal seeds or heat a branch to melt it."
+      }
+    },
+    {
+      "name": "W5 both apps reopen with the server stopped",
+      "pass": true,
+      "v": {
+        "v3": {
+          "title": "MORPH",
+          "tick": 11,
+          "app": "v3",
+          "path": "/morph/v3/",
+          "text": "\nCrystal Garden\n▼\ntick 0\n-- fps\n\n\nDraw crystal seeds or heat a branch to melt it"
+        },
+        "v1": {
+          "title": "MORPH",
+          "tick": 12,
+          "app": "v1",
+          "path": "/morph/",
+          "text": "\nCrystal Garden\n▼\ntick 0\n-- fps\n\nDraw crystal seeds or heat a branch to melt it."
+        }
+      }
+    },
+    {
+      "name": "W6 caches stay separate (v1 cache kept, v3 under morph-v3-)",
+      "pass": true,
+      "v": [
+        "morph-9c21b37f27a7",
+        "morph-v3-aa69afaf9af0"
+      ]
+    }
+  ]
+}
