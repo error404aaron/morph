@@ -72,7 +72,8 @@ await R.check('every experiment loads from the picker and evolves', async () => 
     await page.waitForTimeout(150);
     const a = await dbg();
     assert(a.experiment === id, `picker did not load ${id}`);
-    await page.waitForTimeout(1500);
+    // correctness, not speed (speed is measured in the performance checks): wait for 20 ticks
+    await waitTick(a.tick + 20).catch(() => {});
     const b = await dbg();
     assert(b.tick > a.tick + 20, `${id} did not advance`);
     assert(b.hash !== a.hash, `${id} state did not change`);
@@ -299,7 +300,8 @@ await R.check('v2: pinch zooms and pans without drawing; drawing maps correctly 
   assert(t === 1, `cell under the finger is ${t}, expected wall`);
   await page.screenshot({ path: `${OUT}chromium-v3-zoomed.png` });
   await page.locator('#zoom-reset').tap();
-  await page.waitForTimeout(900);
+  // the reset is an eased camera move; on slow software-GPU frames it takes a few frames to land
+  await page.waitForFunction((r0) => { const d = window.__morph.debug(); return Math.abs(d.zoom - 1) < 0.01 && Math.abs(d.rect.x - r0.x) < 0.5 && Math.abs(d.rect.scale - r0.scale) < 1e-6; }, d0.rect, { timeout: 15000 }).catch(() => {});
   const d2 = await dbg();
   assert(Math.abs(d2.zoom - 1) < 0.01, 'zoom not reset: ' + d2.zoom);
   assert(Math.abs(d2.rect.x - d0.rect.x) < 0.5 && Math.abs(d2.rect.scale - d0.rect.scale) < 1e-6, 'view not restored');
@@ -418,7 +420,9 @@ await R.check('v2 renderer: losing the GPU context falls back to Classic and kee
 
 await R.check('landscape 844x390: controls move to the side, grid stays clear of them', async () => {
   await page.setViewportSize({ width: 844, height: 390 });
-  await page.waitForTimeout(400);
+  // layout is applied on the next frame; wait for it rather than a fixed time
+  await page.waitForFunction(() => window.__morph.debug().rect.x > 0, null, { timeout: 15000 }).catch(() => {});
+  await page.waitForTimeout(200);
   const d = await dbg();
   const dock = await page.locator('#dock').boundingBox();
   assert(dock.x > 844 / 2 && dock.height > 300, 'dock not in a side column');
@@ -427,7 +431,8 @@ await R.check('landscape 844x390: controls move to the side, grid stays clear of
   assert(d.rect.scale >= 1.5, 'grid too small: ' + d.rect.scale);
   await page.screenshot({ path: `${OUT}chromium-landscape.png` });
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.waitForTimeout(400);
+  await page.waitForFunction(() => window.__morph.debug().rect.w >= 380, null, { timeout: 15000 }).catch(() => {});
+  await page.waitForTimeout(200);
   const p = await dbg();
   const pd = await page.locator('#dock').boundingBox();
   assert(p.rect.y + p.rect.h <= pd.y + 1 && p.rect.w >= 380, 'portrait layout not restored');

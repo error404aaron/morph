@@ -30,7 +30,7 @@ export interface EngineLevel {
   sparks: number;
 }
 export const ENGINE_LEVELS: EngineLevel[] = [
-  { name: 'Low', pixelRatio: 1.25, density: 2, shadowSteps: 5, bloom: false, detail: 0, shards: 250, sparks: 300 },
+  { name: 'Low', pixelRatio: 1, density: 1, shadowSteps: 5, bloom: false, detail: 0, shards: 250, sparks: 300 },
   { name: 'Medium', pixelRatio: 1.6, density: 2, shadowSteps: 7, bloom: true, detail: 0.6, shards: 600, sparks: 700 },
   { name: 'High', pixelRatio: 2, density: 3, shadowSteps: 9, bloom: true, detail: 1, shards: 1000, sparks: 1200 },
   { name: 'Ultra', pixelRatio: 0, density: 3, shadowSteps: 11, bloom: true, detail: 1, shards: 1600, sparks: 2000 },

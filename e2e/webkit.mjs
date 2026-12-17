@@ -190,20 +190,20 @@ await R.check('reopens offline from the service worker (server stopped)', async 
 });
 
 
-// ---------------- v3 / v2 graphics checks ----------------
-await R.check('v3: living-matter engine starts (WebGL 2 where available, Classic otherwise) with no errors', async () => {
+// ---------------- v4 / v3 / v2 graphics checks ----------------
+await R.check('v4: MORPH Engine starts (WebGL 2 where available, Classic otherwise) with no errors', async () => {
   const d = await dbg();
   const info = await js(`const c = document.createElement('canvas'); const g = c.getContext('webgl2');
     let r = null; if (g) { const e = g.getExtension('WEBGL_debug_renderer_info'); r = e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : g.getParameter(g.RENDERER); }
     return { webgl2: !!g, gpu: r, ua: navigator.userAgent }`);
   R.meta.webgl2 = info;
-  assert(d.render.renderer === (info.webgl2 ? 'living' : 'classic'), `renderer ${d.render.renderer} but webgl2=${info.webgl2}`);
+  assert(d.render.renderer === (info.webgl2 ? 'engine' : 'classic'), `renderer ${d.render.renderer} but webgl2=${info.webgl2}`);
   // (re)install the error listener: the offline check reloaded the page
   await js("window.__errs = []; addEventListener('error', (e) => window.__errs.push(String(e.message))); addEventListener('unhandledrejection', (e) => window.__errs.push(String(e.reason))); return 1");
   return { render: d.render, ...info };
 });
 
-await R.check('v3: rendering never changes the simulation (real frames vs headless replay)', async () => {
+await R.check('v4: rendering never changes the simulation (real frames vs headless replay)', async () => {
   const out = {};
   for (const id of ['fire-lattice', 'replicator-soup']) {
     await js('const a = window.__morph; a.loadExperiment(arguments[0], 1); a.speedIdx = 4; a.playing = true; return 1', id);
@@ -220,7 +220,7 @@ await R.check('v3: rendering never changes the simulation (real frames vs headle
   return out;
 });
 
-await R.check('v3: zoom maps drawing to the cell under the pointer', async () => {
+await R.check('v4: zoom maps drawing to the cell under the pointer', async () => {
   await js(`const a = window.__morph; a.loadExperiment('avalanche', 1); a.playing = false; a.syncControls();
     const cam = a.renderer.view.camera; cam.zoomAt(3, 64, 88, true); return 1`);
   await sleep(200);
@@ -234,12 +234,12 @@ await R.check('v3: zoom maps drawing to the cell under the pointer', async () =>
   await sleep(200);
   const t = await js('window.__morph.engine.flush(); return window.__morph.engine.world.type[arguments[0].y * 128 + arguments[0].x]', target);
   assert(t === 1, `cell under the pointer is ${t}, expected wall`);
-  await shot('v3-zoomed');
+  await shot('v4-zoomed');
   await js('window.__morph.renderer.view.camera.reset(true); window.__morph.playing = true; window.__morph.syncControls(); return 1');
   return { zoom: d.zoom, target };
 });
 
-await R.check('v3: renderer and quality settings switch live; v2 and Classic stay available', async () => {
+await R.check('v4: renderer and quality settings switch live; v3, v2 and Classic stay available', async () => {
   const sizes = {};
   for (const q of [0, 2]) {
     await js('window.__morph.setQuality(arguments[0]); return 1', q);
@@ -261,12 +261,17 @@ await R.check('v3: renderer and quality settings switch live; v2 and Classic sta
   const l = await dbg();
   if (R.meta.webgl2?.webgl2) assert(l.render.renderer === 'living', 'did not switch back to v3 living: ' + JSON.stringify(l.render));
   await waitFor(`return window.__morph.debug().tick > ${l.tick + 5}`, 5000);
-  return { buffers: sizes, v2: g.render.renderer, back: l.render.renderer };
+  await js("window.__morph.switchRenderer('engine', false); return 1");
+  await sleep(300);
+  const e4 = await dbg();
+  if (R.meta.webgl2?.webgl2) assert(e4.render.renderer === 'engine', 'did not switch back to the v4 engine: ' + JSON.stringify(e4.render));
+  await waitFor(`return window.__morph.debug().tick > ${e4.tick + 5}`, 15000);
+  return { buffers: sizes, v2: g.render.renderer, v3: l.render.renderer, back: e4.render.renderer };
 });
 
-await R.check('v3: a lost GPU context is restored in place and the simulation keeps running', async () => {
+await R.check('v4: a lost GPU context is restored in place and the simulation keeps running', async () => {
   if (!R.meta.webgl2?.webgl2) return 'skipped: no WebGL 2';
-  const r = await js(`const g = window.__morph.renderer.s.gl; const e = g.getExtension('WEBGL_lose_context');
+  const r = await js(`const g = window.__morph.renderer.canvas.getContext('webgl2'); const e = g.getExtension('WEBGL_lose_context');
     if (!e) return null; window.__lc = e; e.loseContext(); return 1`);
   if (r === null) return 'skipped: WEBGL_lose_context unavailable';
   await sleep(400);
@@ -274,17 +279,17 @@ await R.check('v3: a lost GPU context is restored in place and the simulation ke
   await waitFor('return window.__morph.debug().render.restores >= 1', 5000);
   const a = await dbg();
   await waitFor(`return window.__morph.debug().tick > ${a.tick + 20}`, 8000);
-  assert(a.render.renderer === 'living', 'renderer not living after restore: ' + a.render.renderer);
-  await shot('v3-after-restore');
+  assert(a.render.renderer === 'engine', 'renderer not the v4 engine after restore: ' + a.render.renderer);
+  await shot('v4-after-restore');
   return { restores: a.render.restores, renderer: a.render.renderer };
 });
 
-await R.check('v3: immersive view hides the controls and restores them', async () => {
+await R.check('v4: immersive view hides the controls and restores them', async () => {
   await tap('#immersive-btn');
   await waitFor("return getComputedStyle(document.getElementById('dock')).opacity === '0'", 3000).catch(() => {});
   const op = await js("return getComputedStyle(document.getElementById('dock')).opacity");
   assert(op === '0', 'dock still visible: ' + op);
-  await shot('v3-immersive');
+  await shot('v4-immersive');
   await tap('#exit-immersive');
   await waitFor("return getComputedStyle(document.getElementById('dock')).opacity === '1'", 3000);
   const errs = await js('return window.__errs || []');

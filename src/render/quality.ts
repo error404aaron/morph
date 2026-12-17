@@ -23,6 +23,7 @@ const SETTLE_MS = 500; // ignore frames this long after a change (buffer realloc
 const SLOW_MS = 20; // p90 above this = missing vsync too often
 const FAST_MS = 17.6; // p90 below this = holding 60 Hz
 const DOWN_COOLDOWN = 2000;
+const CRAWL_MS = 100;
 const UP_AFTER = 8000;
 const BLOCK_UP_MS = 30000; // don't retry a level that failed this recently
 
@@ -65,7 +66,10 @@ export class QualityController {
     this.buf.push(v);
     this.bufMs += v;
     // Evaluate every WINDOW frames, or every WINDOW_MS on a device too slow to reach WINDOW quickly.
-    if (this.buf.length < WINDOW && !(this.bufMs >= WINDOW_MS && this.buf.length >= 10)) return false;
+    // Three frames in a row at 100 ms or more (under 10 FPS) are not a hitch: decide at once, so a very slow
+    // GPU reaches a level it can draw in seconds rather than after 10 frames per step.
+    const crawling = this.buf.length >= 3 && Math.min(...this.buf.slice(-3)) >= CRAWL_MS;
+    if (this.buf.length < WINDOW && !(this.bufMs >= WINDOW_MS && this.buf.length >= 10) && !crawling) return false;
     const s = this.buf.slice().sort((a, b) => a - b);
     this.buf = [];
     this.bufMs = 0;

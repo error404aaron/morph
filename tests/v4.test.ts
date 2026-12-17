@@ -8,6 +8,7 @@ import { STYLES } from '../src/engine/materials';
 import { Viewport3D } from '../src/engine/camera3d';
 import { Viewport } from '../src/render/types';
 import { ENGINE_LEVELS } from '../src/engine/renderer';
+import { QualityController, AUTO_START } from '../src/render/quality';
 
 const shapesFor = (id: 'metal' | 'organic' | 'nano') => STYLES[id].mats.map((m) => (m ? m.shape : { depth: 0, cover: 0, grain: 0 }));
 
@@ -129,5 +130,22 @@ describe('v4 quality levels', () => {
     expect(ENGINE_LEVELS.map((l) => l.name)).toEqual(['Low', 'Medium', 'High', 'Ultra']);
     expect(ENGINE_LEVELS[0].shadowSteps).toBeLessThan(ENGINE_LEVELS[3].shadowSteps);
     expect(ENGINE_LEVELS[0].bloom).toBe(false);
+  });
+});
+
+describe('v4 adaptive quality on a very slow GPU', () => {
+  it('steps down within seconds when every frame takes over 100 ms, and an isolated hitch does not', () => {
+    const q = new QualityController();
+    let now = 0;
+    // as the app does: the frame interval reaches the controller capped at 250 ms
+    const frame = (ms: number) => { now += ms; q.sample(Math.min(ms, 250), now); };
+    for (let i = 0; i < 300; i++) frame(16.7);
+    frame(400); // one hitch
+    for (let i = 0; i < 120; i++) frame(16.7);
+    expect(q.level).toBe(AUTO_START);
+    const t0 = now;
+    while (q.level > 0 && now - t0 < 60000) frame(1500); // a software GPU at 1.5 s per frame
+    expect(q.level).toBe(0);
+    expect(now - t0).toBeLessThan(25000); // the 10-frame window alone would take 15 s per step, 45 s in all
   });
 });

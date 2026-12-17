@@ -75,10 +75,12 @@ void main() {
   vec2 g = v_g;
   vec4 F = fieldB(g);
   float h = heightF(g, F);
-  float e = 0.28;
-  float hx0 = heightAt(g - vec2(e, 0.0)), hx1 = heightAt(g + vec2(e, 0.0));
-  float hy0 = heightAt(g - vec2(0.0, e)), hy1 = heightAt(g + vec2(0.0, e));
-  vec3 N = normalize(vec3(-(hx1 - hx0) / (2.0 * e), (hy1 - hy0) / (2.0 * e), 1.0));
+  // gradient from three samples on a triangle centred on g (least-squares plane fit): one fewer
+  // reconstruction than central differences, still unbiased, so the shading stays on the silhouette
+  float e = 0.3;
+  const vec2 D0 = vec2(1.0, 0.0), D1 = vec2(-0.5, 0.8660254), D2 = vec2(-0.5, -0.8660254);
+  vec2 gr = (heightAt(g + D0 * e) * D0 + heightAt(g + D1 * e) * D1 + heightAt(g + D2 * e) * D2) * (2.0 / (3.0 * e));
+  vec3 N = normalize(vec3(-gr.x, gr.y, 1.0));
   vec3 P = vec3(g.x, -g.y, h);
   vec3 V = normalize(u_eye - P);
   float s = shapeOf(F.r) * inside(g);

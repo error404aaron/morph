@@ -17,7 +17,9 @@ import { putSave, getSave, listSaves, deleteSave, requestPersistence, type SaveM
 import { ICON } from './icons';
 
 const TICK_MS = 1000 / 60;
-const MAX_STEPS_PER_FRAME = 8;
+// Up to 250 ms of sim per frame (the frame dt cap): on a slow GPU the simulation keeps real-time speed
+// down to about 4 FPS instead of slowing with the renderer. Ticks are deterministic however they are grouped.
+const MAX_STEPS_PER_FRAME = 16;
 const PINCH_GRACE_MS = 70; // a second finger landing within this window turns a touch into a pinch
 const SPEEDS = [0.25, 0.5, 1, 2, 4];
 const DRAW_MATS = [M.FEED, M.CRYSTAL, M.MESH, M.REPLICATOR, M.WALL, M.HEATER];
