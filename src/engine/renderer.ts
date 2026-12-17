@@ -325,6 +325,11 @@ export class EngineRenderer implements WorldRenderer {
     this.sparks.cap = Math.min(this.sparks.capacity, q.sparks);
   }
 
+  /** Snap visual state to the world (after loading a save or experiment). */
+  snap(): void {
+    this.vs.lastTick = -1;
+  }
+
   setTouch(gx: number, gy: number, on: boolean): void {
     this.touch.on = on;
     if (on) { this.touch.x = gx; this.touch.y = gy; }
@@ -437,6 +442,7 @@ export class EngineRenderer implements WorldRenderer {
     gl.uniform3fv(u.u_mE, this.mats.E);
     gl.uniform4fv(u.u_plate, st.plate);
     gl.uniform1i(u.u_direct, this.direct ? 1 : 0);
+    gl.uniform1f(u.u_heatView, this.heatView ? 1 : 0);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.texField); gl.uniform1i(u.u_field, 0);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.texAttr); gl.uniform1i(u.u_attr, 1);
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this.texOcc); gl.uniform1i(u.u_occ, 2);

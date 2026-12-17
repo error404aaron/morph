@@ -215,6 +215,8 @@ const api = {
     const avg = s.reduce((a, b) => a + b, 0) / Math.max(1, s.length);
     return { frames: s.length, fps: Math.round(1000 / avg * 10) / 10, p50: Math.round(s[Math.floor(s.length * 0.5)] ?? 0), p90: Math.round(s[Math.floor(s.length * 0.9)] ?? 0), stats: renderer.stats() };
   },
+  /** Advance one tick without rendering (applies scripted demo inputs). */
+  tickOnce() { while (demo.length && demo[0].at <= engine.world.tick) demo.shift()!.act(); engine.tick(); },
   stats: () => renderer.stats(),
   hash: () => engine.hash(),
 };

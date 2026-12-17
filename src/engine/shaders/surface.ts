@@ -39,6 +39,7 @@ uniform vec4 u_mA[8];  // albedo.rgb, metal
 uniform vec4 u_mB[8];  // rough, emit, special, sss
 uniform vec3 u_mE[8];  // emissive colour
 uniform vec4 u_plate;  // albedo grey, metal, rough, brightness
+uniform float u_heatView;
 in vec2 v_g;
 out vec4 o;
 
@@ -197,6 +198,16 @@ void main() {
 #endif
     m += blackbody(heatS) * smoothstep(0.05, 0.9, heatS) * 0.35;
     col = mix(plate, m, mw);
+  }
+  if (u_heatView > 0.5) {
+    // thermal overlay: temperature (B-spline of the heat field + raw cell temperature) as a cold-to-hot ramp
+    float tc2 = texelFetch(u_attr, clamp(ivec2(g), ivec2(0), ivec2(u_grid) - 1), 0).a;
+    float tv = clamp(max(F.b, tc2 * 0.9), 0.0, 1.0);
+    vec3 ramp = tv < 0.33 ? mix(vec3(0.02, 0.05, 0.25), vec3(0.1, 0.55, 0.9), tv / 0.33)
+              : tv < 0.66 ? mix(vec3(0.1, 0.55, 0.9), vec3(1.0, 0.75, 0.15), (tv - 0.33) / 0.33)
+              : mix(vec3(1.0, 0.75, 0.15), vec3(1.0, 0.2, 0.08), (tv - 0.66) / 0.34);
+    float lum = dot(col, vec3(0.3, 0.55, 0.15));
+    col = ramp * (0.35 + 1.6 * clamp(lum, 0.0, 1.0)) * inside(g);
   }
 #ifdef DIRECT
   col = toSRGB(aces(col * 1.1));

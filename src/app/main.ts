@@ -10,6 +10,7 @@ import { makeSave, encodeSave, decodeSave } from '../sim/serialize';
 import { ClassicRenderer, replicatorRGB } from './classicRenderer';
 import { GLRenderer } from '../render/glRenderer';
 import { LivingRenderer, V3_LEVELS } from '../render/v3/livingRenderer';
+import { EngineRenderer, ENGINE_LEVELS } from '../engine/renderer';
 import { QualityController, LEVELS, type QualityMode } from '../render/quality';
 import type { WorldRenderer } from '../render/types';
 import { putSave, getSave, listSaves, deleteSave, requestPersistence, type SaveMeta } from './storage';
@@ -28,10 +29,11 @@ const MAT_SWATCH: Record<number, string> = {
   [M.WALL]: 'linear-gradient(160deg, #5c6478, #2a3040)',
   [M.HEATER]: 'radial-gradient(circle at 50% 50%, #fff3c0 0 10%, #ff9a30 35%, #ff2d55 100%)',
 };
-type RendererPref = 'living' | 'enhanced' | 'classic';
+type RendererPref = 'engine' | 'living' | 'enhanced' | 'classic';
 const RESTORE_WAIT_MS = 2500;
 const MAX_REBUILDS = 2;
-const PREF_RENDERER = 'morph.renderer';
+// v4 keeps its own renderer preference: every MORPH version shares this origin's storage.
+const PREF_RENDERER = 'morph.v4.renderer';
 const PREF_QUALITY = 'morph.quality';
 function readPref(key: string): string | null {
   try {
@@ -75,7 +77,7 @@ class App {
   engine: Engine;
   renderer: WorldRenderer;
   quality = new QualityController();
-  rendererPref: RendererPref = 'living';
+  rendererPref: RendererPref = 'engine';
   private rebuilds = 0;
   private restoreTimer = 0;
   rendererNote = '';
@@ -110,7 +112,7 @@ class App {
     this.engine = new Engine(EXPERIMENTS[0].id, 1);
     const params = new URLSearchParams(location.search);
     const rp = params.get('renderer');
-    this.rendererPref = parseRendererPref(rp) ?? parseRendererPref(readPref(PREF_RENDERER)) ?? 'living';
+    this.rendererPref = parseRendererPref(rp) ?? parseRendererPref(readPref(PREF_RENDERER)) ?? 'engine';
     const qp = params.get('quality') ?? readPref(PREF_QUALITY) ?? 'auto';
     this.quality.setMode(qp === 'auto' || !/^[0-3]$/.test(qp) ? 'auto' : (Number(qp) as QualityMode));
     this.renderer = this.makeRenderer(this.rendererPref);
@@ -134,10 +136,27 @@ class App {
     const { w, h: gh } = this.engine.world;
     let r: WorldRenderer;
     this.rendererNote = '';
-    if (pref === 'living') {
+    if (pref === 'engine') {
+      try {
+        const g = new EngineRenderer(canvas, w, gh, this.quality, 'metal');
+        g.onLost = () => this.onGpuLost(g, 'engine');
+        g.onRestored = () => {
+          window.clearTimeout(this.restoreTimer);
+          this.rendererNote = '';
+          this.syncMenu();
+        };
+        r = g;
+      } catch (err) {
+        console.warn('MORPH Engine unavailable, using Classic', err);
+        this.rendererNote = 'The MORPH Engine needs WebGL 2; using Classic.';
+        const c2 = h('<canvas id="world" aria-label="Simulation canvas"></canvas>') as HTMLCanvasElement;
+        canvas.replaceWith(c2);
+        r = new ClassicRenderer(c2, w, gh);
+      }
+    } else if (pref === 'living') {
       try {
         const g = new LivingRenderer(canvas, w, gh, this.quality);
-        g.onLost = () => this.onLivingLost(g);
+        g.onLost = () => this.onGpuLost(g, 'living');
         g.onRestored = () => {
           window.clearTimeout(this.restoreTimer);
           this.rendererNote = '';
@@ -185,14 +204,14 @@ class App {
    * to restore it; if it does not, build a fresh renderer on a new canvas; after repeated failure fall back
    * to Classic so the simulation is never left without a picture. The simulation itself is unaffected.
    */
-  private onLivingLost(g: LivingRenderer): void {
+  private onGpuLost(g: WorldRenderer & { lost: boolean }, pref: RendererPref): void {
     window.clearTimeout(this.restoreTimer);
     this.restoreTimer = window.setTimeout(() => {
       if (this.renderer !== g || !g.lost) return;
       if (this.rebuilds < MAX_REBUILDS) {
         this.rebuilds++;
         this.rendererNote = '';
-        this.switchRenderer('living', false);
+        this.switchRenderer(pref, false);
       } else {
         this.rendererNote = 'Graphics context lost; switched to Classic.';
         this.switchRenderer('classic', false);
@@ -333,7 +352,7 @@ class App {
       <input class="range" id="mut" type="range" min="0" max="200" step="5" aria-label="Mutation rate per thousand" />
       <h3>Graphics</h3>
       <div class="seg" id="rend">
-        <button data-r="living">Living</button><button data-r="enhanced">v2</button><button data-r="classic">Classic</button>
+        <button data-r="engine">Engine</button><button data-r="living">v3</button><button data-r="enhanced">v2</button><button data-r="classic">Classic</button>
       </div>
       <div class="seg" id="qual">
         <button data-q="auto">Auto</button>${LEVELS.map((l, i) => `<button data-q="${i}">${l.name}</button>`).join('')}
@@ -421,13 +440,13 @@ class App {
     $('#heat-view').setAttribute('aria-checked', String(this.renderer.heatView));
     const kind = this.renderer.kind;
     const gl = kind !== 'classic';
-    const active = kind === 'living' ? 'living' : kind === 'gl' ? 'enhanced' : 'classic';
+    const active = kind === 'engine' ? 'engine' : kind === 'living' ? 'living' : kind === 'gl' ? 'enhanced' : 'classic';
     document.querySelectorAll<HTMLElement>('#rend [data-r]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.r === active)));
     document.querySelectorAll<HTMLElement>('#qual [data-q]').forEach((b) => {
       b.setAttribute('aria-pressed', String(b.dataset.q === String(this.quality.mode)));
       (b as HTMLButtonElement).disabled = !gl;
     });
-    $('#gfx-note').textContent = this.rendererNote || (gl ? `${kind === 'living' ? 'Living matter engine' : 'WebGL 2'} · ${(kind === 'living' ? V3_LEVELS : LEVELS)[this.quality.level].name}${this.quality.mode === 'auto' ? ' (auto)' : ''}` : 'Canvas 2D (v1 look)');
+    $('#gfx-note').textContent = this.rendererNote || (gl ? `${kind === 'engine' ? 'MORPH Engine (3D)' : kind === 'living' ? 'Living matter (v3)' : 'WebGL 2 (v2)'} · ${(kind === 'engine' ? ENGINE_LEVELS : kind === 'living' ? V3_LEVELS : LEVELS)[this.quality.level].name}${this.quality.mode === 'auto' ? ' (auto)' : ''}` : 'Canvas 2D (v1 look)');
     const sw = 'serviceWorker' in navigator ? (navigator.serviceWorker.controller ? 'Available offline.' : 'Offline cache not active yet.') : 'Offline mode not supported here.';
     $('#about').textContent = `v${__APP_VERSION__} · seed ${this.engine.seed} · ${sw}`;
   }
@@ -807,7 +826,7 @@ async function boot(): Promise<void> {
   else app.toast(getExperiment(app.engine.experimentId).hint, '', 3600);
   app.start();
   try {
-    sessionStorage.removeItem('morph.v3.bridge'); // v3 started: a bridge retry counter is no longer needed
+    sessionStorage.removeItem('morph.v4.bridge'); // v4 started: a bridge retry counter is no longer needed
   } catch {}
   if ('serviceWorker' in navigator && import.meta.env.PROD) {
     navigator.serviceWorker.register('./sw.js').catch((err) => console.warn('SW registration failed', err));
@@ -820,6 +839,7 @@ void boot();
 (window as unknown as { __morphHash: typeof hashWorld }).__morphHash = hashWorld;
 
 function parseRendererPref(v: string | null | undefined): RendererPref | null {
+  if (v === 'engine' || v === 'v4') return 'engine';
   if (v === 'living' || v === 'v3') return 'living';
   if (v === 'enhanced' || v === 'gl' || v === 'v2') return 'enhanced';
   if (v === 'classic') return 'classic';
