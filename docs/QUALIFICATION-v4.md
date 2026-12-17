@@ -197,6 +197,12 @@ browser /morph/v2/ shows the blank page (the defect, reproduced as a control); /
 the second visit goes straight to v4; /morph/ is still v1 and /morph/v3/ still v3; both reopen with the server
 stopped; caches `morph-9c21b37f27a7`, `morph-v3-…` and `morph-v4-…` stay separate.
 
+### Live check (2026-12-17, after publishing gh-pages b64dfc7)
+Checked in a cloud browser (Chromium without WebGL 2): https://error404aaron.github.io/morph/v4/ serves
+v4.0.0-rc.1; with no WebGL 2 it falls back to Classic and the menu says "The MORPH Engine needs WebGL 2; using
+Classic." (the fallback working as designed; the engine itself was not visible there). /morph/ is still v1 and
+/morph/v3/ still starts v3 through its bridge. Every gh-pages file outside v4/ is byte-identical to 92e11b1.
+
 ## Known limitations
 - Device frame rate is unmeasured (C13). This is the main open risk of v4.
 - The v2 preview at /morph/v2/ still shows the blank page in normal Safari after v1 (unchanged by design).
