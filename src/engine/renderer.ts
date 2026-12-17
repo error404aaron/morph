@@ -1,0 +1,641 @@
+/**
+ * MORPH Engine renderer. Implements the app's WorldRenderer contract, so it plugs into MORPH beside the older
+ * renderers, and runs standalone in the engine lab.
+ *
+ * Frame: adapter (sim -> visual state) -> textures (field + mip pyramid, attributes, occupancy) -> HDR scene
+ * (background, relief surface, instanced microstructures, shards, sparks) -> bloom -> ACES composite.
+ * Without float render targets it draws straight to the canvas with in-shader tone mapping (no bloom).
+ */
+import { M } from '../sim/materials';
+import type { World } from '../sim/world';
+import type { WorldRenderer } from '../render/types';
+import { QualityController } from '../render/quality';
+import { program, type GL, type Program } from '../render/gl/util';
+import { Viewport3D } from './camera3d';
+import { VisualState, EV_ASSEMBLE, EV_FRAGMENT } from './adapter';
+import { STYLES, STYLE_INDEX, materialUniforms, type StyleId, type StyleDef } from './materials';
+import { reliefGrid, microMeshes } from './geometry';
+import { Pool, PART_FLOATS } from './particles';
+import { surfaceVS, surfaceFS } from './shaders/surface';
+import { NANO_VS, NANO_FS, PART_VS, SPARK_FS, SHARD_FS, QUAD_VS, BG_FS, BRIGHT_FS, BLUR_FS, COMPOSITE_FS } from './shaders/passes';
+
+export interface EngineLevel {
+  name: string;
+  pixelRatio: number; // 0 = native
+  density: number; // relief vertices per cell
+  shadowSteps: number;
+  bloom: boolean;
+  detail: number;
+  shards: number;
+  sparks: number;
+}
+export const ENGINE_LEVELS: EngineLevel[] = [
+  { name: 'Low', pixelRatio: 1.25, density: 2, shadowSteps: 5, bloom: false, detail: 0, shards: 250, sparks: 300 },
+  { name: 'Medium', pixelRatio: 1.6, density: 2, shadowSteps: 7, bloom: true, detail: 0.6, shards: 600, sparks: 700 },
+  { name: 'High', pixelRatio: 2, density: 3, shadowSteps: 9, bloom: true, detail: 1, shards: 1000, sparks: 1200 },
+  { name: 'Ultra', pixelRatio: 0, density: 3, shadowSteps: 11, bloom: true, detail: 1, shards: 1600, sparks: 2000 },
+];
+
+const PAD = 8; // plate margin around the grid (cells)
+const KIND_OF: number[] = [-1, -1, 0, 1, 2, 3, 4]; // material -> microstructure kind (walls stay surface)
+
+interface Tgt { fb: WebGLFramebuffer; tex: WebGLTexture; depth: WebGLRenderbuffer | null; w: number; h: number }
+interface MeshGL { vao: WebGLVertexArrayObject; count: number; type: number }
+
+function hash01(i: number): number {
+  let x = (i * 2654435761) >>> 0;
+  x ^= x >>> 15; x = Math.imul(x, 2246822519) >>> 0; x ^= x >>> 13;
+  return (x >>> 8) / 16777216;
+}
+
+export class EngineRenderer implements WorldRenderer {
+  readonly kind = 'engine' as const;
+  readonly view: Viewport3D;
+  heatView = false;
+  lost = false;
+  onLost: (() => void) | null = null;
+  onRestored: (() => void) | null = null;
+  style: StyleDef;
+  private gl!: GL;
+  private hdr = false;
+  private direct = false;
+  private vs: VisualState;
+  private occ: Uint8Array;
+  private levelApplied = -1;
+  private time = 0;
+  private touch = { x: 0, y: 0, s: 0, on: false };
+  private shards: Pool;
+  private sparks: Pool;
+  private frameMs = 0;
+  private uploadMs = 0;
+  private drawCalls = 0;
+  private tris = 0;
+  private instCount = 0;
+  private restores = 0;
+  // GPU
+  private P: Record<string, Program> = {};
+  private texField!: WebGLTexture;
+  private texAttr!: WebGLTexture;
+  private texOcc!: WebGLTexture;
+  private quad!: WebGLVertexArrayObject;
+  private relief: Map<number, MeshGL> = new Map();
+  private micro: { vao: WebGLVertexArrayObject; count: number }[] = [];
+  private instBuf!: WebGLBuffer;
+  private instF32: Float32Array;
+  private instU8: Uint8Array;
+  private instAB: ArrayBuffer;
+  private kindCount = new Int32Array(6);
+  private kindOff = new Int32Array(6);
+  private partVao!: WebGLVertexArrayObject;
+  private partBuf!: WebGLBuffer;
+  private scene: Tgt | null = null;
+  private bloomA: Tgt[] = [];
+  private bloomB: Tgt[] = [];
+  private mats: { A: Float32Array; B: Float32Array; E: Float32Array };
+
+  constructor(readonly canvas: HTMLCanvasElement, readonly gw: number, readonly gh: number, readonly quality: QualityController, styleId: StyleId = 'metal') {
+    this.view = new Viewport3D(gw, gh);
+    this.style = STYLES[styleId];
+    this.mats = materialUniforms(this.style);
+    this.vs = new VisualState(gw, gh);
+    this.applyStyleShapes();
+    this.occ = new Uint8Array(gw * gh);
+    // instance layout: 16 bytes float (x, y, p, seed) + 4 bytes u8 (mat, energy, gene, temp); bonds add up to 2 per cell
+    const maxInst = gw * gh * 3;
+    this.instAB = new ArrayBuffer(maxInst * 20);
+    this.instF32 = new Float32Array(this.instAB);
+    this.instU8 = new Uint8Array(this.instAB);
+    this.shards = new Pool(1600);
+    this.sparks = new Pool(2000);
+    const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: true, stencil: false, premultipliedAlpha: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
+    if (!gl) throw new Error('WebGL 2 unavailable');
+    this.initGL(gl);
+    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; this.onLost?.(); });
+    canvas.addEventListener('webglcontextrestored', () => {
+      try { this.initGL(gl); this.lost = false; this.restores++; this.levelApplied = -1; this.onRestored?.(); } catch (err) { console.warn('engine rebuild failed', err); }
+    });
+  }
+
+  private applyStyleShapes(): void {
+    this.vs.shapes = this.style.mats.map((m) => (m ? m.shape : { depth: 0, cover: 0, grain: 0 }));
+    this.vs.maxDepth = this.style.maxDepth;
+  }
+
+  setStyle(id: StyleId): void {
+    if (this.style.id === id) return;
+    this.style = STYLES[id];
+    this.mats = materialUniforms(this.style);
+    this.applyStyleShapes();
+    this.vs.lastTick = -1;
+    this.buildPrograms();
+  }
+
+  private initGL(gl: GL): void {
+    this.gl = gl;
+    this.relief.clear();
+    const fl = gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float');
+    this.hdr = !!fl;
+    this.direct = !this.hdr;
+    this.buildPrograms();
+    const mkTex = (w: number, h: number, internal: number, format: number, linear: boolean, mip: boolean) => {
+      const t = gl.createTexture()!;
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, linear ? (mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR) : gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, linear ? gl.LINEAR : gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texImage2D(gl.TEXTURE_2D, 0, internal, w, h, 0, format, gl.UNSIGNED_BYTE, null);
+      if (mip) gl.generateMipmap(gl.TEXTURE_2D);
+      return t;
+    };
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    this.texField = mkTex(this.gw, this.gh, gl.RGBA8, gl.RGBA, true, true);
+    this.texAttr = mkTex(this.gw, this.gh, gl.RGBA8, gl.RGBA, false, false);
+    this.texOcc = mkTex(this.gw, this.gh, gl.R8, gl.RED, true, true);
+    // fullscreen quad
+    this.quad = gl.createVertexArray()!;
+    gl.bindVertexArray(this.quad);
+    const qb = gl.createBuffer()!;
+    gl.bindBuffer(gl.ARRAY_BUFFER, qb);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    // microstructure meshes + one shared instance buffer
+    this.instBuf = gl.createBuffer()!;
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.instBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, this.instAB.byteLength, gl.DYNAMIC_DRAW);
+    this.micro = microMeshes().map((m) => {
+      const vao = gl.createVertexArray()!;
+      gl.bindVertexArray(vao);
+      const pb = gl.createBuffer()!;
+      gl.bindBuffer(gl.ARRAY_BUFFER, pb);
+      gl.bufferData(gl.ARRAY_BUFFER, m.pos, gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+      const nb = gl.createBuffer()!;
+      gl.bindBuffer(gl.ARRAY_BUFFER, nb);
+      gl.bufferData(gl.ARRAY_BUFFER, m.nrm, gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(1);
+      gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+      const ib = gl.createBuffer()!;
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, m.idx, gl.STATIC_DRAW);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.instBuf);
+      gl.enableVertexAttribArray(2);
+      gl.vertexAttribDivisor(2, 1);
+      gl.enableVertexAttribArray(3);
+      gl.vertexAttribDivisor(3, 1);
+      return { vao, count: m.idx.length };
+    });
+    // particles: corner quad + instance buffer
+    this.partVao = gl.createVertexArray()!;
+    gl.bindVertexArray(this.partVao);
+    const cb = gl.createBuffer()!;
+    gl.bindBuffer(gl.ARRAY_BUFFER, cb);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    this.partBuf = gl.createBuffer()!;
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.partBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, 2000 * PART_FLOATS * 4, gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(1);
+    gl.vertexAttribPointer(1, 4, gl.FLOAT, false, PART_FLOATS * 4, 0);
+    gl.vertexAttribDivisor(1, 1);
+    gl.enableVertexAttribArray(2);
+    gl.vertexAttribPointer(2, 4, gl.FLOAT, false, PART_FLOATS * 4, 16);
+    gl.vertexAttribDivisor(2, 1);
+    gl.bindVertexArray(null);
+    this.scene = null;
+    this.bloomA = [];
+    this.bloomB = [];
+  }
+
+  private buildPrograms(): void {
+    const gl = this.gl;
+    const st = STYLE_INDEX[this.style.id];
+    for (const p of Object.values(this.P)) gl.deleteProgram(p.prog);
+    this.P = {
+      surface: program(gl, surfaceVS(st), surfaceFS(st, this.direct), 'surface'),
+      nano: program(gl, NANO_VS, NANO_FS, 'nano'),
+      spark: program(gl, PART_VS, SPARK_FS, 'spark'),
+      shard: program(gl, PART_VS, SHARD_FS, 'shard'),
+      bg: program(gl, QUAD_VS, BG_FS, 'bg'),
+      bright: program(gl, QUAD_VS, BRIGHT_FS, 'bright'),
+      blur: program(gl, QUAD_VS, BLUR_FS, 'blur'),
+      comp: program(gl, QUAD_VS, COMPOSITE_FS, 'composite'),
+    };
+  }
+
+  private reliefMesh(per: number): MeshGL {
+    const have = this.relief.get(per);
+    if (have) return have;
+    const gl = this.gl;
+    const g = reliefGrid(-PAD, -PAD, this.gw + PAD, this.gh + PAD, per);
+    const vao = gl.createVertexArray()!;
+    gl.bindVertexArray(vao);
+    const b = gl.createBuffer()!;
+    gl.bindBuffer(gl.ARRAY_BUFFER, b);
+    gl.bufferData(gl.ARRAY_BUFFER, g.pos, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    const ib = gl.createBuffer()!;
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, g.idx, gl.STATIC_DRAW);
+    gl.bindVertexArray(null);
+    const m = { vao, count: g.idx.length, type: gl.UNSIGNED_INT };
+    this.relief.set(per, m);
+    return m;
+  }
+
+  get level(): EngineLevel {
+    return ENGINE_LEVELS[this.quality.level];
+  }
+
+  resize(cssW: number, cssH: number, dpr: number, insetTop = 0, insetBottom = 0, insetRight = 0, insetLeft = 0): void {
+    this.view.layout(cssW, cssH, dpr, insetTop, insetBottom, insetRight, insetLeft);
+    this.canvas.style.width = `${cssW}px`;
+    this.canvas.style.height = `${cssH}px`;
+    this.levelApplied = -1;
+  }
+
+  private freeT(t: Tgt | null): void {
+    if (!t) return;
+    const gl = this.gl;
+    gl.deleteFramebuffer(t.fb);
+    gl.deleteTexture(t.tex);
+    if (t.depth) gl.deleteRenderbuffer(t.depth);
+  }
+
+  private makeT(w: number, h: number, depth: boolean): Tgt | null {
+    const gl = this.gl;
+    const tex = gl.createTexture()!;
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
+    const fb = gl.createFramebuffer()!;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    let rb: WebGLRenderbuffer | null = null;
+    if (depth) {
+      rb = gl.createRenderbuffer()!;
+      gl.bindRenderbuffer(gl.RENDERBUFFER, rb);
+      gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb);
+    }
+    const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    const t = { fb, tex, depth: rb, w, h };
+    if (!ok) { this.freeT(t); return null; }
+    return t;
+  }
+
+  private applyQuality(): void {
+    const lvl = this.quality.level;
+    if (lvl === this.levelApplied) return;
+    this.levelApplied = lvl;
+    const q = ENGINE_LEVELS[lvl];
+    const v = this.view;
+    const pr = q.pixelRatio === 0 ? v.dpr : Math.min(v.dpr, q.pixelRatio);
+    const cw = Math.max(1, Math.round(v.cssW * pr));
+    const ch = Math.max(1, Math.round(v.cssH * pr));
+    if (this.canvas.width !== cw || this.canvas.height !== ch) { this.canvas.width = cw; this.canvas.height = ch; }
+    this.freeT(this.scene);
+    this.bloomA.forEach((t) => this.freeT(t));
+    this.bloomB.forEach((t) => this.freeT(t));
+    this.scene = null; this.bloomA = []; this.bloomB = [];
+    if (this.hdr) {
+      this.scene = this.makeT(cw, ch, true);
+      if (!this.scene) {
+        // float targets advertised but not renderable: draw directly
+        this.hdr = false;
+        this.direct = true;
+        this.buildPrograms();
+      } else {
+        for (const d of [2, 4, 8]) {
+          const a = this.makeT(Math.max(1, Math.round(cw / d)), Math.max(1, Math.round(ch / d)), false);
+          const b = this.makeT(Math.max(1, Math.round(cw / d)), Math.max(1, Math.round(ch / d)), false);
+          if (a && b) { this.bloomA.push(a); this.bloomB.push(b); }
+        }
+      }
+    }
+    this.shards.cap = Math.min(this.shards.capacity, q.shards);
+    this.sparks.cap = Math.min(this.sparks.capacity, q.sparks);
+  }
+
+  setTouch(gx: number, gy: number, on: boolean): void {
+    this.touch.on = on;
+    if (on) { this.touch.x = gx; this.touch.y = gy; }
+  }
+
+  private spawnEvents(w: World): void {
+    const ev = this.vs.events;
+    const st = this.style;
+    const lvl = this.level;
+    const budget = Math.min(ev.count, lvl.shards > 500 ? 140 : 60);
+    for (let k = 0; k < budget; k++) {
+      // spread the budget across the whole event list
+      const e = ev.count <= budget ? k : Math.floor((k * ev.count) / budget);
+      const x = ev.x[e] + 0.5, y = ev.y[e] + 0.5;
+      const m = ev.mat[e];
+      const a = st.mats[m]?.albedo ?? [1, 1, 1];
+      if (ev.kind[e] === EV_FRAGMENT) {
+        const n = m === M.REPLICATOR ? 1 : 2;
+        for (let i = 0; i < n; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const sp = 2 + Math.random() * 5;
+          this.shards.spawn(x, y, 1.2, Math.cos(ang) * sp, Math.sin(ang) * sp - 2, 3 + Math.random() * 5, 0.7 + Math.random() * 0.8, 0.16 + Math.random() * 0.18, a[0], a[1], a[2]);
+        }
+        const hot = w.temp[ev.y[e] * w.w + ev.x[e]] > 0.6;
+        if (hot) this.sparks.spawn(x, y, 1.5, (Math.random() - 0.5) * 6, -3 - Math.random() * 4, 2 + Math.random() * 3, 0.5 + Math.random() * 0.5, 0.35, 1.0, 0.45, 0.12);
+      } else if (ev.kind[e] === EV_ASSEMBLE) {
+        const ang = Math.random() * Math.PI * 2;
+        const r = 2 + Math.random() * 2.5;
+        this.sparks.spawn(x + Math.cos(ang) * r, y + Math.sin(ang) * r, 2.5, 0, 0, 0, 0.32, 0.4, a[0] * 0.9 + 0.2, a[1] * 0.9 + 0.2, a[2] * 0.9 + 0.2, x, y);
+      }
+    }
+    // embers above hot matter
+    const f = this.vs.field;
+    for (let k = 0; k < 24; k++) {
+      const i = (Math.random() * w.n) | 0;
+      if (f[i * 4 + 2] > 170 && Math.random() < 0.5) {
+        const gx = w.params.gx, gy = w.params.gy;
+        this.sparks.spawn((i % w.w) + Math.random(), ((i / w.w) | 0) + Math.random(), 1 + Math.random() * 2, -gx * 3 + (Math.random() - 0.5) * 2, -gy * 3 - Math.random() * 3 - (gy === 0 ? 2 : 0), 1 + Math.random() * 2, 0.8 + Math.random() * 0.9, 0.22, 1.0, 0.42 + Math.random() * 0.2, 0.1);
+      }
+    }
+  }
+
+  /** Build microstructure instances grouped by kind (nano style). */
+  private packInstances(w: World): number {
+    const vs = this.vs;
+    const pres = vs.presence, vis = vs.visMat;
+    const W = this.gw, n = w.n;
+    const cnt = this.kindCount;
+    cnt.fill(0);
+    for (let i = 0; i < n; i++) {
+      const m = vis[i];
+      if (m === 0 || pres[i] < 0.02) continue;
+      const k = KIND_OF[m];
+      if (k < 0) continue;
+      cnt[k]++;
+      if (m === M.MESH) {
+        const x = i % W;
+        const e = x + 1 < W ? w.type[i + 1] : 0;
+        const s = i + W < n ? w.type[i + W] : 0;
+        if (e === M.MESH || e === M.WALL) cnt[5]++;
+        if (s === M.MESH || s === M.WALL) cnt[5]++;
+      }
+    }
+    let off = 0;
+    for (let k = 0; k < 6; k++) { this.kindOff[k] = off; off += cnt[k]; }
+    const cur = this.kindOff.slice();
+    const F = this.instF32, U = this.instU8;
+    const put = (k: number, x: number, y: number, p: number, seed: number, i: number, mat: number) => {
+      const j = cur[k]++;
+      F[j * 5] = x; F[j * 5 + 1] = y; F[j * 5 + 2] = p; F[j * 5 + 3] = seed;
+      const b = j * 20 + 16;
+      U[b] = mat; U[b + 1] = w.energy[i]; U[b + 2] = w.gene[i]; U[b + 3] = Math.min(255, w.temp[i] * 255) | 0;
+    };
+    for (let i = 0; i < n; i++) {
+      const m = vis[i];
+      if (m === 0 || pres[i] < 0.02) continue;
+      const k = KIND_OF[m];
+      if (k < 0) continue;
+      const x = i % W, y = (i / W) | 0;
+      put(k, x, y, pres[i], hash01(i), i, m);
+      if (m === M.MESH) {
+        const e = x + 1 < W ? w.type[i + 1] : 0;
+        const s = i + W < n ? w.type[i + W] : 0;
+        if (e === M.MESH || e === M.WALL) put(5, x, y, pres[i], 0, i, m);
+        if (s === M.MESH || s === M.WALL) put(5, x, y, pres[i], -Math.PI / 2, i, m);
+      }
+    }
+    return off;
+  }
+
+  private bindCommon(p: Program): void {
+    const gl = this.gl;
+    const u = p.u;
+    const st = this.style;
+    const lvl = this.level;
+    gl.useProgram(p.prog);
+    gl.uniformMatrix4fv(u.u_viewProj, false, this.view.viewProj);
+    gl.uniform2f(u.u_grid, this.gw, this.gh);
+    gl.uniform1f(u.u_maxDepth, st.maxDepth);
+    gl.uniform4fv(u.u_iso, st.iso);
+    gl.uniform4f(u.u_touch, this.touch.x, this.touch.y, this.touch.s, 3.5);
+    gl.uniform1f(u.u_time, this.time);
+    gl.uniform3fv(u.u_eye, this.view.eye);
+    gl.uniform3fv(u.u_lightDir, st.light.dir);
+    gl.uniform3fv(u.u_lightCol, st.light.color);
+    gl.uniform1f(u.u_detail, lvl.detail);
+    gl.uniform1i(u.u_shadowSteps, lvl.shadowSteps);
+    gl.uniform4fv(u.u_mA, this.mats.A);
+    gl.uniform4fv(u.u_mB, this.mats.B);
+    gl.uniform3fv(u.u_mE, this.mats.E);
+    gl.uniform4fv(u.u_plate, st.plate);
+    gl.uniform1i(u.u_direct, this.direct ? 1 : 0);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.texField); gl.uniform1i(u.u_field, 0);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.texAttr); gl.uniform1i(u.u_attr, 1);
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this.texOcc); gl.uniform1i(u.u_occ, 2);
+  }
+
+  draw(w: World, _now: number, dt: number): void {
+    const gl = this.gl;
+    if (this.lost || gl.isContextLost()) return;
+    const t0 = performance.now();
+    this.applyQuality();
+    const lvl = this.level;
+    const sec = Math.min(Math.max(dt, 0), 100) / 1000;
+    this.time = (this.time + sec) % 3600;
+    // touch dent eases in and out
+    this.touch.s += ((this.touch.on ? 1 : 0) - this.touch.s) * (1 - Math.exp(-sec * 14));
+
+    // ---- adapter + uploads
+    const jumped = this.vs.update(w, Math.min(dt, 100));
+    if (jumped) { this.shards.clear(); this.sparks.clear(); } else this.spawnEvents(w);
+    const pres = this.vs.presence;
+    for (let i = 0; i < this.occ.length; i++) this.occ[i] = (pres[i] * 255) | 0;
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.texField);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.gw, this.gh, gl.RGBA, gl.UNSIGNED_BYTE, this.vs.field);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.bindTexture(gl.TEXTURE_2D, this.texAttr);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.gw, this.gh, gl.RGBA, gl.UNSIGNED_BYTE, this.vs.attr);
+    const nano = this.style.id === 'nano';
+    if (nano) {
+      gl.bindTexture(gl.TEXTURE_2D, this.texOcc);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.gw, this.gh, gl.RED, gl.UNSIGNED_BYTE, this.occ);
+      gl.generateMipmap(gl.TEXTURE_2D);
+    }
+    let nInst = 0;
+    if (nano) {
+      nInst = this.packInstances(w);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.instBuf);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.instU8, 0, nInst * 20);
+    }
+    this.instCount = nInst;
+    this.shards.step(sec, w.params.gx, w.params.gy, 14, 1.2);
+    this.sparks.step(sec, w.params.gx, w.params.gy, 2, 1.8);
+    const nShard = this.shards.pack(false);
+    const nSpark = this.sparks.pack(true);
+    this.uploadMs = performance.now() - t0;
+
+    // ---- camera
+    const v = this.view;
+    v.update();
+    const vm = v.viewM;
+    const camR = [vm[0], vm[4], vm[8]];
+    const camU = [vm[1], vm[5], vm[9]];
+
+    // ---- scene
+    const tgt = this.scene;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, tgt ? tgt.fb : null);
+    gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+    gl.disable(gl.BLEND);
+    gl.disable(gl.DEPTH_TEST);
+    gl.depthMask(true);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    let draws = 0, tris = 0;
+    // background
+    gl.useProgram(this.P.bg.prog);
+    gl.uniform1i(this.P.bg.u.u_style, STYLE_INDEX[this.style.id]);
+    gl.uniform1i(this.P.bg.u.u_direct, this.direct ? 1 : 0);
+    gl.bindVertexArray(this.quad);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    draws++;
+    // relief surface
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+    const mesh = this.reliefMesh(lvl.density);
+    this.bindCommon(this.P.surface);
+    gl.bindVertexArray(mesh.vao);
+    gl.drawElements(gl.TRIANGLES, mesh.count, mesh.type, 0);
+    draws++; tris += mesh.count / 3;
+    // microstructures
+    if (nano && nInst > 0) {
+      const p = this.P.nano;
+      this.bindCommon(p);
+      for (let k = 0; k < 6; k++) {
+        const c = this.kindCount[k];
+        if (!c) continue;
+        const mm = this.micro[k];
+        gl.bindVertexArray(mm.vao);
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.instBuf);
+        const base = this.kindOff[k] * 20;
+        gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 20, base);
+        gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, true, 20, base + 16);
+        gl.uniform1i(p.u.u_kind, k);
+        gl.drawElementsInstanced(gl.TRIANGLES, mm.count, gl.UNSIGNED_SHORT, 0, c);
+        draws++; tris += (mm.count / 3) * c;
+      }
+    }
+    // particles
+    if (nShard + nSpark > 0) {
+      gl.bindVertexArray(this.partVao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.partBuf);
+      const drawPool = (pool: Pool, n: number, prog: Program) => {
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, pool.out, 0, n * PART_FLOATS);
+        gl.useProgram(prog.prog);
+        gl.uniformMatrix4fv(prog.u.u_viewProj, false, v.viewProj);
+        gl.uniform3fv(prog.u.u_camR, camR);
+        gl.uniform3fv(prog.u.u_camU, camU);
+        gl.uniform3fv(prog.u.u_eye, v.eye);
+        gl.uniform3fv(prog.u.u_lightDir, this.style.light.dir);
+        gl.uniform3fv(prog.u.u_lightCol, this.style.light.color);
+        gl.uniform1i(prog.u.u_direct, this.direct ? 1 : 0);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
+        draws++; tris += n * 2;
+      };
+      if (nShard) {
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+        drawPool(this.shards, nShard, this.P.shard);
+      }
+      if (nSpark) {
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.ONE, gl.ONE);
+        gl.depthMask(false);
+        drawPool(this.sparks, nSpark, this.P.spark);
+        gl.depthMask(true);
+      }
+      gl.disable(gl.BLEND);
+    }
+    gl.disable(gl.DEPTH_TEST);
+
+    // ---- post
+    if (tgt) {
+      const useBloom = lvl.bloom && this.bloomA.length === 3;
+      gl.bindVertexArray(this.quad);
+      if (useBloom) {
+        // bright pass to 1/2, then blur at 1/4 and 1/8
+        const pass = (prog: Program, src: WebGLTexture, dst: Tgt, setup: (u: Program['u']) => void) => {
+          gl.bindFramebuffer(gl.FRAMEBUFFER, dst.fb);
+          gl.viewport(0, 0, dst.w, dst.h);
+          gl.useProgram(prog.prog);
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_2D, src);
+          gl.uniform1i(prog.u.u_src, 0);
+          setup(prog.u);
+          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+          draws++;
+        };
+        const [h1, q1, e1] = this.bloomA;
+        const [, q2, e2] = this.bloomB;
+        pass(this.P.bright, tgt.tex, h1, (u) => gl.uniform2f(u.u_texel, 0.5 / tgt.w, 0.5 / tgt.h));
+        pass(this.P.blur, h1.tex, q1, (u) => gl.uniform2f(u.u_dir, 1 / h1.w, 0));
+        pass(this.P.blur, q1.tex, q2, (u) => gl.uniform2f(u.u_dir, 1 / q1.w, 0));
+        pass(this.P.blur, q2.tex, q1, (u) => gl.uniform2f(u.u_dir, 0, 1 / q1.h));
+        pass(this.P.blur, q1.tex, e1, (u) => gl.uniform2f(u.u_dir, 1 / q1.w, 0));
+        pass(this.P.blur, e1.tex, e2, (u) => gl.uniform2f(u.u_dir, 0, 1 / e1.h));
+        pass(this.P.blur, e2.tex, e1, (u) => gl.uniform2f(u.u_dir, 2 / e1.w, 0));
+        pass(this.P.blur, e1.tex, e2, (u) => gl.uniform2f(u.u_dir, 0, 2 / e1.h));
+      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+      const c = this.P.comp;
+      gl.useProgram(c.prog);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tgt.tex); gl.uniform1i(c.u.u_scene, 0);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, useBloom ? this.bloomA[1].tex : tgt.tex); gl.uniform1i(c.u.u_bloom1, 1);
+      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, useBloom ? this.bloomB[2].tex : tgt.tex); gl.uniform1i(c.u.u_bloom2, 2);
+      gl.uniform1f(c.u.u_bloom, useBloom ? this.style.bloom : 0);
+      gl.uniform1f(c.u.u_exposure, this.style.exposure);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      draws++;
+    }
+    gl.bindVertexArray(null);
+    this.drawCalls = draws;
+    this.tris = Math.round(tris);
+    this.frameMs = performance.now() - t0;
+  }
+
+  stats(): Record<string, unknown> {
+    return {
+      renderer: 'engine',
+      engine: 'v4',
+      style: this.style.id,
+      quality: this.level.name,
+      qualityMode: this.quality.mode,
+      buffer: [this.canvas.width, this.canvas.height],
+      hdr: this.hdr,
+      draws: this.drawCalls,
+      triangles: this.tris,
+      instances: this.instCount,
+      shards: this.shards.count,
+      sparks: this.sparks.count,
+      cpuMs: Math.round(this.frameMs * 100) / 100,
+      uploadMs: Math.round(this.uploadMs * 100) / 100,
+      restores: this.restores,
+      lost: this.lost,
+      qualityChanges: this.quality.changes.slice(-5),
+    };
+  }
+
+  dispose(): void {
+    this.onLost = null;
+    this.onRestored = null;
+    this.gl.getExtension('WEBGL_lose_context')?.loseContext();
+  }
+}

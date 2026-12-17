@@ -3,7 +3,7 @@ import { Camera, fitRect, pointToCell, type DrawRect } from './camera';
 
 /** What the app needs from a renderer. Renderers only read the world; they never mutate it. */
 export interface WorldRenderer {
-  readonly kind: 'living' | 'gl' | 'classic';
+  readonly kind: 'living' | 'gl' | 'classic' | 'engine';
   readonly canvas: HTMLCanvasElement;
   readonly view: Viewport;
   heatView: boolean;

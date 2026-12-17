@@ -3,3 +3,5 @@ dist/
 artifacts/tmp/
 *.log
 dist-bench/
+dist-lab/
+artifacts/v4/proto-*/

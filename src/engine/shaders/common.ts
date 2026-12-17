@@ -1,0 +1,204 @@
+/** Shared GLSL for the MORPH Engine: field reconstruction, physically based shading, studio environment, shadows. */
+
+export const HEADER = `#version 300 es
+precision highp float;
+precision highp int;
+precision highp sampler2D;
+`;
+
+/**
+ * Field reconstruction. The per-cell field texture (R coverage, G depth-weighted coverage, B heat, A granular
+ * weight) is sampled with a cubic B-spline built from four bilinear fetches (Sigg & Hadwiger, GPU Gems 2 ch. 20).
+ * A cubic B-spline of a binary occupancy grid is C2-continuous: neighbouring cells fuse into one smooth surface,
+ * isolated cells become rounded beads, 1-cell lines become round struts. The iso band turns it into a bevelled
+ * solid. Height is depth * shape(coverage), plus bead detail for granular matter and a touch dent.
+ */
+export const FIELD = `
+uniform sampler2D u_field;
+uniform sampler2D u_attr;
+uniform vec2 u_grid;      // W, H in cells
+uniform float u_maxDepth;
+uniform vec4 u_iso;       // iso0, iso1, grainAmp, roundness
+uniform vec4 u_touch;     // gx, gy, strength, radius
+uniform float u_time;
+
+vec4 fieldLin(vec2 g, float lod) { return textureLod(u_field, g / u_grid, lod); }
+
+vec4 fieldB(vec2 g) {
+  vec2 tc = g - 0.5;
+  vec2 i = floor(tc);
+  vec2 f = tc - i;
+  vec2 f2 = f * f, f3 = f2 * f;
+  vec2 w0 = (1.0 - 3.0 * f + 3.0 * f2 - f3) / 6.0;
+  vec2 w1 = (4.0 - 6.0 * f2 + 3.0 * f3) / 6.0;
+  vec2 w2 = (1.0 + 3.0 * f + 3.0 * f2 - 3.0 * f3) / 6.0;
+  vec2 w3 = f3 / 6.0;
+  vec2 g0 = w0 + w1, g1 = w2 + w3;
+  vec2 h0 = (i - 1.0 + w1 / g0 + 0.5) / u_grid;
+  vec2 h1 = (i + 1.0 + w3 / g1 + 0.5) / u_grid;
+  vec4 a = textureLod(u_field, vec2(h0.x, h0.y), 0.0);
+  vec4 b = textureLod(u_field, vec2(h1.x, h0.y), 0.0);
+  vec4 c = textureLod(u_field, vec2(h0.x, h1.y), 0.0);
+  vec4 d = textureLod(u_field, vec2(h1.x, h1.y), 0.0);
+  return g0.y * (g0.x * a + g1.x * b) + g1.y * (g0.x * c + g1.x * d);
+}
+
+float inside(vec2 g) {
+  vec2 e = min(g, u_grid - g);
+  return smoothstep(-0.6, 0.6, min(e.x, e.y));
+}
+
+float shapeOf(float c) {
+  float s = smoothstep(u_iso.x, u_iso.y, c);
+  return mix(s, 1.0 - (1.0 - s) * (1.0 - s), u_iso.w);
+}
+
+float heightF(vec2 g, vec4 F) {
+  float c = F.r;
+  float s = shapeOf(c);
+  float d = F.g / max(c, 1e-3) * u_maxDepth;
+  float h = d * s;
+  float gr = F.a / max(c, 1e-3);
+  if (gr > 0.02 && u_iso.z > 0.0) {
+    // packed granules: jittered cellular pebbles at a scale off the sim grid, so piles never read as a lattice
+    vec2 pg = g * 1.27 + vec2(0.0, 0.37);
+    vec2 ip = floor(pg), fp = fract(pg);
+    float best = 9.0, r2 = 1.0;
+    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+      vec2 o = vec2(float(i), float(j));
+      vec2 hc = ip + o;
+      float hx = fract(sin(dot(hc, vec2(127.1, 311.7))) * 43758.5453);
+      float hy = fract(sin(dot(hc, vec2(269.5, 183.3))) * 43758.5453);
+      vec2 d = o + vec2(hx, hy) * 0.72 + 0.14 - fp;
+      float rr = 0.42 + 0.16 * hx;
+      float q = dot(d, d) / (rr * rr);
+      if (q < best) { best = q; r2 = rr; }
+    }
+    float dome = sqrt(max(0.0, 1.0 - best));
+    h += gr * s * (dome * (0.55 + r2) - 0.45) * u_iso.z;
+  }
+  if (u_touch.z > 0.0) {
+    vec2 dv = g - u_touch.xy;
+    h -= u_touch.z * s * exp(-dot(dv, dv) / (u_touch.w * u_touch.w)) * 1.4;
+  }
+  return max(h, 0.0) * inside(g);
+}
+
+float heightAt(vec2 g) { return heightF(g, fieldB(g)); }
+
+/** Cheap height (single bilinear fetch) for shadow and AO marching. */
+float heightLin(vec2 g, float lod) {
+  vec4 F = fieldLin(g, lod);
+  return F.g / max(F.r, 1e-3) * u_maxDepth * shapeOf(F.r) * inside(g);
+}
+`;
+
+export const SHADING = `
+const float PI = 3.14159265;
+uniform vec3 u_eye;
+uniform vec3 u_lightDir;   // world, toward the light
+uniform vec3 u_lightCol;
+uniform float u_detail;
+uniform int u_shadowSteps;
+
+float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+float vnoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash12(i), hash12(i + vec2(1, 0)), u.x), mix(hash12(i + vec2(0, 1)), hash12(i + vec2(1, 1)), u.x), u.y);
+}
+
+// Studio environment: dark gradient, a large warm key softbox (matches the key light), a cool strip light,
+// a soft top panel and a warm floor bounce. Roughness widens and dims the highlights (energy roughly kept).
+vec3 envStudio(vec3 r, float rough) {
+  float a = rough * rough;
+  vec3 c = mix(vec3(0.012, 0.014, 0.02), vec3(0.045, 0.055, 0.075), smoothstep(-0.3, 1.0, r.y));
+  c += vec3(0.05, 0.034, 0.02) * smoothstep(0.05, -0.9, r.y);
+  float spread = mix(0.015, 0.55, a);
+  float k = dot(r, normalize(u_lightDir + vec3(0.0, 0.0, 0.25)));
+  c += u_lightCol * 2.6 * smoothstep(1.0 - spread - 0.1, 1.0 - spread * 0.15, k) / (1.0 + a * 4.0);
+  float s = dot(r, normalize(vec3(0.82, 0.25, 0.52)));
+  c += vec3(0.32, 0.52, 1.0) * 1.7 * smoothstep(1.0 - spread - 0.05, 1.0 - spread * 0.25, s) / (1.0 + a * 4.0);
+  c += vec3(0.75, 0.8, 0.95) * 0.5 * smoothstep(0.72 - spread, 0.97, r.y);
+  // broad frontal panel behind the viewer, graded top to bottom: flat faces read as lit metal, not void
+  float f = smoothstep(0.35 - a * 0.3, 0.92, r.z) * smoothstep(-0.55, 0.45, r.y);
+  c += vec3(0.62, 0.66, 0.74) * 0.42 * f * (0.65 + 0.35 * r.y);
+  return c;
+}
+vec3 envDiffuse(vec3 n) {
+  return mix(vec3(0.05, 0.04, 0.032), vec3(0.09, 0.105, 0.14), n.y * 0.5 + 0.5) + u_lightCol * 0.06 * max(dot(n, u_lightDir), 0.0);
+}
+
+vec3 envBRDFApprox(vec3 spec, float rough, float NoV) {
+  const vec4 c0 = vec4(-1.0, -0.0275, -0.572, 0.022);
+  const vec4 c1 = vec4(1.0, 0.0425, 1.04, -0.04);
+  vec4 r = rough * c0 + c1;
+  float a004 = min(r.x * r.x, exp2(-9.28 * NoV)) * r.x + r.y;
+  vec2 AB = vec2(-1.04, 1.04) * a004 + r.zw;
+  return spec * AB.x + AB.y;
+}
+
+float D_GGX(float NoH, float a) { float a2 = a * a; float d = NoH * NoH * (a2 - 1.0) + 1.0; return a2 / (PI * d * d); }
+float V_Smith(float NoV, float NoL, float a) {
+  float k = a * 0.5;
+  return 0.25 / ((NoV * (1.0 - k) + k) * (NoL * (1.0 - k) + k));
+}
+
+vec3 pbr(vec3 N, vec3 V, vec3 albedo, float metal, float rough, float shadow, float ao) {
+  rough = clamp(rough, 0.04, 1.0);
+  float a = rough * rough;
+  vec3 L = u_lightDir;
+  vec3 H = normalize(L + V);
+  float NoV = max(dot(N, V), 1e-3);
+  float NoL = max(dot(N, L), 0.0);
+  float NoH = max(dot(N, H), 0.0);
+  float VoH = max(dot(V, H), 0.0);
+  vec3 F0 = mix(vec3(0.04), albedo, metal);
+  vec3 F = F0 + (1.0 - F0) * pow(1.0 - VoH, 5.0);
+  vec3 spec = D_GGX(NoH, a) * V_Smith(NoV, NoL, a) * F;
+  vec3 kd = (1.0 - F) * (1.0 - metal);
+  vec3 direct = (kd * albedo / PI + spec) * u_lightCol * 3.2 * NoL * shadow;
+  vec3 R = reflect(-V, N);
+  vec3 envS = envStudio(R, rough) * envBRDFApprox(F0, rough, NoV);
+  vec3 envD = envDiffuse(N) * albedo * (1.0 - metal);
+  return direct + (envS * mix(0.55, 1.0, shadow) + envD) * ao;
+}
+
+// Soft contact shadow: march toward the light over the reconstructed height field.
+float softShadow(vec3 p) {
+  vec3 L = vec3(u_lightDir.x, -u_lightDir.y, u_lightDir.z); // grid space (y down)
+  float res = 1.0;
+  float t = 0.3;
+  for (int k = 0; k < 16; k++) {
+    if (k >= u_shadowSteps) break;
+    vec3 q = p + L * t;
+    if (q.z > u_maxDepth + 1.5) break;
+    float hq = heightLin(q.xy, 0.0);
+    res = min(res, smoothstep(-0.25, 0.55, (q.z - hq) / (0.12 + 0.22 * t)));
+    t *= 1.42;
+  }
+  return res;
+}
+
+// Ambient occlusion from the field's mip pyramid: how far the surroundings rise above this point.
+float fieldAO(vec2 g, float h) {
+  float h1 = heightLin(g, 1.6);
+  float h2 = heightLin(g, 2.8);
+  float occ = max(h1 - h, 0.0) * 0.32 + max(h2 - h, 0.0) * 0.2;
+  return clamp(1.0 - occ, 0.25, 1.0);
+}
+
+vec3 blackbody(float t) {
+  return vec3(1.0, 0.36, 0.08) * t * 2.2 + vec3(1.0, 0.75, 0.35) * t * t * 2.5 + vec3(0.6, 0.7, 1.0) * pow(t, 6.0) * 1.5;
+}
+
+vec3 hue2rgb(float h) { return clamp(abs(fract(h + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0); }
+`;
+
+export const TONEMAP = `
+vec3 aces(vec3 x) {
+  const float a = 2.51, b = 0.03, c = 2.43, d = 0.59, e = 0.14;
+  return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+}
+vec3 toSRGB(vec3 c) { return pow(c, vec3(1.0 / 2.2)); }
+`;

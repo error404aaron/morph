@@ -1,0 +1,63 @@
+{
+  "stats": {},
+  "perf": {
+    "nano/fire-lattice": {
+      "frames": 18,
+      "fps": 2.8,
+      "p50": 17,
+      "p90": 1183,
+      "stats": {
+        "renderer": "engine",
+        "engine": "v4",
+        "style": "nano",
+        "quality": "High",
+        "qualityMode": 2,
+        "buffer": [
+          390,
+          844
+        ],
+        "hdr": true,
+        "draws": 16,
+        "triangles": 1524846,
+        "instances": 10531,
+        "shards": 0,
+        "sparks": 1,
+        "cpuMs": 1.2,
+        "uploadMs": 1.1,
+        "restores": 0,
+        "lost": false,
+        "qualityChanges": []
+      }
+    },
+    "nano/replicator-soup": {
+      "frames": 3,
+      "fps": 1.4,
+      "p50": 1100,
+      "p90": 1100,
+      "stats": {
+        "renderer": "engine",
+        "engine": "v4",
+        "style": "nano",
+        "quality": "High",
+        "qualityMode": 2,
+        "buffer": [
+          390,
+          844
+        ],
+        "hdr": true,
+        "draws": 15,
+        "triangles": 1589078,
+        "instances": 8834,
+        "shards": 617,
+        "sparks": 290,
+        "cpuMs": 1.3,
+        "uploadMs": 1.2,
+        "restores": 0,
+        "lost": false,
+        "qualityChanges": []
+      }
+    }
+  },
+  "hashes": {},
+  "errors": []
+}

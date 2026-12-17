@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+<meta name="theme-color" content="#05070a" />
+<title>MORPH Engine Lab</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #05070a; overflow: hidden; touch-action: none; font: 12px -apple-system, system-ui, sans-serif; color: #cfd8e3; }
+  canvas { position: fixed; inset: 0; display: block; }
+  #hud { position: fixed; left: 8px; right: 8px; top: calc(env(safe-area-inset-top) + 6px); display: flex; flex-wrap: wrap; gap: 4px; pointer-events: auto; }
+  #hud button, #hud select { background: rgba(20,26,34,.78); color: #dfe8f2; border: 1px solid rgba(255,255,255,.12); border-radius: 8px; padding: 6px 8px; font: inherit; }
+  #hud button.on { background: rgba(90,140,220,.5); }
+  #info { position: fixed; left: 8px; bottom: calc(env(safe-area-inset-bottom) + 6px); white-space: pre; font: 10px ui-monospace, Menlo, monospace; color: #9fb0c2; text-shadow: 0 1px 2px #000; pointer-events: none; }
+  body.clean #hud, body.clean #info { display: none; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"></div>
+<div id="info"></div>
+<script type="module" src="./src/lab/lab.ts"></script>
+</body>
+</html>

@@ -1,0 +1,59 @@
+{
+  "stats": {},
+  "perf": {
+    "metal/fire-lattice": {
+      "frames": 0,
+      "fps": null,
+      "stats": {
+        "renderer": "engine",
+        "engine": "v4",
+        "style": "metal",
+        "quality": "High",
+        "qualityMode": 2,
+        "buffer": [
+          780,
+          1688
+        ],
+        "hdr": true,
+        "draws": 11,
+        "triangles": 497664,
+        "instances": 0,
+        "shards": 0,
+        "sparks": 0,
+        "cpuMs": 0.8,
+        "uploadMs": 0.6,
+        "restores": 0,
+        "lost": false,
+        "qualityChanges": []
+      }
+    },
+    "metal/replicator-soup": {
+      "frames": 0,
+      "fps": null,
+      "stats": {
+        "renderer": "engine",
+        "engine": "v4",
+        "style": "metal",
+        "quality": "High",
+        "qualityMode": 2,
+        "buffer": [
+          780,
+          1688
+        ],
+        "hdr": true,
+        "draws": 13,
+        "triangles": 499064,
+        "instances": 0,
+        "shards": 343,
+        "sparks": 357,
+        "cpuMs": 1.9,
+        "uploadMs": 0.7,
+        "restores": 0,
+        "lost": false,
+        "qualityChanges": []
+      }
+    }
+  },
+  "hashes": {},
+  "errors": []
+}
