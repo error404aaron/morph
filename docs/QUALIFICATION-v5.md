@@ -172,3 +172,10 @@ build v4 (`git worktree add <dir> v4`, `npx vite build --outDir <v4dist>`), then
 `node scripts/v5-compare.mjs <v4dist> v4` and `node scripts/v5-compare.mjs dist v5`, `python3 scripts/v5-sheet.py artifacts/v5/compare <out.jpg>`;
 `node scripts/v5-perfcmp.mjs <v4dist> v4` and `node scripts/v5-perfcmp.mjs dist v5`;
 `node scripts/v5-fxshot.mjs <prefix> crystal-garden,replicator-soup,healing-bridge 3 2`.
+
+## Live check (2026-12-17, after publishing gh-pages f0dc110)
+gh-pages f0dc110 adds `v5/` only; `git diff b64dfc7 f0dc110 -- . ':!v5'` is empty, so the root (v1), v2/, v3/ and
+v4/ are byte-identical. Checked in a cloud browser (Chromium without WebGL 2): https://error404aaron.github.io/morph/v5/
+serves this build (its `sw.js` has prefix `morph-v5-` and precaches `index-R0X7O4d3.js`, the build of 26b6026); with no
+WebGL 2 there the app runs on Classic, the designed fallback, so the engine itself was not visible in that browser.
+/morph/v4/ still serves v4's worker (`morph-v4-c9ce15703f08`).
