@@ -17,6 +17,7 @@ import { STYLES, STYLE_INDEX, materialUniforms, type StyleId, type StyleDef } fr
 import { reliefGrid, microMeshes } from './geometry';
 import { Pool, PART_FLOATS } from './particles';
 import { surfaceVS, surfaceFS } from './shaders/surface';
+import { CACHE_VS, cacheFS } from './shaders/cache';
 import { NANO_VS, NANO_FS, PART_VS, SPARK_FS, SHARD_FS, QUAD_VS, BG_FS, BRIGHT_FS, BLUR_FS, COMPOSITE_FS } from './shaders/passes';
 
 export interface EngineLevel {
@@ -28,12 +29,14 @@ export interface EngineLevel {
   detail: number;
   shards: number;
   sparks: number;
+  /** v5 surface cache resolution, texels per cell (height, normal, shadow, AO computed once per texel). */
+  cache: number;
 }
 export const ENGINE_LEVELS: EngineLevel[] = [
-  { name: 'Low', pixelRatio: 1, density: 1, shadowSteps: 5, bloom: false, detail: 0, shards: 250, sparks: 300 },
-  { name: 'Medium', pixelRatio: 1.6, density: 2, shadowSteps: 7, bloom: true, detail: 0.6, shards: 600, sparks: 700 },
-  { name: 'High', pixelRatio: 2, density: 3, shadowSteps: 9, bloom: true, detail: 1, shards: 1000, sparks: 1200 },
-  { name: 'Ultra', pixelRatio: 0, density: 3, shadowSteps: 11, bloom: true, detail: 1, shards: 1600, sparks: 2000 },
+  { name: 'Low', pixelRatio: 1, density: 1, shadowSteps: 5, bloom: false, detail: 0, shards: 250, sparks: 300, cache: 2 },
+  { name: 'Medium', pixelRatio: 1.6, density: 2, shadowSteps: 7, bloom: true, detail: 0.6, shards: 600, sparks: 700, cache: 3 },
+  { name: 'High', pixelRatio: 2, density: 2, shadowSteps: 9, bloom: true, detail: 1, shards: 1000, sparks: 1200, cache: 4 },
+  { name: 'Ultra', pixelRatio: 0, density: 3, shadowSteps: 11, bloom: true, detail: 1, shards: 1600, sparks: 2000, cache: 5 },
 ];
 
 const PAD = 8; // plate margin around the grid (cells)
@@ -74,11 +77,32 @@ export class EngineRenderer implements WorldRenderer {
   private tris = 0;
   private instCount = 0;
   private restores = 0;
+  /** Profiling: when true, the frame is split with gl.finish() so each phase's CPU+GPU time is measured (slows the frame). */
+  profile = false;
+  phases: Record<string, number> = {};
+  private syncPx = new Uint8Array(4);
+  /** Ablation switches for profiling: 'surface', 'micro', 'particles', 'bloom'. */
+  skip = new Set<string>();
+  private mark(name: string, t: number): number {
+    if (!this.profile) return t;
+    // readPixels blocks until the GPU has finished all queued work (gl.finish does not in Chromium)
+    this.gl.readPixels(0, 0, 1, 1, this.gl.RGBA, this.gl.UNSIGNED_BYTE, this.syncPx);
+    const n = performance.now();
+    this.phases[name] = (this.phases[name] ?? 0) * 0.8 + (n - t) * 0.2;
+    return n;
+  }
   // GPU
   private P: Record<string, Program> = {};
   private texField!: WebGLTexture;
   private texAttr!: WebGLTexture;
   private texOcc!: WebGLTexture;
+  private texCls!: WebGLTexture;
+  private texDyn!: WebGLTexture;
+  /** v5 surface cache: MRT (A height/normal/shadow, B AO/shell); null when float targets are unavailable. */
+  private cache: { fb: WebGLFramebuffer; a: WebGLTexture; b: WebGLTexture; w: number; h: number } | null = null;
+  private useCache = false;
+  /** Switch the v5 surface cache off (for A/B profiling and comparison). */
+  cacheEnabled = true;
   private quad!: WebGLVertexArrayObject;
   private relief: Map<number, MeshGL> = new Map();
   private micro: { vao: WebGLVertexArrayObject; count: number }[] = [];
@@ -122,6 +146,7 @@ export class EngineRenderer implements WorldRenderer {
   private applyStyleShapes(): void {
     this.vs.shapes = this.style.mats.map((m) => (m ? m.shape : { depth: 0, cover: 0, grain: 0 }));
     this.vs.maxDepth = this.style.maxDepth;
+    this.vs.waveGain = this.style.wave ?? 0;
   }
 
   setStyle(id: StyleId): void {
@@ -162,6 +187,9 @@ export class EngineRenderer implements WorldRenderer {
       : mkTex(this.gw, this.gh, gl.RGBA8, gl.RGBA, true, true);
     this.texAttr = mkTex(this.gw, this.gh, gl.RGBA8, gl.RGBA, false, false);
     this.texOcc = mkTex(this.gw, this.gh, gl.R8, gl.RED, true, true);
+    this.texCls = mkTex(this.gw, this.gh, gl.RGBA8, gl.RGBA, true, true);
+    this.texDyn = mkTex(this.gw, this.gh, gl.RG16F, gl.RG, true, false, gl.FLOAT);
+    this.cache = null;
     // fullscreen quad
     this.quad = gl.createVertexArray()!;
     gl.bindVertexArray(this.quad);
@@ -224,8 +252,10 @@ export class EngineRenderer implements WorldRenderer {
     const gl = this.gl;
     const st = STYLE_INDEX[this.style.id];
     for (const p of Object.values(this.P)) gl.deleteProgram(p.prog);
+    const c = this.useCache;
     this.P = {
-      surface: program(gl, surfaceVS(st), surfaceFS(st, this.direct), 'surface'),
+      surface: program(gl, surfaceVS(st, c), surfaceFS(st, this.direct, c), 'surface'),
+      cache: program(gl, CACHE_VS, cacheFS(st), 'cache'),
       nano: program(gl, NANO_VS, NANO_FS, 'nano'),
       spark: program(gl, PART_VS, SPARK_FS, 'spark'),
       shard: program(gl, PART_VS, SHARD_FS, 'shard'),
@@ -331,8 +361,48 @@ export class EngineRenderer implements WorldRenderer {
         }
       }
     }
+    this.buildCache(q.cache);
     this.shards.cap = Math.min(this.shards.capacity, q.shards);
     this.sparks.cap = Math.min(this.sparks.capacity, q.sparks);
+  }
+
+  private freeCache(): void {
+    const c = this.cache;
+    if (!c) return;
+    const gl = this.gl;
+    gl.deleteFramebuffer(c.fb); gl.deleteTexture(c.a); gl.deleteTexture(c.b);
+    this.cache = null;
+  }
+
+  /** (Re)build the surface cache targets; falls back to per-pixel evaluation when they are not renderable. */
+  private buildCache(per: number): void {
+    const gl = this.gl;
+    this.freeCache();
+    let ok = this.hdr && this.cacheEnabled;
+    if (ok) {
+      const w = (this.gw + PAD * 2) * per + 1, h = (this.gh + PAD * 2) * per + 1;
+      const mk = () => {
+        const t = gl.createTexture()!;
+        gl.bindTexture(gl.TEXTURE_2D, t);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
+        return t;
+      };
+      const a = mk(), b = mk();
+      const fb = gl.createFramebuffer()!;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, a, 0);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, b, 0);
+      gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+      ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      if (ok) this.cache = { fb, a, b, w, h };
+      else { gl.deleteFramebuffer(fb); gl.deleteTexture(a); gl.deleteTexture(b); }
+    }
+    if (ok !== this.useCache) { this.useCache = ok; this.buildPrograms(); }
   }
 
   /** Snap visual state to the world (after loading a save or experiment). */
@@ -456,12 +526,24 @@ export class EngineRenderer implements WorldRenderer {
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.texField); gl.uniform1i(u.u_field, 0);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.texAttr); gl.uniform1i(u.u_attr, 1);
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this.texOcc); gl.uniform1i(u.u_occ, 2);
+    gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, this.texCls); gl.uniform1i(u.u_cls, 3);
+    gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, this.texDyn); gl.uniform1i(u.u_dyn, 4);
+    gl.uniform1f(u.u_wave, st.wave ?? 0);
+    gl.uniform1f(u.u_shell, st.shell ?? 0);
+    // texel centres sit exactly on grid positions: texel i of the cache is at -PAD + i / per
+    const hx = 0.5 / lvl.cache;
+    gl.uniform4f(u.u_cacheRect, -PAD - hx, -PAD - hx, this.gw + PAD + hx, this.gh + PAD + hx);
+    if (this.cache && u.u_cacheA) {
+      gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, this.cache.a); gl.uniform1i(u.u_cacheA, 5);
+      gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, this.cache.b); gl.uniform1i(u.u_cacheB, 6);
+    }
   }
 
   draw(w: World, _now: number, dt: number): void {
     const gl = this.gl;
     if (this.lost || gl.isContextLost()) return;
     const t0 = performance.now();
+    let tp = this.mark('pre', t0);
     this.applyQuality();
     const lvl = this.level;
     const sec = Math.min(Math.max(dt, 0), 100) / 1000;
@@ -486,6 +568,11 @@ export class EngineRenderer implements WorldRenderer {
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.bindTexture(gl.TEXTURE_2D, this.texAttr);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.gw, this.gh, gl.RGBA, gl.UNSIGNED_BYTE, this.vs.attr);
+    gl.bindTexture(gl.TEXTURE_2D, this.texCls);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.gw, this.gh, gl.RGBA, gl.UNSIGNED_BYTE, this.vs.cls);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.bindTexture(gl.TEXTURE_2D, this.texDyn);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.gw, this.gh, gl.RG, gl.FLOAT, this.vs.dyn);
     const nano = this.style.id === 'nano';
     if (nano) {
       gl.bindTexture(gl.TEXTURE_2D, this.texOcc);
@@ -504,13 +591,34 @@ export class EngineRenderer implements WorldRenderer {
     const nShard = this.shards.pack(false);
     const nSpark = this.sparks.pack(true);
     this.uploadMs = performance.now() - t0;
+    tp = this.mark('upload', tp);
 
+    let draws0 = 0;
     // ---- camera
     const v = this.view;
     v.update();
     const vm = v.viewM;
     const camR = [vm[0], vm[4], vm[8]];
     const camU = [vm[1], vm[5], vm[9]];
+
+    // ---- surface cache (view independent)
+    if (this.cache && this.useCache) {
+      const c = this.cache;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, c.fb);
+      gl.viewport(0, 0, c.w, c.h);
+      gl.disable(gl.BLEND);
+      gl.disable(gl.DEPTH_TEST);
+      // the cache's own textures must not be bound for sampling while they are render targets
+      gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, null);
+      gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, null);
+      const p = this.P.cache;
+      gl.useProgram(p.prog);
+      this.bindCommon(p);
+      gl.bindVertexArray(this.quad);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      draws0++;
+      tp = this.mark('cache', tp);
+    }
 
     // ---- scene
     const tgt = this.scene;
@@ -520,7 +628,7 @@ export class EngineRenderer implements WorldRenderer {
     gl.disable(gl.DEPTH_TEST);
     gl.depthMask(true);
     gl.clear(gl.DEPTH_BUFFER_BIT);
-    let draws = 0, tris = 0;
+    let draws = draws0, tris = 0;
     // background
     gl.useProgram(this.P.bg.prog);
     gl.uniform1i(this.P.bg.u.u_style, STYLE_INDEX[this.style.id]);
@@ -534,8 +642,9 @@ export class EngineRenderer implements WorldRenderer {
     const mesh = this.reliefMesh(lvl.density);
     this.bindCommon(this.P.surface);
     gl.bindVertexArray(mesh.vao);
-    gl.drawElements(gl.TRIANGLES, mesh.count, mesh.type, 0);
+    if (!this.skip.has('surface')) gl.drawElements(gl.TRIANGLES, mesh.count, mesh.type, 0);
     draws++; tris += mesh.count / 3;
+    tp = this.mark('surface', tp);
     // microstructures
     if (nano && nInst > 0) {
       const p = this.P.nano;
@@ -554,6 +663,7 @@ export class EngineRenderer implements WorldRenderer {
         draws++; tris += (mm.count / 3) * c;
       }
     }
+    tp = this.mark('micro', tp);
     // particles
     if (nShard + nSpark > 0) {
       gl.bindVertexArray(this.partVao);
@@ -586,10 +696,11 @@ export class EngineRenderer implements WorldRenderer {
       gl.disable(gl.BLEND);
     }
     gl.disable(gl.DEPTH_TEST);
+    tp = this.mark('particles', tp);
 
     // ---- post
     if (tgt) {
-      const useBloom = lvl.bloom && this.bloomA.length === 3;
+      const useBloom = lvl.bloom && this.bloomA.length === 3 && !this.skip.has('bloom');
       gl.bindVertexArray(this.quad);
       if (useBloom) {
         // bright pass to 1/2, then blur at 1/4 and 1/8
@@ -628,6 +739,7 @@ export class EngineRenderer implements WorldRenderer {
       draws++;
     }
     gl.bindVertexArray(null);
+    tp = this.mark('post', tp);
     this.drawCalls = draws;
     this.tris = Math.round(tris);
     this.frameMs = performance.now() - t0;

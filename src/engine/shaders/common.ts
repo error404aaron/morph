@@ -14,7 +14,13 @@ precision highp sampler2D;
  * solid. Height is depth * shape(coverage), plus bead detail for granular matter and a touch dent.
  */
 export const FIELD = `
+#ifndef STYLE
+#define STYLE 0
+#endif
 uniform sampler2D u_field;
+uniform sampler2D u_cls;  // v5 class weights: organic, crystal, nanotech, metal
+uniform sampler2D u_dyn;  // v5 deformation: wave displacement, flash
+uniform float u_wave;     // wave amplitude (0 = off)
 uniform sampler2D u_attr;
 uniform vec2 u_grid;      // W, H in cells
 uniform float u_maxDepth;
@@ -53,30 +59,75 @@ float shapeOf(float c) {
   return mix(s, 1.0 - (1.0 - s) * (1.0 - s), u_iso.w);
 }
 
+// Packed granules: jittered cellular pebbles at a scale off the sim grid, so piles never read as a lattice.
+// Returns (height, d/dgx, d/dgy) analytically: the bead creases are finer than the surface cache, so the
+// cache stores the smooth body and the shader adds the bead relief per pixel from this gradient.
+bool g_noGrain = false;
+vec3 grainDetail(vec2 g, float k) {
+  vec2 pg = g * 1.27 + vec2(0.0, 0.37);
+  vec2 ip = floor(pg), fp = fract(pg);
+  float best = 9.0, r2 = 1.0;
+  vec2 bd = vec2(0.0);
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+    vec2 o = vec2(float(i), float(j));
+    vec2 hc = ip + o;
+    float hx = fract(sin(dot(hc, vec2(127.1, 311.7))) * 43758.5453);
+    float hy = fract(sin(dot(hc, vec2(269.5, 183.3))) * 43758.5453);
+    vec2 d = o + vec2(hx, hy) * 0.72 + 0.14 - fp;
+    float rr = 0.42 + 0.16 * hx;
+    float q = dot(d, d) / (rr * rr);
+    if (q < best) { best = q; r2 = rr; bd = d; }
+  }
+  float dome = sqrt(max(0.0, 1.0 - best));
+  float amp = k * (0.55 + r2) * u_iso.z;
+  // d(dome)/dg = (d / rr^2) / dome * 1.27 (d = centre - p, so the slope points away from the centre)
+  vec2 gd = best < 1.0 ? bd / (r2 * r2) / max(dome, 0.18) * 1.27 : vec2(0.0);
+  return vec3(amp * dome - k * 0.45 * u_iso.z, gd * amp);
+}
+
 float heightF(vec2 g, vec4 F) {
   float c = F.r;
   float s = shapeOf(c);
   float d = F.g / max(c, 1e-3) * u_maxDepth;
   float h = d * s;
   float gr = F.a / max(c, 1e-3);
-  if (gr > 0.02 && u_iso.z > 0.0) {
-    // packed granules: jittered cellular pebbles at a scale off the sim grid, so piles never read as a lattice
-    vec2 pg = g * 1.27 + vec2(0.0, 0.37);
-    vec2 ip = floor(pg), fp = fract(pg);
-    float best = 9.0, r2 = 1.0;
-    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
-      vec2 o = vec2(float(i), float(j));
-      vec2 hc = ip + o;
-      float hx = fract(sin(dot(hc, vec2(127.1, 311.7))) * 43758.5453);
-      float hy = fract(sin(dot(hc, vec2(269.5, 183.3))) * 43758.5453);
-      vec2 d = o + vec2(hx, hy) * 0.72 + 0.14 - fp;
-      float rr = 0.42 + 0.16 * hx;
-      float q = dot(d, d) / (rr * rr);
-      if (q < best) { best = q; r2 = rr; }
+  if (gr > 0.02 && u_iso.z > 0.0 && !g_noGrain) h += grainDetail(g, gr * s).x;
+#if STYLE == 3
+  {
+    vec4 C = textureLod(u_cls, g / u_grid, 0.0);
+    float body = smoothstep(0.82, 1.0, s);
+    // structural depth on machined metal: inset panel seams on thick bodies (not on granular feed)
+    float metalW = C.a * (1.0 - clamp(gr * 1.5, 0.0, 1.0));
+    if (metalW > 0.01) {
+      vec2 pq = g / vec2(7.0, 5.0);
+      vec2 cellI = floor(pq);
+      vec2 pf = fract(pq + vec2(0.5 * mod(cellI.y, 2.0), 0.0));
+      vec2 ed = min(pf, 1.0 - pf) * vec2(7.0, 5.0);
+      float seam = 1.0 - smoothstep(0.12, 0.42, min(ed.x, ed.y));
+      float bolt = 1.0 - smoothstep(0.18, 0.34, length((pf - vec2(0.1, 0.15)) * vec2(7.0, 5.0)));
+      h -= seam * 0.32 * metalW * body;
+      h += bolt * 0.18 * metalW * body;
     }
-    float dome = sqrt(max(0.0, 1.0 - best));
-    h += gr * s * (dome * (0.55 + r2) - 0.45) * u_iso.z;
+    // organic bodies are built from bulging compartments (cells), not one smooth slab
+    if (C.r > 0.01) {
+      vec2 cq = g * 0.62;
+      vec2 ci = floor(cq), cf = fract(cq);
+      float bd = 9.0;
+      for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+        vec2 o2 = vec2(float(i), float(j));
+        vec2 pt = o2 + 0.25 + 0.5 * vec2(fract(sin(dot(ci + o2, vec2(41.3, 289.1))) * 43758.5), fract(sin(dot(ci + o2, vec2(17.7, 93.9))) * 24634.6));
+        bd = min(bd, dot(cf - pt, cf - pt));
+      }
+      h += C.r * smoothstep(0.5, 0.0, bd) * 0.45 * smoothstep(0.4, 1.0, s);
+    }
+    // nanotech substrate: fine conductive ridges between the assembled nodes
+    if (C.b > 0.01) {
+      vec2 mf = abs(fract(g) - 0.5);
+      h += C.b * (1.0 - smoothstep(0.05, 0.12, min(mf.x, mf.y))) * 0.12 * body;
+    }
   }
+#endif
+  if (u_wave > 0.0) h += texture(u_dyn, g / u_grid).r * u_wave * smoothstep(0.1, 0.6, s);
   if (u_touch.z > 0.0) {
     vec2 dv = g - u_touch.xy;
     h -= u_touch.z * s * exp(-dot(dv, dv) / (u_touch.w * u_touch.w)) * 1.4;
@@ -169,15 +220,25 @@ float softShadow(vec3 p) {
   vec3 L = vec3(u_lightDir.x, -u_lightDir.y, u_lightDir.z); // grid space (y down)
   float res = 1.0;
   // per-pixel start offset (interleaved gradient noise): turns step banding at shadow edges into fine grain
+#ifdef CACHE_PASS
+  // cached at a few texels per cell and filtered afterwards: no dither (it would be magnified into blocks);
+  // more, shorter steps instead, which the cache can afford
+  float t = 0.22;
+  const float GROW = 1.3;
+  int steps = u_shadowSteps + 5;
+#else
   float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   float t = 0.3 * (0.55 + 0.9 * ign);
-  for (int k = 0; k < 16; k++) {
-    if (k >= u_shadowSteps) break;
+  const float GROW = 1.42;
+  int steps = u_shadowSteps;
+#endif
+  for (int k = 0; k < 20; k++) {
+    if (k >= steps) break;
     vec3 q = p + L * t;
     if (q.z > u_maxDepth + 1.5) break;
     float hq = heightLin(q.xy, 0.0);
     res = min(res, smoothstep(-0.25, 0.55, (q.z - hq) / (0.12 + 0.22 * t)));
-    t *= 1.42;
+    t *= GROW;
   }
   return res;
 }

@@ -1,0 +1,13 @@
+{
+  "quality": 1,
+  "note": "SwiftShader, not device",
+  "variants": {
+    "full": 733,
+    "noSurface": 167,
+    "noBloom": 667,
+    "noShadow": 667,
+    "density1": 517,
+    "detail0": 700,
+    "full2": 717
+  }
+}

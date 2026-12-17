@@ -4,33 +4,59 @@
  * only walls form the surface; microstructures are instanced on top and shadow the plate via u_occ).
  */
 import { HEADER, FIELD, SHADING, TONEMAP } from './common';
+import { SHADOW_H } from './cache';
 
-export function surfaceVS(style: number): string {
+const CACHE_SAMPLE = `
+uniform sampler2D u_cacheA;
+uniform sampler2D u_cacheB;
+uniform vec4 u_cacheRect;
+vec2 cacheUV(vec2 g) { return (g - u_cacheRect.xy) / (u_cacheRect.zw - u_cacheRect.xy); }
+// cubic B-spline read of the cache from four bilinear fetches: C2 across texels, so normals cached at a few
+// texels per cell shade as smooth curves instead of showing the texel grid at macro zoom
+vec4 cacheB(sampler2D t, vec2 uv) {
+  vec2 sz = vec2(textureSize(t, 0));
+  vec2 tc = uv * sz - 0.5;
+  vec2 i = floor(tc);
+  vec2 f = tc - i;
+  vec2 f2 = f * f, f3 = f2 * f;
+  vec2 w0 = (1.0 - 3.0 * f + 3.0 * f2 - f3) / 6.0;
+  vec2 w1 = (4.0 - 6.0 * f2 + 3.0 * f3) / 6.0;
+  vec2 w2 = (1.0 + 3.0 * f + 3.0 * f2 - 3.0 * f3) / 6.0;
+  vec2 w3 = f3 / 6.0;
+  vec2 g0 = w0 + w1, g1 = w2 + w3;
+  vec2 h0 = (i - 1.0 + w1 / g0 + 0.5) / sz;
+  vec2 h1 = (i + 1.0 + w3 / g1 + 0.5) / sz;
+  return g0.y * (g0.x * textureLod(t, h0, 0.0) + g1.x * textureLod(t, vec2(h1.x, h0.y), 0.0))
+       + g1.y * (g0.x * textureLod(t, vec2(h0.x, h1.y), 0.0) + g1.x * textureLod(t, h1, 0.0));
+}
+`;
+
+export function surfaceVS(style: number, cache: boolean): string {
   return `${HEADER}#define STYLE ${style}
+${cache ? '#define CACHE 1' : ''}
 ${FIELD}
+${CACHE_SAMPLE}
 uniform mat4 u_viewProj;
 layout(location = 0) in vec2 a_g;
 out vec2 v_g;
 void main() {
   v_g = a_g;
+#ifdef CACHE
+  float h = textureLod(u_cacheA, cacheUV(a_g), 0.0).r;
+#else
   float h = heightAt(a_g);
+#endif
   gl_Position = u_viewProj * vec4(a_g.x, -a_g.y, h, 1.0);
 }`;
 }
 
-export function surfaceFS(style: number, direct: boolean): string {
+export function surfaceFS(style: number, direct: boolean, cache: boolean): string {
   return `${HEADER}#define STYLE ${style}
 ${direct ? '#define DIRECT 1' : ''}
+${cache ? '#define CACHE 1' : ''}
 ${FIELD}
-#if STYLE == 2
-uniform sampler2D u_occ;
-float shadowH(vec2 g, float lod) {
-  float o = textureLod(u_occ, g / u_grid, lod).r;
-  return max(heightLin(g, lod), smoothstep(0.15, 0.7, o) * 1.15 * inside(g));
-}
-#else
-float shadowH(vec2 g, float lod) { return heightLin(g, lod); }
-#endif
+${CACHE_SAMPLE}
+${SHADOW_H}
 #define heightLin shadowH
 ${SHADING}
 #undef heightLin
@@ -74,6 +100,23 @@ vec3 plateColor(vec2 g, vec3 V, float sh, float ao) {
 void main() {
   vec2 g = v_g;
   vec4 F = fieldB(g);
+#ifdef CACHE
+  vec2 cuv = cacheUV(g);
+  vec4 CA = cacheB(u_cacheA, cuv);
+  vec4 CB = texture(u_cacheB, cuv);
+  float h = CA.r;
+  vec3 N = normalize(vec3(CA.g, CA.b, sqrt(max(1.0 - dot(CA.gb, CA.gb), 0.0))));
+  {
+    float grw = F.a / max(F.r, 1e-3);
+    if (grw > 0.02 && u_iso.z > 0.0) {
+      vec2 gg = grainDetail(g, grw * shapeOf(F.r) * inside(g)).yz;
+      vec2 gb = vec2(-N.x, N.y) / max(N.z, 0.05) + gg;
+      N = normalize(vec3(-gb.x, gb.y, 1.0));
+    }
+  }
+  float ao = CB.r;
+  float sh = CA.a;
+#else
   float h = heightF(g, F);
   // gradient from three samples on a triangle centred on g (least-squares plane fit): one fewer
   // reconstruction than central differences, still unbiased, so the shading stays on the silhouette
@@ -81,6 +124,9 @@ void main() {
   const vec2 D0 = vec2(1.0, 0.0), D1 = vec2(-0.5, 0.8660254), D2 = vec2(-0.5, -0.8660254);
   vec2 gr = (heightAt(g + D0 * e) * D0 + heightAt(g + D1 * e) * D1 + heightAt(g + D2 * e) * D2) * (2.0 / (3.0 * e));
   vec3 N = normalize(vec3(-gr.x, gr.y, 1.0));
+  float ao = fieldAO(g, h);
+  float sh = u_shadowSteps > 0 ? softShadow(vec3(g, h + 0.06)) : 1.0;
+#endif
   vec3 P = vec3(g.x, -g.y, h);
   vec3 V = normalize(u_eye - P);
   float s = shapeOf(F.r) * inside(g);
@@ -174,8 +220,6 @@ void main() {
     facetTone = mix(1.0, 0.7 + 0.6 * hash12(bid + 5.5), top * wCrystal);
   }
 
-  float ao = fieldAO(g, h);
-  float sh = u_shadowSteps > 0 ? softShadow(vec3(g, h + 0.06)) : 1.0;
   float heatS = F.b;
   float glowL = fieldLin(g, 3.2).b;
   vec3 plate = plateColor(g, V, sh, ao);

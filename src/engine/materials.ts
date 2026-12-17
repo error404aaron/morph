@@ -30,6 +30,10 @@ export interface StyleDef {
   light: { dir: [number, number, number]; color: [number, number, number] };
   exposure: number;
   bloom: number;
+  /** v5: surface wave amplitude (cells per unit of wave state); 0 = no ripples. */
+  wave?: number;
+  /** v5: organic shell height in cells; 0 = no shell layer. */
+  shell?: number;
   mats: MaterialDef[];
 }
 
