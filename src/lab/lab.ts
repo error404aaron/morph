@@ -17,7 +17,7 @@ if (q.has('clean')) document.body.classList.add('clean');
 const canvas = document.getElementById('c') as HTMLCanvasElement;
 const quality = new QualityController();
 if (q.has('q')) quality.setMode(Number(q.get('q')) as 0 | 1 | 2 | 3);
-let style = (q.get('style') as StyleId) || 'metal';
+let style = (q.get('style') as StyleId) || 'materials';
 const engine = new Engine(q.get('exp') || 'healing-bridge', Number(q.get('seed') || 1));
 const renderer = new EngineRenderer(canvas, GRID_W, GRID_H, quality, style);
 
@@ -147,7 +147,7 @@ function btn(label: string, fn: () => void): HTMLButtonElement {
   return b;
 }
 const styleSel = document.createElement('select');
-for (const [v, l] of [['metal', 'A metal'], ['organic', 'B organic'], ['nano', 'C nano']]) styleSel.add(new Option(l, v));
+for (const [v, l] of [['materials', 'v5 materials'], ['metal', 'A metal'], ['organic', 'B organic'], ['nano', 'C nano']]) styleSel.add(new Option(l, v));
 styleSel.value = style;
 styleSel.onchange = () => setStyle(styleSel.value as StyleId);
 hud.appendChild(styleSel);

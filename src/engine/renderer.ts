@@ -119,7 +119,7 @@ export class EngineRenderer implements WorldRenderer {
   private bloomB: Tgt[] = [];
   private mats: { A: Float32Array; B: Float32Array; E: Float32Array };
 
-  constructor(readonly canvas: HTMLCanvasElement, readonly gw: number, readonly gh: number, readonly quality: QualityController, styleId: StyleId = 'metal') {
+  constructor(readonly canvas: HTMLCanvasElement, readonly gw: number, readonly gh: number, readonly quality: QualityController, styleId: StyleId = 'materials') {
     this.view = new Viewport3D(gw, gh);
     this.style = STYLES[styleId];
     this.mats = materialUniforms(this.style);
@@ -458,10 +458,12 @@ export class EngineRenderer implements WorldRenderer {
     const pres = vs.presence, vis = vs.visMat;
     const W = this.gw, n = w.n;
     const cnt = this.kindCount;
+    const meshOnly = this.style.id === 'materials';
     cnt.fill(0);
     for (let i = 0; i < n; i++) {
       const m = vis[i];
       if (m === 0 || pres[i] < 0.02) continue;
+      if (meshOnly && m !== M.MESH) continue;
       const k = KIND_OF[m];
       if (k < 0) continue;
       cnt[k]++;
@@ -486,6 +488,7 @@ export class EngineRenderer implements WorldRenderer {
     for (let i = 0; i < n; i++) {
       const m = vis[i];
       if (m === 0 || pres[i] < 0.02) continue;
+      if (meshOnly && m !== M.MESH) continue;
       const k = KIND_OF[m];
       if (k < 0) continue;
       const x = i % W, y = (i / W) | 0;
@@ -555,7 +558,13 @@ export class EngineRenderer implements WorldRenderer {
     const jumped = this.vs.update(w, Math.min(dt, 100));
     if (jumped) { this.shards.clear(); this.sparks.clear(); } else this.spawnEvents(w);
     const pres = this.vs.presence;
-    for (let i = 0; i < this.occ.length; i++) this.occ[i] = (pres[i] * 255) | 0;
+    const inst = this.style.id === 'nano' || this.style.id === 'materials';
+    if (this.style.id === 'nano') for (let i = 0; i < this.occ.length; i++) this.occ[i] = (pres[i] * 255) | 0;
+    else if (inst) {
+      // v5 materials: only the nanotech mesh carries instanced microstructure
+      const vis = this.vs.visMat;
+      for (let i = 0; i < this.occ.length; i++) this.occ[i] = vis[i] === M.MESH ? (pres[i] * 255) | 0 : 0;
+    }
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.texField);
     if (this.fieldHalf) {
@@ -573,7 +582,7 @@ export class EngineRenderer implements WorldRenderer {
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.bindTexture(gl.TEXTURE_2D, this.texDyn);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.gw, this.gh, gl.RG, gl.FLOAT, this.vs.dyn);
-    const nano = this.style.id === 'nano';
+    const nano = inst;
     if (nano) {
       gl.bindTexture(gl.TEXTURE_2D, this.texOcc);
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.gw, this.gh, gl.RED, gl.UNSIGNED_BYTE, this.occ);
@@ -659,6 +668,8 @@ export class EngineRenderer implements WorldRenderer {
         gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 20, base);
         gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, true, 20, base + 16);
         gl.uniform1i(p.u.u_kind, k);
+        gl.uniform1f(p.u.u_zBase, this.style.id === 'materials' ? 0.55 : 0);
+        gl.uniform1i(p.u.u_v5, this.style.id === 'materials' ? 1 : 0);
         gl.drawElementsInstanced(gl.TRIANGLES, mm.count, gl.UNSIGNED_SHORT, 0, c);
         draws++; tris += (mm.count / 3) * c;
       }
@@ -748,7 +759,7 @@ export class EngineRenderer implements WorldRenderer {
   stats(): Record<string, unknown> {
     return {
       renderer: 'engine',
-      engine: 'v4',
+      engine: 'v5',
       style: this.style.id,
       quality: this.level.name,
       qualityMode: this.quality.mode,

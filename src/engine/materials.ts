@@ -7,8 +7,8 @@
 import { M } from '../sim/materials';
 import type { MaterialShape } from './adapter';
 
-export type StyleId = 'metal' | 'organic' | 'nano';
-export const STYLE_INDEX: Record<StyleId, number> = { metal: 0, organic: 1, nano: 2 };
+export type StyleId = 'metal' | 'organic' | 'nano' | 'materials';
+export const STYLE_INDEX: Record<StyleId, number> = { metal: 0, organic: 1, nano: 2, materials: 3 };
 
 export interface MaterialDef {
   shape: MaterialShape;
@@ -107,6 +107,33 @@ export const STYLES: Record<StyleId, StyleDef> = {
       m[M.MESH] = def({ shape: { depth: 0, cover: 0, grain: 0 }, albedo: [0.56, 0.46, 1.0], metal: 1, rough: 0.2, special: 4 });
       m[M.REPLICATOR] = def({ shape: { depth: 0, cover: 0, grain: 0 }, albedo: [0.92, 0.94, 0.97], metal: 1, rough: 0.12, special: 2 });
       m[M.HEATER] = def({ shape: { depth: 0, cover: 0, grain: 0 }, albedo: [0.97, 0.58, 0.38], metal: 1, rough: 0.38, special: 5, emit: 1.6, emitColor: [1.0, 0.42, 0.12] });
+      return m;
+    })(),
+  },
+  // v5: each material class gets its own rendering system instead of one shared metal look.
+  // Walls, feed and heaters are metals (panelled steel, brass beads, copper); crystal is a refracting
+  // dielectric; replicators are living membrane (prototype B); mesh is a nanotech substrate carrying
+  // instanced nodes and bonds (prototype C).
+  materials: {
+    id: 'materials',
+    name: 'v5 · Advanced materials',
+    maxDepth: 4,
+    iso: [0.16, 0.6, 0.4, 0.35],
+    plate: [0.085, 0.35, 0.48, 1.0],
+    light: { dir: norm([-0.55, 0.62, 0.62]), color: [1.0, 0.94, 0.86] },
+    exposure: 1.05,
+    bloom: 0.6,
+    wave: 0.45,
+    shell: 0,
+    mats: (() => {
+      const m: MaterialDef[] = [];
+      m[M.EMPTY] = none;
+      m[M.WALL] = def({ shape: { depth: 3.4, cover: 1, grain: 0 }, albedo: [0.46, 0.48, 0.52], metal: 1, rough: 0.3 });
+      m[M.FEED] = def({ shape: { depth: 1.6, cover: 0.92, grain: 0.85 }, albedo: [0.86, 0.66, 0.38], metal: 1, rough: 0.42, special: 3 });
+      m[M.CRYSTAL] = def({ shape: { depth: 3.2, cover: 1, grain: 0 }, albedo: [0.14, 0.62, 0.58], metal: 0, rough: 0.03, special: 1, emit: 0.12, emitColor: [0.3, 1.0, 0.85] });
+      m[M.MESH] = def({ shape: { depth: 0.9, cover: 1, grain: 0 }, albedo: [0.56, 0.46, 1.0], metal: 0.7, rough: 0.32, special: 4 });
+      m[M.REPLICATOR] = def({ shape: { depth: 2.6, cover: 1, grain: 0.1 }, albedo: [0.5, 0.9, 1.0], rough: 0.25, special: 2, sss: 0.55 });
+      m[M.HEATER] = def({ shape: { depth: 2.6, cover: 1, grain: 0 }, albedo: [0.97, 0.56, 0.36], metal: 1, rough: 0.36, special: 5, emit: 0.6, emitColor: [1.0, 0.42, 0.12] });
       return m;
     })(),
   },

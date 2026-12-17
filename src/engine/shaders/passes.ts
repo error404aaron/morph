@@ -16,6 +16,7 @@ export const NANO_VS = `${HEADER}
 uniform mat4 u_viewProj;
 uniform float u_time;
 uniform int u_kind; // mesh kind: 0 bead, 1 crystal, 2 node, 3 bot, 4 heater, 5 bond
+uniform float u_zBase; // v5: microstructure sits on a nanotech substrate instead of the bare plate
 layout(location = 0) in vec3 a_pos;
 layout(location = 1) in vec3 a_nrm;
 layout(location = 2) in vec4 a_i0; // x, y, presence, seed
@@ -49,7 +50,7 @@ void main() {
   vec3 local = R * lp;
   float zoff = (1.0 - p) * 3.2;
   float bob = u_kind == 3 ? sin(u_time * 2.0 + seed * 30.0) * 0.06 : 0.0;
-  vec3 wp = vec3(a_i0.x + 0.5 + jit.x + local.x, -(a_i0.y + 0.5 + jit.y) + local.y, local.z + zoff + bob);
+  vec3 wp = vec3(a_i0.x + 0.5 + jit.x + local.x, -(a_i0.y + 0.5 + jit.y) + local.y, local.z + zoff + bob + u_zBase);
   v_wp = wp;
   v_n = R * a_nrm;
   v_lp = a_pos;
@@ -67,6 +68,7 @@ uniform vec4 u_mB[8];
 uniform vec3 u_mE[8];
 uniform int u_kind;
 uniform int u_direct;
+uniform int u_v5;
 in vec3 v_wp;
 in vec3 v_n;
 in vec3 v_lp;
@@ -101,6 +103,20 @@ void main() {
   }
   if (u_kind == 4) col += u_mE[m] * b.y * (0.8 + 0.4 * sin(u_time * 3.0 + v_wp.x));
   if (u_kind == 2 || u_kind == 5) col += vec3(0.35, 0.45, 1.0) * v_i1.y * 0.8;
+  if (u_v5 == 1) {
+    // v5 nanotech: gunmetal nodes with an energy core, bonds as conductive struts carrying travelling pulses
+    vec3 gm = vec3(0.50, 0.52, 0.58);
+    float flow = smoothstep(0.75, 1.0, fract(v_wp.x * 0.13 - v_wp.y * 0.07 - u_time * 0.6));
+    if (u_kind == 2) {
+      col = pbr(N, V, gm, 1.0, 0.24, mix(0.35, 1.0, sh), ao);
+      float core = smoothstep(0.24, 0.12, length(v_lp.xy)) * step(0.0, v_lp.z);
+      col += alb * core * (0.4 + v_i1.y * 2.5);
+    } else if (u_kind == 5) {
+      col = pbr(N, V, gm * 0.8, 1.0, 0.3, mix(0.35, 1.0, sh), ao);
+      col += mix(alb, vec3(0.6, 0.8, 1.0), 0.4) * (0.15 + v_i1.y * 1.2 + flow * 1.2);
+    }
+    col += (1.0 - v_p) * vec3(0.6, 0.75, 1.0) * 3.0; // self-assembly: arriving matter glows
+  }
   float heat = clamp((v_i1.w - 0.35) * 1.6, 0.0, 1.0);
   col += blackbody(heat) * heat;
   col += (1.0 - v_p) * alb * 2.0; // assembling matter glows

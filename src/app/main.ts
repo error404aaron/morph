@@ -140,7 +140,7 @@ class App {
     this.rendererNote = '';
     if (pref === 'engine') {
       try {
-        const g = new EngineRenderer(canvas, w, gh, this.quality, 'metal');
+        const g = new EngineRenderer(canvas, w, gh, this.quality, 'materials');
         g.onLost = () => this.onGpuLost(g, 'engine');
         g.onRestored = () => {
           window.clearTimeout(this.restoreTimer);

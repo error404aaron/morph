@@ -67,6 +67,10 @@ uniform vec3 u_mE[8];  // emissive colour
 uniform vec4 u_plate;  // albedo grey, metal, rough, brightness
 uniform float u_heatView;
 const vec3 CRYSTALS[4] = vec3[4](vec3(0.16, 0.48, 0.74), vec3(0.14, 0.62, 0.50), vec3(0.40, 0.32, 0.76), vec3(0.60, 0.66, 0.74));
+// v5 living matter: soft pigments blended in RGB (never through the hue wheel), one per growth direction
+const vec3 BIO[8] = vec3[8](
+  vec3(0.36, 0.78, 0.70), vec3(0.92, 0.62, 0.34), vec3(0.88, 0.44, 0.42), vec3(0.52, 0.74, 0.36),
+  vec3(0.62, 0.50, 0.86), vec3(0.90, 0.52, 0.66), vec3(0.40, 0.66, 0.90), vec3(0.80, 0.80, 0.52));
 const vec3 ALLOYS[8] = vec3[8](
   vec3(0.95, 0.56, 0.40), vec3(0.95, 0.78, 0.42), vec3(0.38, 0.56, 0.95), vec3(0.32, 0.84, 0.78),
   vec3(0.64, 0.48, 0.95), vec3(0.95, 0.52, 0.64), vec3(0.55, 0.84, 0.42), vec3(0.76, 0.80, 0.88));
@@ -96,6 +100,190 @@ vec3 plateColor(vec2 g, vec3 V, float sh, float ao) {
   return col * exp(-far * 0.045) * mix(0.4, 1.0, ins);
 #endif
 }
+
+
+vec3 shadeOrganic(vec2 g, vec3 N, vec3 V, vec4 F, float h, vec3 alb, float sss, float energy, float wRepl, float sh, float ao, float heatS, vec3 emitC) {
+  float NoV = max(dot(N, V), 0.0);
+  // organic membrane: translucent body, wrap lighting, rim glow, internal circulation, wet coat
+  float th = clamp(h / max(F.g / max(F.r, 1e-3) * u_maxDepth, 0.3), 0.0, 1.0);
+  vec3 L = u_lightDir;
+  float wrap = max((dot(N, L) + 0.55) / 1.55, 0.0);
+  vec3 inner = alb * alb * 1.25;
+  vec3 body = mix(alb * 1.05, inner, th) * (wrap * u_lightCol * 1.35 * mix(0.5, 1.0, sh) + envDiffuse(N) * 1.4) * ao;
+  float rim = pow(1.0 - NoV, 2.6);
+  body += alb * rim * 1.3 * (1.0 - th * 0.4);
+  float fl2 = u_time * 0.12;
+  vec2 q = g * 0.45 + vec2(vnoise(g * 0.12 + fl2), vnoise(g * 0.12 - fl2 + 7.3)) * 2.4;
+  float v = abs(vnoise(q) * 2.0 - 1.0);
+  float vein = (1.0 - smoothstep(0.015, 0.085, v)) * smoothstep(0.15, 0.7, th);
+  float en = energy;
+  float pulse = 0.55 + 0.45 * sin(u_time * 2.2 - g.y * 0.15 + g.x * 0.07);
+  body += mix(alb, vec3(1.0), 0.35) * vein * (0.22 + en * 1.6 * pulse) * u_detail;
+  // nuclei in replicator bodies
+  if (wRepl > 0.1) {
+    vec2 cq = fract(g) - 0.5;
+    float nuc = smoothstep(0.2, 0.08, length(cq)) * wRepl;
+    body = mix(body, body * 0.25 + alb * 0.6 * (0.6 + en), nuc * 0.7);
+  }
+  vec3 Hh = normalize(L + V);
+  float spec = D_GGX(max(dot(N, Hh), 0.0), 0.05) * 0.06;
+  body += u_lightCol * spec * sh;
+  body += envStudio(reflect(-V, N), 0.1) * (0.03 + 0.97 * pow(1.0 - NoV, 5.0)) * 0.9;
+  float alpha = mix(0.22, 0.97, smoothstep(0.0, 0.65, th)) * mix(0.6, 1.0, sss);
+  vec3 behind = plateColor(g + vec2(N.x, -N.y) * 1.6 * (1.0 - th), V, sh, ao) * 1.4;
+  vec3 m = mix(behind, body, alpha);
+  m += emitC * (0.6 + heatS);
+  return m;
+}
+
+#if STYLE == 3
+// ---- v5 material systems: each class shades with its own model, blended by per-cell coverage weights.
+
+// metals: panelled steel walls (per-panel temper and brushing), brass beads, copper heaters
+vec3 shadeMetalV5(vec2 g, vec3 N, vec3 V, vec3 alb, float metal, float rough, float heatS, float sh, float ao, float wWall, float wHeat, vec3 emitC) {
+  vec2 pid = floor((g + vec2(0.5, 0.0)) / vec2(7.0, 5.0));
+  float pv = hash12(pid + 11.0);
+  // brushed grain runs along each panel's own direction
+  float dirX = step(0.5, hash12(pid + 2.0));
+  vec2 bq = mix(g.yx, g.xy, dirX);
+  float brush = vnoise(vec2(bq.x * 0.4, bq.y * 14.0)) * 0.6 + vnoise(vec2(bq.x * 2.1, bq.y * 40.0)) * 0.4;
+  float rgh = clamp(rough + ((pv - 0.5) * 0.16 + (brush - 0.5) * 0.08) * wWall + (vnoise(g * 6.0) - 0.5) * 0.05 * u_detail, 0.04, 1.0);
+  vec3 a = alb * mix(1.0, 0.86 + 0.24 * pv, wWall);
+  // temper colours where metal heats, before it glows
+  vec3 tint = mix(vec3(1.0), vec3(0.9, 0.6, 0.85), smoothstep(0.1, 0.5, heatS) * 0.6);
+  vec3 m = pbr(N, V, a * tint, metal, rgh, sh, ao);
+  // heater coils: glowing channels cut into the copper
+  if (wHeat > 0.05) {
+    float coil = smoothstep(0.32, 0.12, abs(fract(g.y * 0.5 + 0.25 * sin(g.x * 0.9)) - 0.5));
+    m += emitC * coil * wHeat * (1.4 + 0.6 * sin(u_time * 3.0 + g.x * 0.3));
+  }
+  m += emitC * (1.0 - wHeat) * 0.5;
+  return m;
+}
+
+// crystal: a refracting dielectric. Fresnel reflection of the studio, refraction to the plate below with
+// per-channel dispersion, Beer-Lambert absorption by the stone's colour, and parallax inclusions on three
+// internal layers so the body reads as deep rather than painted.
+vec3 shadeCrystalV5(vec2 g, vec3 N, vec3 V, float h, vec3 alb, float sh, float ao, float facetTone, vec3 emitC, float heatS) {
+  float NoV = max(dot(N, V), 1e-3);
+  vec3 R = reflect(-V, N);
+  float Fr = 0.05 + 0.95 * pow(1.0 - NoV, 5.0);
+  vec3 Hh = normalize(u_lightDir + V);
+  vec3 refl = envStudio(R, 0.03) + u_lightCol * D_GGX(max(dot(N, Hh), 0.0), 0.04) * 0.06 * sh;
+  vec3 Tg = refract(-V, N, 1.0 / 1.55);
+  vec3 Tb = refract(-V, N, 1.0 / 1.62);
+  float depth = max(h, 0.2);
+  float tz = max(-Tg.z, 0.25);
+  vec2 dG = vec2(Tg.x, -Tg.y) / tz;
+  vec2 dB = vec2(Tb.x, -Tb.y) / max(-Tb.z, 0.25);
+  vec3 bG = plateColor(g + dG * depth, V, sh, ao);
+  vec3 bB = plateColor(g + dB * depth, V, sh, ao);
+  vec3 behind = vec3(bG.r, mix(bG.g, bB.g, 0.5), bB.b) * 2.4;
+  // light bounced off the stone's floor and back out through the facets: each facet sees a different part
+  // of the studio, which is what makes a cut stone flash as the view moves
+  vec3 inner = envStudio(normalize(vec3(-Tg.x * 2.4, -Tg.y * 2.4, abs(Tg.z))), 0.12);
+  behind += inner * 0.55;
+  float path = depth / tz;
+  vec3 sigma = (1.0 - clamp(alb, 0.0, 1.0)) * 0.85;
+  vec3 trans = behind * exp(-sigma * path);
+  // inclusions: fine flecks and soft veils at three depths, lit through the stone
+  vec3 inc = vec3(0.0);
+  for (int k = 1; k <= 3; k++) {
+    float d = depth * float(k) * 0.25;
+    vec2 p = g + dG * d;
+    float fleck = smoothstep(0.86, 0.95, vnoise(p * 2.1 + float(k) * 7.1));
+    float veil = smoothstep(0.45, 0.9, vnoise(p * 0.55 + float(k) * 3.3 + u_time * 0.01));
+    inc += (alb * 1.6 + 0.2) * (fleck * 0.9 + veil * 0.12) * exp(-sigma * d * 2.0) / float(k);
+  }
+  trans += inc * (0.35 + 0.65 * sh) * u_detail;
+  // light scattered inside: brighter body facing the key light
+  trans += alb * (0.04 + 0.2 * max(dot(N, u_lightDir), 0.0) * sh) * facetTone;
+  // the stone's own colour glows deeper where it is thick (light trapped by total internal reflection)
+  trans += alb * alb * smoothstep(0.5, 3.0, depth) * 0.35;
+  vec3 m = mix(trans, refl, Fr);
+  float facetId = hash12(floor(vec2(atan(N.y, N.x) * 3.0, length(N.xy) * 4.0)) + floor(g * 0.5));
+  float spark = pow(max(dot(R, normalize(u_lightDir + vec3(0.0, 0.0, 0.3))), 0.0), 80.0) * step(0.55, facetId);
+  m += mix(vec3(1.0), alb + 0.5, 0.3) * spark * 3.5 * u_detail * sh;
+  m += emitC * 0.6;
+  return m;
+}
+
+// living matter (prototype B advanced): bulging compartments with translucent walls, a nucleus per
+// compartment, light carried through the body (wrap + thickness transmission), a wet clear coat, and energy
+// pulsing along the wall network
+vec3 shadeBioV5(vec2 g, vec3 N, vec3 V, vec4 F, float h, vec3 alb, float energy, float sh, float ao, float heatS) {
+  float NoV = max(dot(N, V), 1e-3);
+  vec2 cq = g * 0.62;
+  vec2 ci = floor(cq), cf = fract(cq);
+  float d1 = 9.0, d2 = 9.0; vec2 cid = ci;
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+    vec2 o2 = vec2(float(i), float(j));
+    vec2 pt = o2 + 0.25 + 0.5 * vec2(fract(sin(dot(ci + o2, vec2(41.3, 289.1))) * 43758.5), fract(sin(dot(ci + o2, vec2(17.7, 93.9))) * 24634.6));
+    float dd = dot(cf - pt, cf - pt);
+    if (dd < d1) { d2 = d1; d1 = dd; cid = ci + o2; } else if (dd < d2) d2 = dd;
+  }
+  float wall = 1.0 - smoothstep(0.0, 0.07, sqrt(d2) - sqrt(d1));
+  float nucR = 0.13 + 0.05 * hash12(cid);
+  float nuc = smoothstep(nucR, nucR * 0.55, sqrt(d1));
+  float th = clamp(h / max(F.g / max(F.r, 1e-3) * u_maxDepth, 0.3), 0.0, 1.0);
+  vec3 L = u_lightDir;
+  float wrap = max((dot(N, L) + 0.6) / 1.6, 0.0);
+  // per-compartment variation keeps a colony from reading as one flat colour
+  vec3 a = alb * (0.88 + 0.24 * hash12(cid + 4.0));
+  vec3 deep = a * a * 0.9;
+  vec3 body = mix(a * 1.05, deep, th * 0.7) * (wrap * u_lightCol * 1.25 * mix(0.45, 1.0, sh) + envDiffuse(N) * 1.5) * ao;
+  // light passing through the thin parts of the body
+  float trans = (1.0 - th) * 0.35;
+  body += a * trans * u_lightCol * 0.5;
+  body += a * pow(1.0 - NoV, 2.4) * 1.1;
+  // nucleus: denser, darker core with a faint inner light
+  body = mix(body, deep * 0.55 + a * 0.12 * (0.6 + energy * 2.0), nuc * 0.75 * u_detail);
+  // walls are thin and bright where light passes through them; energy runs along the network
+  float pulse = smoothstep(0.75, 1.0, sin(u_time * 2.0 - g.y * 0.18 + g.x * 0.09 + hash12(cid) * 2.0) * 0.5 + 0.5);
+  body += mix(a, vec3(1.0), 0.25) * wall * (0.09 + energy * 1.1 * (0.3 + pulse)) * u_detail;
+  // wet clear coat
+  vec3 Hh = normalize(L + V);
+  body += u_lightCol * D_GGX(max(dot(N, Hh), 0.0), 0.07) * 0.08 * sh;
+  body += envStudio(reflect(-V, N), 0.08) * (0.03 + 0.97 * pow(1.0 - NoV, 5.0)) * 0.9;
+  float alpha = mix(0.45, 0.98, smoothstep(0.0, 0.55, th));
+  vec3 behind = plateColor(g + vec2(N.x, -N.y) * 0.8 * (1.0 - th), V, sh, ao) * 1.3 + a * 0.05;
+  vec3 m = mix(behind * mix(vec3(1.0), a, 0.5), body, alpha);
+  m += blackbody(heatS) * smoothstep(0.1, 0.9, heatS) * 0.2;
+  return m;
+}
+
+// nanotech substrate: dark ceramic-metal plate etched with a microlattice; the lattice carries flowing
+// energy along the cell bonds. Instanced nodes and struts stand on top (passes.ts).
+vec3 shadeNanoV5(vec2 g, vec3 N, vec3 V, vec3 alb, float energy, float sh, float ao) {
+  // dark satin carrier with a recessed socket under each node and conductive channels along the bonds
+  vec2 c = fract(g) - 0.5;
+  float r = length(c);
+  float socket = smoothstep(0.36, 0.30, r) * smoothstep(0.18, 0.24, r);
+  float chan = smoothstep(0.07, 0.03, min(abs(c.x), abs(c.y))) * smoothstep(0.25, 0.32, r);
+  vec3 Np = normalize(N + vec3(c * socket * 0.9, 0.0));
+  vec3 base = vec3(0.075, 0.075, 0.095) + alb * 0.03;
+  vec3 m = pbr(Np, V, base, 0.8, mix(0.3, 0.18, socket), sh, ao);
+  float flow = smoothstep(0.8, 1.0, fract(dot(floor(g), vec2(0.13, 0.07)) * 3.0 - u_time * 0.6));
+  vec3 glow = mix(alb, vec3(0.55, 0.75, 1.0), 0.35);
+  m += glow * (chan * (0.05 + energy * 0.8 + flow * 0.5) + socket * (0.03 + energy * 0.25)) * u_detail;
+  return m;
+}
+
+vec3 shadeV5(vec2 g, vec3 N, vec3 N0, vec3 V, vec4 F, float h, vec3 alb, vec3 replAlb, float metal, float rough, float sss,
+             float energy, vec3 emitC, float heatS, float sh, float ao, float facetTone, float wCrystal, float wRepl,
+             float wWall, float wMesh, float wHeat, vec3 crysAlb, vec3 metAlb) {
+  float wMetal = max(1.0 - wCrystal - wRepl - wMesh, 0.0);
+  vec3 m = vec3(0.0);
+  if (wMetal > 0.01) m += shadeMetalV5(g, N0, V, metAlb, metal, rough, heatS, sh, ao, wWall / max(wMetal, 1e-3), wHeat / max(wMetal, 1e-3), emitC) * wMetal;
+  if (wCrystal > 0.01) m += shadeCrystalV5(g, N, V, h, crysAlb, sh, ao, facetTone, emitC, heatS) * wCrystal;
+  if (wRepl > 0.01) m += shadeBioV5(g, N0, V, F, h, replAlb, energy, sh, ao, heatS) * wRepl;
+  if (wMesh > 0.01) m += shadeNanoV5(g, N0, V, vec3(0.56, 0.46, 1.0), energy, sh, ao) * wMesh;
+  // fusion and fracture flash in the dynamics field
+  float flash = texture(u_dyn, g / u_grid).g;
+  m += mix(alb, vec3(1.0), 0.5) * flash * flash * 1.2;
+  return m;
+}
+#endif
 
 void main() {
   vec2 g = v_g;
@@ -138,6 +326,8 @@ void main() {
   ivec2 i0 = ivec2(fl);
   ivec2 lim = ivec2(u_grid) - 1;
   vec3 alb = vec3(0.0), emitC = vec3(0.0);
+  float wWall = 0.0, wMesh = 0.0, wHeat = 0.0, wMet = 0.0;
+  vec3 crysAlb = vec3(0.0), metAlb = vec3(0.0), bioSum = vec3(0.0);
   float metal = 0.0, rough = 0.0, wsum = 0.0, wCrystal = 0.0, wRepl = 0.0, energy = 0.0, sss = 0.0, hueS = 0.0, hueC = 0.0;
   for (int k = 0; k < 4; k++) {
     ivec2 off = ivec2(k & 1, k >> 1);
@@ -158,10 +348,13 @@ void main() {
       float hue = fract(float(gn & 7) * 0.083 + float((gn >> 3) & 3) * 0.27 + float((gn >> 5) & 7) * 0.031);
       hueS += sin(hue * 6.2832) * w; hueC += cos(hue * 6.2832) * w;
       wRepl += w;
-#if STYLE != 1
+#if STYLE == 0 || STYLE == 2
       // metal: each growth direction (the lineage's identity) is its own alloy; tolerance shifts the shade.
       // Blended in RGB, so neighbouring lineages meet as alloys rather than through the colour wheel.
       al = ALLOYS[gn & 7] * (0.84 + 0.08 * float((gn >> 3) & 3));
+#elif STYLE == 3
+      al = BIO[gn & 7] * (0.86 + 0.06 * float((gn >> 3) & 3));
+      bioSum += al * w;
 #endif
     }
     if (sp > 0.5 && sp < 1.5) {
@@ -169,6 +362,11 @@ void main() {
       // lattice genes keep their identity colour, as in v1 to v3 (ice, mint, violet, white)
       al = CRYSTALS[int(A.b * 255.0 + 0.5) & 3];
     }
+    if (sp > 0.5 && sp < 1.5) crysAlb += al * w;
+    else if (!(sp > 1.5 && sp < 2.5) && !(sp > 3.5 && sp < 4.5)) { metAlb += al * w; wMet += w; }
+    if (m == 1) wWall += w;
+    if (sp > 3.5 && sp < 4.5) wMesh += w;
+    if (sp > 4.5) wHeat += w;
     alb += al * w;
     metal += a.w * w;
     rough += b.x * w;
@@ -180,15 +378,20 @@ void main() {
   float mw = 0.0;
   if (wsum > 1e-5) {
     alb /= wsum; metal /= wsum; rough /= wsum; emitC /= wsum; sss /= wsum; energy /= wsum;
-    wCrystal /= wsum; wRepl /= wsum;
+    crysAlb /= max(wCrystal, 1e-5); bioSum /= max(wRepl, 1e-5); metAlb /= max(wMet, 1e-5);
+    wCrystal /= wsum; wRepl /= wsum; wWall /= wsum; wMesh /= wsum; wHeat /= wsum;
     mw = smoothstep(0.0, 0.35, s);
   }
+  vec3 replAlb = alb;
   if (wRepl > 0.0) {
     float hue = atan(hueS, hueC) / 6.2832;
 #if STYLE == 1
     alb = mix(alb, hue2rgb(hue) * 0.85 + 0.1, wRepl);
+#elif STYLE == 3
+    replAlb = bioSum;
 #endif
   }
+  vec3 N0 = N;
   // crystal facets: quantise the normal to a few planar facets
   float facetTone = 1.0;
   if (wCrystal > 0.05) {
@@ -230,35 +433,9 @@ void main() {
     vec3 m;
     float NoV = max(dot(N, V), 0.0);
 #if STYLE == 1
-    // organic membrane: translucent body, wrap lighting, rim glow, internal circulation, wet coat
-    float th = clamp(h / max(F.g / max(F.r, 1e-3) * u_maxDepth, 0.3), 0.0, 1.0);
-    vec3 L = u_lightDir;
-    float wrap = max((dot(N, L) + 0.55) / 1.55, 0.0);
-    vec3 inner = alb * alb * 1.25;
-    vec3 body = mix(alb * 1.05, inner, th) * (wrap * u_lightCol * 1.35 * mix(0.5, 1.0, sh) + envDiffuse(N) * 1.4) * ao;
-    float rim = pow(1.0 - NoV, 2.6);
-    body += alb * rim * 1.3 * (1.0 - th * 0.4);
-    float fl2 = u_time * 0.12;
-    vec2 q = g * 0.45 + vec2(vnoise(g * 0.12 + fl2), vnoise(g * 0.12 - fl2 + 7.3)) * 2.4;
-    float v = abs(vnoise(q) * 2.0 - 1.0);
-    float vein = (1.0 - smoothstep(0.015, 0.085, v)) * smoothstep(0.15, 0.7, th);
-    float en = energy;
-    float pulse = 0.55 + 0.45 * sin(u_time * 2.2 - g.y * 0.15 + g.x * 0.07);
-    body += mix(alb, vec3(1.0), 0.35) * vein * (0.22 + en * 1.6 * pulse) * u_detail;
-    // nuclei in replicator bodies
-    if (wRepl > 0.1) {
-      vec2 cq = fract(g) - 0.5;
-      float nuc = smoothstep(0.2, 0.08, length(cq)) * wRepl;
-      body = mix(body, body * 0.25 + alb * 0.6 * (0.6 + en), nuc * 0.7);
-    }
-    vec3 Hh = normalize(L + V);
-    float spec = D_GGX(max(dot(N, Hh), 0.0), 0.05) * 0.06;
-    body += u_lightCol * spec * sh;
-    body += envStudio(reflect(-V, N), 0.1) * (0.03 + 0.97 * pow(1.0 - NoV, 5.0)) * 0.9;
-    float alpha = mix(0.22, 0.97, smoothstep(0.0, 0.65, th)) * mix(0.6, 1.0, sss);
-    vec3 behind = plateColor(g + vec2(N.x, -N.y) * 1.6 * (1.0 - th), V, sh, ao) * 1.4;
-    m = mix(behind, body, alpha);
-    m += emitC * (0.6 + heatS);
+    m = shadeOrganic(g, N, V, F, h, alb, sss, energy, wRepl, sh, ao, heatS, emitC);
+#elif STYLE == 3
+    m = shadeV5(g, N, N0, V, F, h, alb, replAlb, metal, rough, sss, energy, emitC, heatS, sh, ao, facetTone, wCrystal, wRepl, wWall, wMesh, wHeat, crysAlb, metAlb);
 #else
     float rgh = rough;
     if (u_detail > 0.0) rgh = clamp(rgh + (vnoise(g * 6.0) - 0.5) * 0.06 * u_detail, 0.03, 1.0);
