@@ -115,6 +115,12 @@ function chamferBox(B: Builder, cx: number, cy: number, z0: number, sx: number, 
   hull(B, pts);
 }
 
+function boxPts(cx: number, cy: number, z0: number, sx: number, sy: number, sz: number): number[][] {
+  const pts: number[][] = [];
+  for (const X of [-1, 1]) for (const Y of [-1, 1]) for (const Z of [0, 1]) pts.push([cx + X * sx / 2, cy + Y * sy / 2, z0 + Z * sz]);
+  return pts;
+}
+
 /** Tiny brute-force convex hull (fine for < 40 points, run once at start-up). */
 function hull(B: Builder, pts: number[][]) {
   const n = pts.length;
@@ -206,5 +212,8 @@ export function microMeshes(): MeshData[] {
   { const B = new Builder(); chamferBox(B, 0, 0, 0.0, 0.94, 0.94, 0.9, 0.16); out.push(B.build()); }
   // 5 bond: thin strut along +x from the cell centre to the next one
   { const B = new Builder(); chamferBox(B, 0.5, 0, 0.5, 1.0, 0.16, 0.16, 0.04); out.push(B.build()); }
+  // 6, 7 (v5): plain-box node and bond for the lower quality levels, where a lattice can hold thousands
+  { const B = new Builder(); hull(B, boxPts(0, 0, 0.35, 0.5, 0.5, 0.5)); out.push(B.build()); }
+  { const B = new Builder(); hull(B, boxPts(0.5, 0, 0.5, 1.0, 0.16, 0.16)); out.push(B.build()); }
   return out;
 }

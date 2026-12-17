@@ -28,7 +28,7 @@ for (const id of exps.split(',')) {
       for (let j = 0; j < S; j += 2) for (let i = 0; i < S; i += 2) { const t = w.type[(y + j) * W + x + i]; if (t > 1) v++; }
       if (v > bv) { bv = v; best = [x + S / 2, y + S / 2]; } }
     return best; });
-  await page.screenshot({ path: `${prefix}-${id}.png` });
+  await page.screenshot({ path: `${prefix}-${id}.png`, timeout: 180000 });
   if (Number(zoom) > 1) {
     await page.evaluate(async ([x, y, z]) => {
       const v = window.__morph.renderer.view; const cam = v.camera;
@@ -37,7 +37,7 @@ for (const id of exps.split(',')) {
       cam.pan((v.cssW / 2 - sx) / r.scale, (v.cssH * 0.45 - sy) / r.scale, true);
       for (let i = 0; i < 4; i++) await new Promise((res) => requestAnimationFrame(res));
     }, [focal[0], focal[1], Number(zoom)]);
-    await page.screenshot({ path: `${prefix}-${id}-close.png`, clip: { x: 0, y: 844 * 0.45 - 195, width: 390, height: 390 } });
+    await page.screenshot({ path: `${prefix}-${id}-close.png`, clip: { x: 0, y: 844 * 0.45 - 195, width: 390, height: 390 }, timeout: 180000 });
     await page.evaluate(() => window.__morph.renderer.view.camera.reset(true));
   }
   console.log(id, 'tick', st.tick, 'hash', st.hash, JSON.stringify(st.render));

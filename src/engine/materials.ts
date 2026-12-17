@@ -124,7 +124,7 @@ export const STYLES: Record<StyleId, StyleDef> = {
     exposure: 1.05,
     bloom: 0.6,
     wave: 0.45,
-    shell: 0,
+    shell: 3.3,
     mats: (() => {
       const m: MaterialDef[] = [];
       m[M.EMPTY] = none;

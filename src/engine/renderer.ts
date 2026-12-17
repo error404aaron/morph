@@ -18,6 +18,7 @@ import { reliefGrid, microMeshes } from './geometry';
 import { Pool, PART_FLOATS } from './particles';
 import { surfaceVS, surfaceFS } from './shaders/surface';
 import { CACHE_VS, cacheFS } from './shaders/cache';
+import { SHELL_VS, SHELL_FS } from './shaders/shell';
 import { NANO_VS, NANO_FS, PART_VS, SPARK_FS, SHARD_FS, QUAD_VS, BG_FS, BRIGHT_FS, BLUR_FS, COMPOSITE_FS } from './shaders/passes';
 
 export interface EngineLevel {
@@ -256,6 +257,7 @@ export class EngineRenderer implements WorldRenderer {
     this.P = {
       surface: program(gl, surfaceVS(st, c), surfaceFS(st, this.direct, c), 'surface'),
       cache: program(gl, CACHE_VS, cacheFS(st), 'cache'),
+      ...(c && st === 3 ? { shell: program(gl, SHELL_VS, SHELL_FS, 'shell') } : {}),
       nano: program(gl, NANO_VS, NANO_FS, 'nano'),
       spark: program(gl, PART_VS, SPARK_FS, 'spark'),
       shard: program(gl, PART_VS, SHARD_FS, 'shard'),
@@ -503,6 +505,12 @@ export class EngineRenderer implements WorldRenderer {
     return off;
   }
 
+  private hasOrganic(): boolean {
+    const c = this.vs.cls;
+    for (let i = 0; i < c.length; i += 4) if (c[i] > 40) return true;
+    return false;
+  }
+
   private bindCommon(p: Program): void {
     const gl = this.gl;
     const u = p.u;
@@ -661,7 +669,8 @@ export class EngineRenderer implements WorldRenderer {
       for (let k = 0; k < 6; k++) {
         const c = this.kindCount[k];
         if (!c) continue;
-        const mm = this.micro[k];
+        const lo = this.style.id === 'materials' && (k === 2 || k === 5) && (lvl.detail < 1 || c > 2500);
+        const mm = this.micro[lo ? (k === 2 ? 6 : 7) : k];
         gl.bindVertexArray(mm.vao);
         gl.bindBuffer(gl.ARRAY_BUFFER, this.instBuf);
         const base = this.kindOff[k] * 20;
@@ -673,6 +682,19 @@ export class EngineRenderer implements WorldRenderer {
         gl.drawElementsInstanced(gl.TRIANGLES, mm.count, gl.UNSIGNED_SHORT, 0, c);
         draws++; tris += (mm.count / 3) * c;
       }
+    }
+    // v5 organic membrane over living colonies (translucent, after the opaque scene)
+    const shellP = this.P.shell;
+    if (shellP && (this.style.shell ?? 0) > 0 && this.hasOrganic()) {
+      this.bindCommon(shellP);
+      gl.bindVertexArray(mesh.vao);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.depthMask(false);
+      gl.drawElements(gl.TRIANGLES, mesh.count, mesh.type, 0);
+      gl.depthMask(true);
+      gl.disable(gl.BLEND);
+      draws++; tris += mesh.count / 3;
     }
     tp = this.mark('micro', tp);
     // particles

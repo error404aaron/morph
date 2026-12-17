@@ -107,6 +107,20 @@ float heightF(vec2 g, vec4 F) {
       float bolt = 1.0 - smoothstep(0.18, 0.34, length((pf - vec2(0.1, 0.15)) * vec2(7.0, 5.0)));
       h -= seam * 0.32 * metalW * body;
       h += bolt * 0.18 * metalW * body;
+      // some panels are vents: a recessed bay with slats, so thick metal has real cavities and depth
+      float vent = step(0.7, fract(sin(dot(cellI, vec2(12.9898, 78.233))) * 43758.5453));
+      if (vent > 0.0) {
+        vec2 vp = (pf - vec2(0.5, 0.52)) * vec2(7.0, 5.0);
+        float bay = (1.0 - smoothstep(2.1, 2.35, abs(vp.x))) * (1.0 - smoothstep(1.2, 1.45, abs(vp.y)));
+        float slat = smoothstep(0.18, 0.08, abs(fract(vp.x * 1.25) - 0.5));
+        h -= bay * (0.95 - slat * 0.55) * metalW * smoothstep(0.92, 1.0, s);
+      }
+    }
+    // crystal grows in layers: terraced growth planes with short risers
+    if (C.g > 0.01) {
+      float tq = h * 1.7;
+      float th = (floor(tq) + smoothstep(0.78, 1.0, fract(tq))) / 1.7;
+      h = mix(h, th, C.g * smoothstep(0.6, 1.0, s));
     }
     // organic bodies are built from bulging compartments (cells), not one smooth slab
     if (C.r > 0.01) {

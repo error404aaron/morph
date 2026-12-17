@@ -21,9 +21,11 @@ float shadowH(vec2 g, float lod) {
   return max(heightLin(g, lod), smoothstep(0.15, 0.7, o) * 1.15 * inside(g));
 }
 #elif STYLE == 3
+uniform float u_shell;
 float shadowH(vec2 g, float lod) {
   vec4 C = textureLod(u_cls, g / u_grid, lod);
-  float shell = smoothstep(0.25, 0.6, C.r) * 2.4;
+  // the membrane is translucent: it casts a light shadow, so it counts at part of its height
+  float shell = smoothstep(0.25, 0.6, C.r) * u_shell * 0.7;
   return max(max(heightLin(g, lod), smoothstep(0.15, 0.7, C.b) * 1.5), shell) * inside(g);
 }
 #else
@@ -33,7 +35,6 @@ float shadowH(vec2 g, float lod) { return heightLin(g, lod); }
 
 /** Organic shell (v5): a membrane envelope over replicator colonies, from the blurred organic class weight. */
 export const SHELL = `
-uniform float u_shell;
 float shellAt(vec2 g) {
   float c = textureLod(u_cls, g / u_grid, 1.1).r;
   float s = smoothstep(0.18, 0.62, c);

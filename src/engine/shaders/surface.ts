@@ -6,7 +6,7 @@
 import { HEADER, FIELD, SHADING, TONEMAP } from './common';
 import { SHADOW_H } from './cache';
 
-const CACHE_SAMPLE = `
+export const CACHE_SAMPLE = `
 uniform sampler2D u_cacheA;
 uniform sampler2D u_cacheB;
 uniform vec4 u_cacheRect;
