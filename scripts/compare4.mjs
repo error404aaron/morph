@@ -61,8 +61,15 @@ const focal = `(() => { const w = window.__morph.engine.world; const W = 128, H 
   return best; })()`;
 
 // One renderer at a time: four live GL pages on one software GPU starve each other.
+// SHEET_ONLY=<log file>: recompose the sheet from screenshots already in OUTDIR, with tick/hash read from that run's log.
 const state = {};
-for (const [tag, q] of TAGS) {
+if (process.env.SHEET_ONLY) {
+  for (const line of readFileSync(process.env.SHEET_ONLY, 'utf8').split('\n')) {
+    const m = line.match(/^(v\d) (\S+) tick (\d+) hash (\w+)/);
+    if (m) (state[m[2]] ??= []).push({ tag: m[1], tick: +m[3], hash: m[4], focal: null, render: null });
+  }
+}
+for (const [tag, q] of process.env.SHEET_ONLY ? [] : TAGS) {
   const pg = await mk(q);
   for (const id of EXPS) {
     const st = await pg.evaluate(prep(id, TICKS));
@@ -100,11 +107,12 @@ body{width:1880px}.row{display:grid;grid-template-columns:110px 150px 150px 150p
 ${rows.map((r) => `<div class=row><div><b>${r.id}</b><br><span class=lab>tick ${r.tick}<br>hash ${r.hash}</span></div>
 ${TAGS.map(([t]) => `<div><div class=lab>${t}</div><img src="${img(`${t}-${r.id}.png`)}"></div>`).join('')}
 ${TAGS.map(([t]) => `<div class=close><div class=lab>${t} close-up</div><img src="${img(`${t}-${r.id}-close.png`)}"></div>`).join('')}</div>`).join('')}`;
+writeFileSync(`${OUTDIR}/compare.json`, JSON.stringify({ ticks: TICKS, zoom: ZOOM, rows, errors, sheetOnly: !!process.env.SHEET_ONLY }, null, 2));
+await page0.goto('about:blank'); // stop the last renderer's frame loop before the big sheet screenshot
 const sheet = await browser.newPage({ viewport: { width: 1912, height: 900 }, deviceScaleFactor: 1 });
 await sheet.setContent(html);
 await sheet.waitForTimeout(300);
-await sheet.screenshot({ path: `${OUTDIR}/compare-sheet.png`, fullPage: true });
-writeFileSync(`${OUTDIR}/compare.json`, JSON.stringify({ ticks: TICKS, zoom: ZOOM, rows, errors }, null, 2));
+await sheet.screenshot({ path: `${OUTDIR}/compare-sheet.png`, fullPage: true, timeout: 120000 });
 await browser.close();
 srv.close();
 console.log('errors', errors.length);

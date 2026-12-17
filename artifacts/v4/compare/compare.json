@@ -1,0 +1,80 @@
+{
+  "ticks": 600,
+  "zoom": 3,
+  "rows": [
+    {
+      "id": "crystal-garden",
+      "tick": 600,
+      "hash": "b835a591",
+      "focal": null,
+      "render": [
+        null,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "healing-bridge",
+      "tick": 600,
+      "hash": "bb40d3bc",
+      "focal": null,
+      "render": [
+        null,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "fire-lattice",
+      "tick": 600,
+      "hash": "333aca6d",
+      "focal": null,
+      "render": [
+        null,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "replicator-soup",
+      "tick": 600,
+      "hash": "8c3216e0",
+      "focal": null,
+      "render": [
+        null,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "avalanche",
+      "tick": 600,
+      "hash": "edbe6944",
+      "focal": null,
+      "render": [
+        null,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "selection-pressure",
+      "tick": 600,
+      "hash": "2ad52317",
+      "focal": null,
+      "render": [
+        null,
+        null,
+        null,
+        null
+      ]
+    }
+  ],
+  "errors": [],
+  "sheetOnly": true
+}

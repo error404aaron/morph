@@ -1,0 +1,39 @@
+v1 crystal-garden tick 600 hash b835a591
+v1 healing-bridge tick 600 hash bb40d3bc
+v1 fire-lattice tick 600 hash 333aca6d
+v1 replicator-soup tick 600 hash 8c3216e0
+v1 avalanche tick 600 hash edbe6944
+v1 selection-pressure tick 600 hash 2ad52317
+v2 crystal-garden tick 600 hash b835a591
+v2 healing-bridge tick 600 hash bb40d3bc
+v2 fire-lattice tick 600 hash 333aca6d
+v2 replicator-soup tick 600 hash 8c3216e0
+v2 avalanche tick 600 hash edbe6944
+v2 selection-pressure tick 600 hash 2ad52317
+v3 crystal-garden tick 600 hash b835a591
+v3 healing-bridge tick 600 hash bb40d3bc
+v3 fire-lattice tick 600 hash 333aca6d
+v3 replicator-soup tick 600 hash 8c3216e0
+v3 avalanche tick 600 hash edbe6944
+v3 selection-pressure tick 600 hash 2ad52317
+v4 crystal-garden tick 600 hash b835a591
+v4 healing-bridge tick 600 hash bb40d3bc
+v4 fire-lattice tick 600 hash 333aca6d
+v4 replicator-soup tick 600 hash 8c3216e0
+v4 avalanche tick 600 hash edbe6944
+v4 selection-pressure tick 600 hash 2ad52317
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+
+page.screenshot: Timeout 30000ms exceeded.
+Call log:
+[2m  - taking page screenshot[22m
+[2m  - waiting for fonts to load...[22m
+[2m  - fonts loaded[22m
+
+    at /home/user/morph/scripts/compare4.mjs:106:13 {
+  name: 'TimeoutError'
+}
+
+Node.js v22.23.5

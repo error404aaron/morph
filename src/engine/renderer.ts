@@ -53,6 +53,7 @@ export class EngineRenderer implements WorldRenderer {
   readonly view: Viewport3D;
   heatView = false;
   private fieldF: Float32Array;
+  private fieldHalf = true;
   lost = false;
   onLost: (() => void) | null = null;
   onRestored: (() => void) | null = null;
@@ -153,7 +154,12 @@ export class EngineRenderer implements WorldRenderer {
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     // half-float field: 8-bit textures are filtered with as few as 8 bits of weight precision on some GPUs,
     // which shows as contour terraces along bevels; RGBA16F is filterable in core WebGL 2
-    this.texField = mkTex(this.gw, this.gh, gl.RGBA16F, gl.RGBA, true, true, gl.FLOAT);
+    // (mipmaps of a half-float texture need it to be renderable, i.e. one of the colour-buffer extensions;
+    // without them the field stays 8-bit, as the direct-to-screen fallback already is)
+    this.fieldHalf = this.hdr;
+    this.texField = this.fieldHalf
+      ? mkTex(this.gw, this.gh, gl.RGBA16F, gl.RGBA, true, true, gl.FLOAT)
+      : mkTex(this.gw, this.gh, gl.RGBA8, gl.RGBA, true, true);
     this.texAttr = mkTex(this.gw, this.gh, gl.RGBA8, gl.RGBA, false, false);
     this.texOcc = mkTex(this.gw, this.gh, gl.R8, gl.RED, true, true);
     // fullscreen quad
@@ -470,11 +476,13 @@ export class EngineRenderer implements WorldRenderer {
     for (let i = 0; i < this.occ.length; i++) this.occ[i] = (pres[i] * 255) | 0;
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.texField);
-    {
+    if (this.fieldHalf) {
       const src = this.vs.field, dst = this.fieldF;
       for (let i = 0; i < src.length; i++) dst[i] = src[i] * (1 / 255);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.gw, this.gh, gl.RGBA, gl.FLOAT, this.fieldF);
+    } else {
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.gw, this.gh, gl.RGBA, gl.UNSIGNED_BYTE, this.vs.field);
     }
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.gw, this.gh, gl.RGBA, gl.FLOAT, this.fieldF);
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.bindTexture(gl.TEXTURE_2D, this.texAttr);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.gw, this.gh, gl.RGBA, gl.UNSIGNED_BYTE, this.vs.attr);
