@@ -40,6 +40,7 @@ uniform vec4 u_mB[8];  // rough, emit, special, sss
 uniform vec3 u_mE[8];  // emissive colour
 uniform vec4 u_plate;  // albedo grey, metal, rough, brightness
 uniform float u_heatView;
+const vec3 CRYSTALS[4] = vec3[4](vec3(0.16, 0.48, 0.74), vec3(0.14, 0.62, 0.50), vec3(0.40, 0.32, 0.76), vec3(0.60, 0.66, 0.74));
 const vec3 ALLOYS[8] = vec3[8](
   vec3(0.95, 0.56, 0.40), vec3(0.95, 0.78, 0.42), vec3(0.38, 0.56, 0.95), vec3(0.32, 0.84, 0.78),
   vec3(0.64, 0.48, 0.95), vec3(0.95, 0.52, 0.64), vec3(0.55, 0.84, 0.42), vec3(0.76, 0.80, 0.88));
@@ -115,7 +116,11 @@ void main() {
       al = ALLOYS[gn & 7] * (0.84 + 0.08 * float((gn >> 3) & 3));
 #endif
     }
-    if (sp > 0.5 && sp < 1.5) wCrystal += w;
+    if (sp > 0.5 && sp < 1.5) {
+      wCrystal += w;
+      // lattice genes keep their identity colour, as in v1 to v3 (ice, mint, violet, white)
+      al = CRYSTALS[int(A.b * 255.0 + 0.5) & 3];
+    }
     alb += al * w;
     metal += a.w * w;
     rough += b.x * w;
