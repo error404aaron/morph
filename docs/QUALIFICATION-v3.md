@@ -198,6 +198,16 @@ files under /morph/v2/; that is Aaron's call.
 caches it does not own. v1's own worker deletes every `morph-` cache except its own, but only when a new
 v1 worker installs, which no longer happens.
 
+## Live preview check (Dec 17, 2026)
+The v3 build of commit c8f3016 is published at https://error404aaron.github.io/morph/v3/ (gh-pages commit
+92e11b1, which adds only files under v3/; the root v1 files and /morph/v2/ are unchanged against 2a9b2a2).
+Checked in a cloud browser with no WebGL 2, so v3 ran its Classic fallback there:
+- /morph/v3/ opened MORPH v3 (Graphics menu with Living, v2 and Classic; ticks advancing).
+- /morph/ still served v1 (no Graphics menu) and installed v1's service worker.
+- On that same browser, /morph/v2/ was then blank (the defect, reproduced live), while /morph/v3/ opened
+  and resumed its save at tick 2686.
+The living renderer itself was not seen live in that browser; that is step 1 of the iPhone checklist.
+
 ## Known limitations
 - No GPU and no device: on-device frame rate, heat and memory are unmeasured.
 - Neither engine is iOS Safari. Two-finger pinch was tested in Chromium only.
