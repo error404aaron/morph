@@ -149,11 +149,28 @@ in vec4 v_c;
 in vec3 v_wp;
 out vec4 o;
 void main() {
+  int kind = int(v_c.a);
+  float a = fract(v_c.a);
   float r2 = dot(v_uv, v_uv);
   if (r2 > 1.0) discard;
   float core = exp(-r2 * 7.0);
   float halo = (1.0 - r2) * 0.25;
-  o = vec4(v_c.rgb * (core * 3.0 + halo) * v_c.a, 0.0);
+  vec3 c = v_c.rgb * (core * 3.0 + halo);
+  if (kind == 1) {
+    // spore: soft fuzzy ball with a brighter rim
+    c = v_c.rgb * (smoothstep(1.0, 0.3, r2) * 0.6 + smoothstep(0.35, 0.6, r2) * smoothstep(1.0, 0.7, r2) * 0.9);
+  } else if (kind == 2) {
+    // nanotech mote: a small hard square
+    vec2 q = abs(v_uv);
+    float sq = 1.0 - smoothstep(0.32, 0.4, max(q.x, q.y));
+    c = v_c.rgb * (sq * 2.6 + core * 0.4);
+  } else if (kind == 3) {
+    // crystal glint: four-point star
+    vec2 q = abs(v_uv);
+    float star = exp(-q.x * 14.0) * exp(-q.y * 2.5) + exp(-q.y * 14.0) * exp(-q.x * 2.5);
+    c = mix(v_c.rgb, vec3(1.0), 0.5) * (star * 3.0 + core * 1.5);
+  }
+  o = vec4(c * a, 0.0);
 }`;
 
 export const SHARD_FS = `${HEADER}
@@ -169,18 +186,45 @@ in vec3 v_wp;
 out vec4 o;
 ${TONEMAP}
 void main() {
-  float r2 = dot(v_uv, v_uv);
-  if (r2 > 1.0) discard;
+  int kind = int(v_c.a);
+  float alpha = fract(v_c.a);
+  vec2 uv = v_uv;
+  float r2 = dot(uv, uv);
+  if (kind == 1) {
+    // crystal shard: a flat hexagonal sliver, facet normal per sixth
+    float ang = atan(uv.y, uv.x);
+    float hx = cos(floor(ang / 1.0472 + 0.5) * 1.0472 - ang) * length(uv);
+    if (hx > 0.82) discard;
+    r2 = hx * hx;
+  } else if (kind == 3) {
+    // nanotech fragment: a small cube seen face-on with a bevel
+    vec2 q = abs(uv);
+    if (max(q.x, q.y) > 0.7) discard;
+    r2 = smoothstep(0.45, 0.7, max(q.x, q.y)) * 0.9;
+  } else if (r2 > 1.0) discard;
   vec3 V = normalize(u_eye - v_wp);
-  vec3 N = normalize(u_camR * v_uv.x + u_camU * v_uv.y + V * sqrt(1.0 - r2));
+  vec3 N = normalize(u_camR * uv.x + u_camU * uv.y + V * sqrt(max(1.0 - r2, 0.0)));
+  if (kind == 1) {
+    float ang = atan(uv.y, uv.x);
+    float sx = floor(ang / 1.0472 + 0.5) * 1.0472;
+    N = normalize(V * 0.75 + (u_camR * cos(sx) + u_camU * sin(sx)) * 0.65);
+  }
   vec3 L = u_lightDir;
   vec3 H = normalize(L + V);
   float d = max(dot(N, L), 0.0);
-  float s = pow(max(dot(N, H), 0.0), 40.0);
+  float s = pow(max(dot(N, H), 0.0), kind == 1 ? 120.0 : 40.0);
   float fr = pow(1.0 - max(dot(N, V), 0.0), 3.0);
-  vec3 col = v_c.rgb * (0.12 + d * 0.9 * u_lightCol) + u_lightCol * s * 2.0 + v_c.rgb * fr * 0.5;
+  vec3 col = v_c.rgb * (0.12 + d * 0.9 * u_lightCol) + u_lightCol * s * (kind == 1 ? 5.0 : 2.0) + v_c.rgb * fr * 0.5;
+  float a = alpha;
+  if (kind == 1) { col += v_c.rgb * 0.35; a *= 0.85; }
+  if (kind == 2) {
+    // organic droplet: translucent jelly with a bright rim and a soft core
+    col = v_c.rgb * (0.25 + d * 0.6) + v_c.rgb * fr * 1.4 + u_lightCol * s * 1.5;
+    a *= 0.55 + 0.45 * fr;
+  }
+  if (kind == 3) col += vec3(0.4, 0.55, 1.0) * 0.25;
   if (u_direct == 1) col = toSRGB(aces(col));
-  o = vec4(col, v_c.a);
+  o = vec4(col, a);
 }`;
 
 export const QUAD_VS = `${HEADER}

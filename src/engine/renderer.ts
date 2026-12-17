@@ -431,19 +431,44 @@ export class EngineRenderer implements WorldRenderer {
       const x = ev.x[e] + 0.5, y = ev.y[e] + 0.5;
       const m = ev.mat[e];
       const a = st.mats[m]?.albedo ?? [1, 1, 1];
+      const v5 = st.id === 'materials';
       if (ev.kind[e] === EV_FRAGMENT) {
-        const n = m === M.REPLICATOR ? 1 : 2;
-        for (let i = 0; i < n; i++) {
-          const ang = Math.random() * Math.PI * 2;
-          const sp = 2 + Math.random() * 5;
-          this.shards.spawn(x, y, 1.2, Math.cos(ang) * sp, Math.sin(ang) * sp - 2, 3 + Math.random() * 5, 0.7 + Math.random() * 0.8, 0.16 + Math.random() * 0.18, a[0], a[1], a[2]);
-        }
         const hot = w.temp[ev.y[e] * w.w + ev.x[e]] > 0.6;
+        if (v5 && m === M.CRYSTAL) {
+          // crystal fractures into fast, flat, glinting slivers
+          for (let i = 0; i < 3; i++) {
+            const ang = Math.random() * Math.PI * 2, sp = 4 + Math.random() * 6;
+            this.shards.spawn(x, y, 1.4, Math.cos(ang) * sp, Math.sin(ang) * sp - 2, 4 + Math.random() * 5, 0.7 + Math.random() * 0.7, 0.22 + Math.random() * 0.2, a[0] * 0.8 + 0.2, a[1] * 0.8 + 0.2, a[2] * 0.8 + 0.2, NaN, NaN, 1);
+          }
+          this.sparks.spawn(x, y, 1.8, 0, 0, 0, 0.45, 1.1, a[0], a[1], a[2], NaN, NaN, 3, 0);
+        } else if (v5 && m === M.REPLICATOR) {
+          // living matter bursts into jelly droplets and spores that drift up and away
+          const ang = Math.random() * Math.PI * 2, sp = 1.5 + Math.random() * 2.5;
+          this.shards.spawn(x, y, 1.2, Math.cos(ang) * sp, Math.sin(ang) * sp, 2 + Math.random() * 2, 0.9 + Math.random() * 0.7, 0.26 + Math.random() * 0.18, a[0], a[1], a[2], NaN, NaN, 2, 0.6);
+          if (Math.random() < 0.6) this.sparks.spawn(x, y, 1.6, (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 2, 1 + Math.random(), 1.4 + Math.random() * 1.2, 0.18, 0.5, 0.95, 0.75, NaN, NaN, 1, -0.15);
+        } else if (v5 && m === M.MESH) {
+          // nanotech disassembles into cube fragments and loose motes
+          for (let i = 0; i < 2; i++) {
+            const ang = Math.random() * Math.PI * 2, sp = 2 + Math.random() * 4;
+            this.shards.spawn(x, y, 1.0, Math.cos(ang) * sp, Math.sin(ang) * sp - 1, 2 + Math.random() * 3, 0.6 + Math.random() * 0.6, 0.2, 0.5, 0.52, 0.6, NaN, NaN, 3);
+          }
+          this.sparks.spawn(x, y, 1.3, (Math.random() - 0.5) * 4, (Math.random() - 0.5) * 4, 1.5, 0.6, 0.2, 0.55, 0.7, 1.0, NaN, NaN, 2, 0.1);
+        } else {
+          const n = m === M.REPLICATOR ? 1 : 2;
+          for (let i = 0; i < n; i++) {
+            const ang = Math.random() * Math.PI * 2;
+            const sp = 2 + Math.random() * 5;
+            this.shards.spawn(x, y, 1.2, Math.cos(ang) * sp, Math.sin(ang) * sp - 2, 3 + Math.random() * 5, 0.7 + Math.random() * 0.8, 0.16 + Math.random() * 0.18, a[0], a[1], a[2]);
+          }
+        }
         if (hot) this.sparks.spawn(x, y, 1.5, (Math.random() - 0.5) * 6, -3 - Math.random() * 4, 2 + Math.random() * 3, 0.5 + Math.random() * 0.5, 0.35, 1.0, 0.45, 0.12);
       } else if (ev.kind[e] === EV_ASSEMBLE) {
         const ang = Math.random() * Math.PI * 2;
         const r = 2 + Math.random() * 2.5;
-        this.sparks.spawn(x + Math.cos(ang) * r, y + Math.sin(ang) * r, 2.5, 0, 0, 0, 0.32, 0.4, a[0] * 0.9 + 0.2, a[1] * 0.9 + 0.2, a[2] * 0.9 + 0.2, x, y);
+        // v5: each material assembles from its own kind of matter (glints, spores, motes)
+        const kind = !v5 ? 0 : m === M.CRYSTAL ? 3 : m === M.REPLICATOR ? 1 : m === M.MESH ? 2 : 0;
+        const rr = kind === 2 ? r * 1.8 : r;
+        this.sparks.spawn(x + Math.cos(ang) * rr, y + Math.sin(ang) * rr, 2.5, 0, 0, 0, 0.32, kind === 2 ? 0.25 : 0.4, a[0] * 0.9 + 0.2, a[1] * 0.9 + 0.2, a[2] * 0.9 + 0.2, x, y, kind);
       }
     }
     // embers above hot matter
