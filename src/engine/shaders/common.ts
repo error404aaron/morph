@@ -168,7 +168,9 @@ vec3 pbr(vec3 N, vec3 V, vec3 albedo, float metal, float rough, float shadow, fl
 float softShadow(vec3 p) {
   vec3 L = vec3(u_lightDir.x, -u_lightDir.y, u_lightDir.z); // grid space (y down)
   float res = 1.0;
-  float t = 0.3;
+  // per-pixel start offset (interleaved gradient noise): turns step banding at shadow edges into fine grain
+  float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  float t = 0.3 * (0.55 + 0.9 * ign);
   for (int k = 0; k < 16; k++) {
     if (k >= u_shadowSteps) break;
     vec3 q = p + L * t;

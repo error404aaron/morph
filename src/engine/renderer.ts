@@ -52,6 +52,7 @@ export class EngineRenderer implements WorldRenderer {
   readonly kind = 'engine' as const;
   readonly view: Viewport3D;
   heatView = false;
+  private fieldF: Float32Array;
   lost = false;
   onLost: (() => void) | null = null;
   onRestored: (() => void) | null = null;
@@ -98,6 +99,7 @@ export class EngineRenderer implements WorldRenderer {
     this.style = STYLES[styleId];
     this.mats = materialUniforms(this.style);
     this.vs = new VisualState(gw, gh);
+    this.fieldF = new Float32Array(gw * gh * 4);
     this.applyStyleShapes();
     this.occ = new Uint8Array(gw * gh);
     // instance layout: 16 bytes float (x, y, p, seed) + 4 bytes u8 (mat, energy, gene, temp); bonds add up to 2 per cell
@@ -137,19 +139,21 @@ export class EngineRenderer implements WorldRenderer {
     this.hdr = !!fl;
     this.direct = !this.hdr;
     this.buildPrograms();
-    const mkTex = (w: number, h: number, internal: number, format: number, linear: boolean, mip: boolean) => {
+    const mkTex = (w: number, h: number, internal: number, format: number, linear: boolean, mip: boolean, type: number = gl.UNSIGNED_BYTE) => {
       const t = gl.createTexture()!;
       gl.bindTexture(gl.TEXTURE_2D, t);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, linear ? (mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR) : gl.NEAREST);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, linear ? gl.LINEAR : gl.NEAREST);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      gl.texImage2D(gl.TEXTURE_2D, 0, internal, w, h, 0, format, gl.UNSIGNED_BYTE, null);
+      gl.texImage2D(gl.TEXTURE_2D, 0, internal, w, h, 0, format, type, null);
       if (mip) gl.generateMipmap(gl.TEXTURE_2D);
       return t;
     };
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-    this.texField = mkTex(this.gw, this.gh, gl.RGBA8, gl.RGBA, true, true);
+    // half-float field: 8-bit textures are filtered with as few as 8 bits of weight precision on some GPUs,
+    // which shows as contour terraces along bevels; RGBA16F is filterable in core WebGL 2
+    this.texField = mkTex(this.gw, this.gh, gl.RGBA16F, gl.RGBA, true, true, gl.FLOAT);
     this.texAttr = mkTex(this.gw, this.gh, gl.RGBA8, gl.RGBA, false, false);
     this.texOcc = mkTex(this.gw, this.gh, gl.R8, gl.RED, true, true);
     // fullscreen quad
@@ -466,7 +470,11 @@ export class EngineRenderer implements WorldRenderer {
     for (let i = 0; i < this.occ.length; i++) this.occ[i] = (pres[i] * 255) | 0;
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.texField);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.gw, this.gh, gl.RGBA, gl.UNSIGNED_BYTE, this.vs.field);
+    {
+      const src = this.vs.field, dst = this.fieldF;
+      for (let i = 0; i < src.length; i++) dst[i] = src[i] * (1 / 255);
+    }
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.gw, this.gh, gl.RGBA, gl.FLOAT, this.fieldF);
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.bindTexture(gl.TEXTURE_2D, this.texAttr);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.gw, this.gh, gl.RGBA, gl.UNSIGNED_BYTE, this.vs.attr);

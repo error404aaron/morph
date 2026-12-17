@@ -56,9 +56,9 @@ export const STYLES: Record<StyleId, StyleDef> = {
       m[M.EMPTY] = none;
       m[M.WALL] = def({ shape: { depth: 3.4, cover: 1, grain: 0 }, albedo: [0.36, 0.38, 0.42], metal: 1, rough: 0.34 });
       m[M.FEED] = def({ shape: { depth: 1.6, cover: 0.92, grain: 0.85 }, albedo: [0.86, 0.66, 0.38], metal: 1, rough: 0.46, special: 3 });
-      m[M.CRYSTAL] = def({ shape: { depth: 2.9, cover: 1, grain: 0 }, albedo: [0.3, 0.95, 0.82], metal: 0.25, rough: 0.07, special: 1, emit: 0.12, emitColor: [0.3, 1.0, 0.85] });
+      m[M.CRYSTAL] = def({ shape: { depth: 2.9, cover: 1, grain: 0 }, albedo: [0.14, 0.62, 0.58], metal: 0.15, rough: 0.05, special: 1, emit: 0.1, emitColor: [0.3, 1.0, 0.85] });
       m[M.MESH] = def({ shape: { depth: 2.3, cover: 1, grain: 0 }, albedo: [0.56, 0.46, 1.0], metal: 1, rough: 0.2, special: 4 });
-      m[M.REPLICATOR] = def({ shape: { depth: 2.1, cover: 1, grain: 0.15 }, albedo: [0.92, 0.94, 0.97], metal: 1, rough: 0.1, special: 2 });
+      m[M.REPLICATOR] = def({ shape: { depth: 2.1, cover: 1, grain: 0.15 }, albedo: [0.92, 0.94, 0.97], metal: 1, rough: 0.16, special: 2 });
       m[M.HEATER] = def({ shape: { depth: 2.6, cover: 1, grain: 0 }, albedo: [0.97, 0.58, 0.38], metal: 1, rough: 0.38, special: 5, emit: 0.55, emitColor: [1.0, 0.42, 0.12] });
       return m;
     })(),

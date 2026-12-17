@@ -40,6 +40,9 @@ uniform vec4 u_mB[8];  // rough, emit, special, sss
 uniform vec3 u_mE[8];  // emissive colour
 uniform vec4 u_plate;  // albedo grey, metal, rough, brightness
 uniform float u_heatView;
+const vec3 ALLOYS[8] = vec3[8](
+  vec3(0.95, 0.56, 0.40), vec3(0.95, 0.78, 0.42), vec3(0.38, 0.56, 0.95), vec3(0.32, 0.84, 0.78),
+  vec3(0.64, 0.48, 0.95), vec3(0.95, 0.52, 0.64), vec3(0.55, 0.84, 0.42), vec3(0.76, 0.80, 0.88));
 in vec2 v_g;
 out vec4 o;
 
@@ -106,6 +109,11 @@ void main() {
       float hue = fract(float(gn & 7) * 0.083 + float((gn >> 3) & 3) * 0.27 + float((gn >> 5) & 7) * 0.031);
       hueS += sin(hue * 6.2832) * w; hueC += cos(hue * 6.2832) * w;
       wRepl += w;
+#if STYLE != 1
+      // metal: each growth direction (the lineage's identity) is its own alloy; tolerance shifts the shade.
+      // Blended in RGB, so neighbouring lineages meet as alloys rather than through the colour wheel.
+      al = ALLOYS[gn & 7] * (0.84 + 0.08 * float((gn >> 3) & 3));
+#endif
     }
     if (sp > 0.5 && sp < 1.5) wCrystal += w;
     alb += al * w;
@@ -126,18 +134,37 @@ void main() {
     float hue = atan(hueS, hueC) / 6.2832;
 #if STYLE == 1
     alb = mix(alb, hue2rgb(hue) * 0.85 + 0.1, wRepl);
-#else
-    alb = mix(alb, mix(vec3(0.9), hue2rgb(hue), 0.6), wRepl * 0.85);
 #endif
   }
   // crystal facets: quantise the normal to a few planar facets
+  float facetTone = 1.0;
   if (wCrystal > 0.05) {
-    float ang = atan(N.y, N.x);
+    // facet orientation from the coarse (mip 1.5) slope, so one facet spans several cells instead of
+    // flipping per cell along a ragged edge; tilt still follows the fine surface
+    vec2 cg = vec2(fieldLin(g + vec2(1.2, 0.0), 1.5).r - fieldLin(g - vec2(1.2, 0.0), 1.5).r,
+                   fieldLin(g - vec2(0.0, 1.2), 1.5).r - fieldLin(g + vec2(0.0, 1.2), 1.5).r);
+    float ang = length(cg) > 1e-4 ? atan(-cg.y, -cg.x) : atan(N.y, N.x);
     float qa = floor(ang / (PI / 3.0) + 0.5) * (PI / 3.0);
     float tl = length(N.xy);
     float qt = tl < 0.18 ? 0.0 : tl < 0.55 ? 0.42 : 0.85;
     vec3 Nf = normalize(vec3(cos(qa) * qt, sin(qa) * qt, 1.0));
     N = normalize(mix(N, Nf, wCrystal * 0.9));
+    // cut-gem table: planar facets from a coarse Voronoi pattern, each cell tilted its own way,
+    // strongest on the flat top where the bevel facets do not reach
+    vec2 cp = g * 0.3;
+    vec2 ci = floor(cp);
+    float bd = 9.0; vec2 bid = ci;
+    for (int j = -1; j <= 1; j++) for (int i2 = -1; i2 <= 1; i2++) {
+      vec2 o2 = ci + vec2(float(i2), float(j));
+      vec2 pt = o2 + 0.2 + 0.6 * vec2(hash12(o2), hash12(o2 + 17.3));
+      float d2 = dot(cp - pt, cp - pt);
+      if (d2 < bd) { bd = d2; bid = o2; }
+    }
+    float ta = hash12(bid + 3.1) * 6.2832;
+    float tt = 0.14 + 0.26 * hash12(bid + 9.7);
+    float top = 1.0 - smoothstep(0.1, 0.35, tl);
+    N = normalize(N + vec3(cos(ta), sin(ta), 0.0) * tt * top * wCrystal * u_detail);
+    facetTone = mix(1.0, 0.7 + 0.6 * hash12(bid + 5.5), top * wCrystal);
   }
 
   float ao = fieldAO(g, h);
@@ -186,7 +213,7 @@ void main() {
     if (u_detail > 0.0) rgh = clamp(rgh + (vnoise(g * 6.0) - 0.5) * 0.06 * u_detail, 0.03, 1.0);
     // heat discolours metal (temper colours) before it glows
     vec3 tint = mix(vec3(1.0), vec3(0.9, 0.6, 0.85), smoothstep(0.1, 0.5, heatS) * 0.6);
-    m = pbr(N, V, alb * tint, metal, rgh, sh, ao);
+    m = pbr(N, V, alb * tint * facetTone, metal, rgh, sh, ao);
     if (wCrystal > 0.05) {
       float facetId = hash12(floor(vec2(atan(N.y, N.x) * 3.0, length(N.xy) * 4.0)) + floor(g * 0.5));
       float spark = pow(max(dot(reflect(-V, N), normalize(u_lightDir + vec3(0.0, 0.0, 0.3))), 0.0), 60.0) * step(0.55, facetId);
