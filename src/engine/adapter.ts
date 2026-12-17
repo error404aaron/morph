@@ -167,14 +167,14 @@ export class VisualState {
       const i = ev.y[k] * W + ev.x[k];
       const frag = ev.kind[k] === EV_FRAGMENT;
       d[i * 2 + 1] = Math.max(d[i * 2 + 1], frag ? 0.8 : 1);
-      if (g > 0) v[i] += (frag ? -5 : 4) * g;
+      if (g > 0) v[i] += frag ? -40 : 30;
     }
     if (g <= 0) return;
     if (this.touch.on) {
       const tx = this.touch.x | 0, ty = this.touch.y | 0;
       for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
         const x = tx + dx, y = ty + dy;
-        if (x > 0 && y > 0 && x < W - 1 && y < H - 1) v[y * W + x] -= 0.9 * g * dt / 16.7;
+        if (x > 0 && y > 0 && x < W - 1 && y < H - 1) v[y * W + x] -= 3 * dt / 16.7;
       }
     }
     // fixed 60 Hz substeps, at most 4 per frame (c^2 dt^2 = 0.2: stable for the 5-point Laplacian)

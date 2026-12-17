@@ -203,7 +203,8 @@ vec3 shadeCrystalV5(vec2 g, vec3 N, vec3 V, float h, vec3 alb, float sh, float a
   vec3 m = mix(trans, refl, Fr);
   float facetId = hash12(floor(vec2(atan(N.y, N.x) * 3.0, length(N.xy) * 4.0)) + floor(g * 0.5));
   float spark = pow(max(dot(R, normalize(u_lightDir + vec3(0.0, 0.0, 0.3))), 0.0), 80.0) * step(0.55, facetId);
-  m += mix(vec3(1.0), alb + 0.5, 0.3) * spark * 3.5 * u_detail * sh;
+  float twinkle = 0.55 + 0.45 * sin(u_time * 5.0 + facetId * 40.0);
+  m += mix(vec3(1.0), alb + 0.5, 0.3) * spark * 3.5 * twinkle * u_detail * sh;
   m += emitC * 0.6;
   return m;
 }
@@ -278,9 +279,22 @@ vec3 shadeV5(vec2 g, vec3 N, vec3 N0, vec3 V, vec4 F, float h, vec3 alb, vec3 re
   if (wCrystal > 0.01) m += shadeCrystalV5(g, N, V, h, crysAlb, sh, ao, facetTone, emitC, heatS) * wCrystal;
   if (wRepl > 0.01) m += shadeBioV5(g, N0, V, F, h, replAlb, energy, sh, ao, heatS) * wRepl;
   if (wMesh > 0.01) m += shadeNanoV5(g, N0, V, vec3(0.56, 0.46, 1.0), energy, sh, ao) * wMesh;
+  // hot matter lights its surroundings: direction from the blurred heat field's gradient, colour from
+  // blackbody, so faces turned toward a heater glow orange and faces turned away stay dark
+  float hb = fieldLin(g, 3.2).b;
+  if (hb > 0.02) {
+    vec2 hg = vec2(fieldLin(g + vec2(2.0, 0.0), 3.2).b - fieldLin(g - vec2(2.0, 0.0), 3.2).b,
+                   fieldLin(g - vec2(0.0, 2.0), 3.2).b - fieldLin(g + vec2(0.0, 2.0), 3.2).b);
+    vec3 Lh = normalize(vec3(hg * 6.0, 0.35));
+    vec3 hcol = vec3(1.0, 0.42, 0.12) * hb * 2.2;
+    m += alb * hcol * max(dot(N0, Lh), 0.0) * ao;
+  }
+  // cool rim light from behind: separates bodies from the plate and reads their silhouette
+  float NoVr = max(dot(N0, V), 0.0);
+  m += vec3(0.25, 0.36, 0.55) * pow(1.0 - NoVr, 4.0) * 0.5 * ao;
   // fusion and fracture flash in the dynamics field
   float flash = texture(u_dyn, g / u_grid).g;
-  m += mix(alb, vec3(1.0), 0.5) * flash * flash * 1.2;
+  m += mix(alb, vec3(1.0), 0.5) * flash * flash * 0.6;
   return m;
 }
 #endif

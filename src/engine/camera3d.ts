@@ -26,7 +26,7 @@ export class Viewport3D extends Viewport {
   /** Tilt at zoom 1 (radians, camera above the target looking slightly down). */
   basePitch = 0.2;
   /** Extra tilt added as you zoom in, for macro viewing. */
-  macroPitch = 0.42;
+  macroPitch = 0.58;
   orbit: OrbitState = { yaw: 0, pitch: 0 };
   near = 1;
   far = 2000;

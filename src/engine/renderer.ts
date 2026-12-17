@@ -415,6 +415,9 @@ export class EngineRenderer implements WorldRenderer {
   setTouch(gx: number, gy: number, on: boolean): void {
     this.touch.on = on;
     if (on) { this.touch.x = gx; this.touch.y = gy; }
+    // v5: a press also pushes into the surface wave field, so matter ripples away from the finger
+    this.vs.touch.on = on;
+    if (on) { this.vs.touch.x = gx; this.vs.touch.y = gy; }
   }
 
   private spawnEvents(w: World): void {
