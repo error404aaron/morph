@@ -1,0 +1,164 @@
+[
+  {
+    "id": "crystal-garden",
+    "tick": 600,
+    "hash": "b835a591",
+    "render": {
+      "renderer": "engine",
+      "engine": "v4",
+      "style": "metal",
+      "quality": "High",
+      "qualityMode": 2,
+      "buffer": [
+        780,
+        1688
+      ],
+      "hdr": true,
+      "draws": 11,
+      "triangles": 497664,
+      "instances": 0,
+      "shards": 0,
+      "sparks": 0,
+      "cpuMs": 8.6,
+      "uploadMs": 6.5,
+      "restores": 0,
+      "lost": false,
+      "qualityChanges": []
+    }
+  },
+  {
+    "id": "healing-bridge",
+    "tick": 600,
+    "hash": "bb40d3bc",
+    "render": {
+      "renderer": "engine",
+      "engine": "v4",
+      "style": "metal",
+      "quality": "High",
+      "qualityMode": 2,
+      "buffer": [
+        780,
+        1688
+      ],
+      "hdr": true,
+      "draws": 11,
+      "triangles": 497664,
+      "instances": 0,
+      "shards": 0,
+      "sparks": 0,
+      "cpuMs": 1,
+      "uploadMs": 0.8,
+      "restores": 0,
+      "lost": false,
+      "qualityChanges": []
+    }
+  },
+  {
+    "id": "fire-lattice",
+    "tick": 600,
+    "hash": "333aca6d",
+    "render": {
+      "renderer": "engine",
+      "engine": "v4",
+      "style": "metal",
+      "quality": "High",
+      "qualityMode": 2,
+      "buffer": [
+        780,
+        1688
+      ],
+      "hdr": true,
+      "draws": 12,
+      "triangles": 497666,
+      "instances": 0,
+      "shards": 0,
+      "sparks": 1,
+      "cpuMs": 1,
+      "uploadMs": 0.8,
+      "restores": 0,
+      "lost": false,
+      "qualityChanges": []
+    }
+  },
+  {
+    "id": "replicator-soup",
+    "tick": 600,
+    "hash": "8c3216e0",
+    "render": {
+      "renderer": "engine",
+      "engine": "v4",
+      "style": "metal",
+      "quality": "High",
+      "qualityMode": 2,
+      "buffer": [
+        780,
+        1688
+      ],
+      "hdr": true,
+      "draws": 12,
+      "triangles": 498830,
+      "instances": 0,
+      "shards": 583,
+      "sparks": 0,
+      "cpuMs": 2.3,
+      "uploadMs": 1.9,
+      "restores": 0,
+      "lost": false,
+      "qualityChanges": []
+    }
+  },
+  {
+    "id": "avalanche",
+    "tick": 600,
+    "hash": "edbe6944",
+    "render": {
+      "renderer": "engine",
+      "engine": "v4",
+      "style": "metal",
+      "quality": "High",
+      "qualityMode": 2,
+      "buffer": [
+        780,
+        1688
+      ],
+      "hdr": true,
+      "draws": 11,
+      "triangles": 497664,
+      "instances": 0,
+      "shards": 0,
+      "sparks": 0,
+      "cpuMs": 7.3,
+      "uploadMs": 7,
+      "restores": 0,
+      "lost": false,
+      "qualityChanges": []
+    }
+  },
+  {
+    "id": "selection-pressure",
+    "tick": 600,
+    "hash": "2ad52317",
+    "render": {
+      "renderer": "engine",
+      "engine": "v4",
+      "style": "metal",
+      "quality": "High",
+      "qualityMode": 2,
+      "buffer": [
+        780,
+        1688
+      ],
+      "hdr": true,
+      "draws": 13,
+      "triangles": 498866,
+      "instances": 0,
+      "shards": 587,
+      "sparks": 14,
+      "cpuMs": 4.7,
+      "uploadMs": 1.2,
+      "restores": 0,
+      "lost": false,
+      "qualityChanges": []
+    }
+  }
+]

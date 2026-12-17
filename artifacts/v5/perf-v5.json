@@ -1,0 +1,69 @@
+{
+  "label": "v5",
+  "note": "Chromium + SwiftShader (CPU-emulated GPU), DPR 3, 390x844. Not device numbers.",
+  "rows": [
+    {
+      "exp": "crystal-garden",
+      "quality": "Low",
+      "medianMs": 383,
+      "triangles": 55296,
+      "instances": 0
+    },
+    {
+      "exp": "crystal-garden",
+      "quality": "Medium",
+      "medianMs": 1033,
+      "triangles": 221184,
+      "instances": 0
+    },
+    {
+      "exp": "crystal-garden",
+      "quality": "High",
+      "medianMs": 1567,
+      "triangles": 221184,
+      "instances": 0
+    },
+    {
+      "exp": "replicator-soup",
+      "quality": "Low",
+      "medianMs": 400,
+      "triangles": 55296,
+      "instances": 0
+    },
+    {
+      "exp": "replicator-soup",
+      "quality": "Medium",
+      "medianMs": 1250,
+      "triangles": 442368,
+      "instances": 0
+    },
+    {
+      "exp": "replicator-soup",
+      "quality": "High",
+      "medianMs": 1650,
+      "triangles": 442368,
+      "instances": 0
+    },
+    {
+      "exp": "selection-pressure",
+      "quality": "Low",
+      "medianMs": 383,
+      "triangles": 55322,
+      "instances": 0
+    },
+    {
+      "exp": "selection-pressure",
+      "quality": "Medium",
+      "medianMs": 1233,
+      "triangles": 442406,
+      "instances": 0
+    },
+    {
+      "exp": "selection-pressure",
+      "quality": "High",
+      "medianMs": 1717,
+      "triangles": 442384,
+      "instances": 0
+    }
+  ]
+}

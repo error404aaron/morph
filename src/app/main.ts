@@ -34,8 +34,8 @@ const MAT_SWATCH: Record<number, string> = {
 type RendererPref = 'engine' | 'living' | 'enhanced' | 'classic';
 const RESTORE_WAIT_MS = 2500;
 const MAX_REBUILDS = 2;
-// v4 keeps its own renderer preference: every MORPH version shares this origin's storage.
-const PREF_RENDERER = 'morph.v4.renderer';
+// v5 keeps its own renderer preference: every MORPH version shares this origin's storage.
+const PREF_RENDERER = 'morph.v5.renderer';
 const PREF_QUALITY = 'morph.quality';
 function readPref(key: string): string | null {
   try {
@@ -828,7 +828,7 @@ async function boot(): Promise<void> {
   else app.toast(getExperiment(app.engine.experimentId).hint, '', 3600);
   app.start();
   try {
-    sessionStorage.removeItem('morph.v4.bridge'); // v4 started: a bridge retry counter is no longer needed
+    sessionStorage.removeItem('morph.v5.bridge'); // v5 started: a bridge retry counter is no longer needed
   } catch {}
   if ('serviceWorker' in navigator && import.meta.env.PROD) {
     navigator.serviceWorker.register('./sw.js').catch((err) => console.warn('SW registration failed', err));
@@ -841,7 +841,7 @@ void boot();
 (window as unknown as { __morphHash: typeof hashWorld }).__morphHash = hashWorld;
 
 function parseRendererPref(v: string | null | undefined): RendererPref | null {
-  if (v === 'engine' || v === 'v4') return 'engine';
+  if (v === 'engine' || v === 'v4' || v === 'v5') return 'engine';
   if (v === 'living' || v === 'v3') return 'living';
   if (v === 'enhanced' || v === 'gl' || v === 'v2') return 'enhanced';
   if (v === 'classic') return 'classic';

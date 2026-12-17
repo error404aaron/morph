@@ -713,7 +713,7 @@ export class EngineRenderer implements WorldRenderer {
     }
     // v5 organic membrane over living colonies (translucent, after the opaque scene)
     const shellP = this.P.shell;
-    if (shellP && (this.style.shell ?? 0) > 0 && this.hasOrganic()) {
+    if (shellP && lvl.detail > 0 && (this.style.shell ?? 0) > 0 && this.hasOrganic()) { // Low drops the membrane layer (a second mesh pass) to keep its frame budget
       this.bindCommon(shellP);
       gl.bindVertexArray(mesh.vao);
       gl.enable(gl.BLEND);
