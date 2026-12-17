@@ -661,6 +661,9 @@ export class LivingRenderer implements WorldRenderer {
   }
 
   dispose(): void {
+    // A deliberate dispose must not look like a lost context to the app.
+    this.onLost = null;
+    this.onRestored = null;
     const ext = this.s.gl.getExtension('WEBGL_lose_context');
     ext?.loseContext();
   }

@@ -396,6 +396,8 @@ export class GLRenderer implements WorldRenderer {
   }
 
   dispose(): void {
+    // A deliberate dispose must not look like a lost context to the app.
+    this.onLost = null;
     const ext = this.gl.getExtension('WEBGL_lose_context');
     ext?.loseContext();
   }
