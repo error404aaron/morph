@@ -169,20 +169,27 @@ vec3 dynamicsV6(vec3 m, vec2 g, vec3 N, vec3 V, vec3 alb, vec3 replAlb, vec3 cry
   // stress: metal and nanotech sheen cold-white where strained, living matter thins and brightens when stretched
   m += vec3(0.55, 0.72, 1.0) * smoothstep(0.35, 1.0, st) * 0.22 * (wMetal + wMesh);
   m += replAlb * st * 0.35 * wRepl;
-  // energy transport: a flow map advects streaks down the energy gradient (two phases cross-faded)
+  // energy transport: a flow map advects thin streaks along the energy gradient (two phases cross-faded); where the
+  // field is flat a slow swirl keeps the internal circulation visible
   if (E > 0.03 && u_detail > 0.0) {
     vec2 uv = g / u_grid, px = 1.0 / u_grid;
     vec2 gE = vec2(texture(u_flow, uv + vec2(px.x, 0.0)).r - texture(u_flow, uv - vec2(px.x, 0.0)).r,
                    texture(u_flow, uv + vec2(0.0, px.y)).r - texture(u_flow, uv - vec2(0.0, px.y)).r);
-    vec2 dir = length(gE) > 1e-3 ? -normalize(gE) : vec2(0.0, 1.0);
-    float t = u_time * 0.7;
+    float sw = fnoise(g * 0.12 + 3.7) * 6.2832;
+    vec2 dir = normalize(-gE * 12.0 + vec2(cos(sw), sin(sw)) * 0.35 + vec2(0.0, 1e-4));
+    vec2 nrm = vec2(-dir.y, dir.x);
+    float t = u_time * 0.6;
     float p0 = fract(t), p1 = fract(t + 0.5);
-    float n0 = fnoise((g - dir * p0 * 3.0) * vec2(1.6, 1.6) + dir.yx * 3.1);
-    float n1 = fnoise((g - dir * p1 * 3.0) * vec2(1.6, 1.6) + 7.7);
+    // streak coordinates: fine across the flow, long along it
+    vec2 sc = vec2(dot(g, nrm) * 2.2, dot(g, dir) * 0.32);
+    float n0 = fnoise(sc - vec2(0.0, p0 * 1.6));
+    float n1 = fnoise(sc - vec2(0.0, p1 * 1.6) + vec2(17.3, 5.1));
     float n = mix(n0, n1, abs(2.0 * p0 - 1.0));
-    float streak = smoothstep(0.58, 0.9, n);
-    vec3 ec = wMesh * mix(vec3(0.56, 0.46, 1.0), vec3(0.6, 0.9, 1.0), 0.6) + wRepl * mix(replAlb, vec3(1.0), 0.4) + wMetal * vec3(1.0, 0.8, 0.5);
-    m += ec * E * (0.08 + streak * 1.3) * u_detail;
+    float streak = smoothstep(0.66, 0.95, n);
+    // streak colour keeps each lineage's hue (saturated, not whitened) so energy never washes out identity colours
+    vec3 rs = replAlb / max(max(replAlb.r, max(replAlb.g, replAlb.b)), 0.05);
+    vec3 ec = wMesh * vec3(0.55, 0.8, 1.0) + wRepl * rs * rs + wMetal * vec3(1.0, 0.8, 0.5);
+    m += ec * E * (0.015 + streak * 0.6) * u_detail;
   }
   // thermal propagation: where temperature is rising, a bright incandescent front runs through the matter
   if (fr > 0.01) m += blackbody(0.35 + 0.6 * fr) * fr * 0.55;
@@ -338,7 +345,9 @@ vec3 shadeBioV5(vec2 g, vec3 N, vec3 V, vec4 F, float h, vec3 alb, float energy,
     vec2 qc = vec2(fhash(qi), fhash(qi + 5.1)) * 0.4 + 0.3;
     float qd = length(qf - qc) / (0.14 + 0.1 * fhash(qi + 2.9));
     float org = step(0.45, fhash(qi + 7.7)) * (1.0 - smoothstep(0.6, 1.0, qd));
-    body = mix(body, deep * 0.7 + a * 0.18 * (0.5 + energy * 2.0), org * 0.45 * th);
+    float rim = smoothstep(0.55, 0.85, qd) * (1.0 - smoothstep(0.85, 1.05, qd)) * step(0.45, fhash(qi + 7.7));
+    body = mix(body, deep * 0.6 + a * 0.18 * (0.5 + energy * 2.0), org * 0.7 * th);
+    body += a * rim * 0.22 * th;
   }
 #endif
   // walls are thin and bright where light passes through them; energy runs along the network

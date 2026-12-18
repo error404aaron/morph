@@ -52,6 +52,13 @@ if (scene === 'crack') {
   await ev(`window.__lab.demo('heat'); window.__lab.camera({ zoom: 3, gx: 64, gy: 92 })`);
   const t0 = await ev('window.__lab.engine.world.tick');
   for (const d of [28, 40, 60, 100, 180, 320]) { await to(t0 + d); await shot(`t${d}`); }
+} else if (scene.startsWith('look-')) {
+  // a scene playing at 1 tick per frame: overview, then a macro close-up of its busiest region
+  const exp = scene.slice(5);
+  await ev(`window.__lab.load('${exp}', 1, 600)`);
+  await ev(`window.__lab.run(12, 1)`); await shot('overview');
+  await ev(`window.__lab.camera('macro')`);
+  await ev(`window.__lab.run(12, 1)`); await shot('macro');
 } else if (scene === 'press') {
   await ev(`window.__lab.engine.reset('healing-bridge', 1)`);
   await to(400);
