@@ -51,7 +51,7 @@ figure is higher (1.5–6.6 ms with the soak running alongside, `scripts/v6-dynp
 | C9 | Offline recovery | PASS | both engines reopen offline from the service worker |
 | C10 | GPU context loss | PASS | restore in place and rebuild in Chromium; restore in place in WebKit |
 | C11 | Extended workload | PASS | 12-minute soak, 41 segments, every hash matches, heap flat |
-| C12 | Separate preview at /morph/v6/ without touching /morph/ or v2 to v5 | PASS (emulation) | `scripts/v6-coexist.mjs` 12/12; `scripts/v6-coexist-webkit.mjs` 9/9 |
+| C12 | Separate preview at /morph/v6/ without touching /morph/ or v2 to v5 | PASS (emulation and live) | `scripts/v6-coexist.mjs` 12/12; `scripts/v6-coexist-webkit.mjs` 9/9 |
 | C13 | v1 to v5 preserved | PASS | gh-pages root and v2/ to v5/ unchanged; branches `main`, `release/v1.0.0`, `v2` to `v5` unchanged |
 | C14 | In-app benchmark works and leaves the session as it was | PASS | `scripts/v6-bench-check.mjs` 5/5 (`artifacts/v6/bench-check.json`, `bench-sheet.png`) |
 | C15 | 60 FPS normal / 30 FPS minimum on iPhone 16e | **NOT YET MEASURED** | owner's step: run Menu > Run > Benchmark on the phone (checklist item 6) |
@@ -201,3 +201,11 @@ build v5 (`git worktree add <dir> v5`, `npx vite build --outDir <v5dist>`), then
 `node scripts/v6-perf.mjs <v5dist> v5-run` and `node scripts/v6-perf.mjs dist v6-run`;
 `node scripts/v6-compare.mjs dist v6`, `python3 scripts/v6-sheet.py`;
 `npm run lab:build`, then `node scripts/v6-seq.mjs <dist-lab> artifacts/v6/seq <crack|cut|heat|press|look-<experiment>>` with and without `DYN=0`.
+
+## Live check (2026-12-18, after publishing gh-pages 2f08abf)
+gh-pages 2f08abf adds `v6/` only; `git diff f0dc110 2f08abf -- . ':!v6'` is empty, so the root (v1) and v2/ to v5/
+are byte-identical. Checked in a cloud browser (Chromium without WebGL 2): https://error404aaron.github.io/morph/v6/
+serves this build (its `sw.js` has prefix `morph-v6-`, version `7bf7dd611064`, and precaches `index-eZHa62NQ.js`,
+the build of da2d761); the menu shows the Matter dynamics switch and the Benchmark button. With no WebGL 2 there the
+app runs on Classic, the designed fallback, so the engine itself was not visible in that browser. /morph/ still
+serves v1's worker (`morph-9c21b37f27a7`) and /morph/v5/ still serves v5's (`morph-v5-7b660098aa4a`).
