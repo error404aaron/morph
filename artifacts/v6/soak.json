@@ -1,0 +1,677 @@
+{
+  "minutes": 12,
+  "segments": 41,
+  "ticksTotal": 22486,
+  "allHashesMatch": true,
+  "rendererAlwaysGL": true,
+  "renderer": "engine",
+  "maxParticles": 529,
+  "heapMB": {
+    "min": 7.9,
+    "max": 8.4,
+    "firstHalfAvg": 8.3,
+    "secondHalfAvg": 8.4
+  },
+  "errors": [],
+  "segmentsDetail": [
+    {
+      "id": "crystal-garden",
+      "seed": 1,
+      "tick": 410,
+      "live": "3fb9f417",
+      "replay": "3fb9f417",
+      "renderer": "engine",
+      "quality": "Low",
+      "particles": 498,
+      "heapMB": 7.9,
+      "ok": true
+    },
+    {
+      "id": "healing-bridge",
+      "seed": 2,
+      "tick": 564,
+      "live": "10286636",
+      "replay": "10286636",
+      "renderer": "engine",
+      "quality": "Low",
+      "particles": 505,
+      "heapMB": 8.2,
+      "ok": true
+    },
+    {
+      "id": "fire-lattice",
+      "seed": 3,
+      "tick": 352,
+      "live": "a0315948",
+      "replay": "a0315948",
+      "renderer": "engine",
+      "quality": "Low",
+      "particles": 468,
+      "heapMB": 8.2,
+      "ok": true
+    },
+    {
+      "id": "replicator-soup",
+      "seed": 4,
+      "tick": 464,
+      "live": "4a42e80b",
+      "replay": "4a42e80b",
+      "renderer": "engine",
+      "quality": "Low",
+      "particles": 510,
+      "heapMB": 8.3,
+      "ok": true
+    },
+    {
+      "id": "avalanche",
+      "seed": 5,
+      "tick": 576,
+      "live": "98446227",
+      "replay": "98446227",
+      "renderer": "engine",
+      "quality": "Low",
+      "particles": 491,
+      "heapMB": 8.3,
+      "ok": true
+    },
+    {
+      "id": "selection-pressure",
+      "seed": 6,
+      "tick": 424,
+      "live": "c4dc5cae",
+      "replay": "c4dc5cae",
+      "renderer": "engine",
+      "quality": "Low",
+      "particles": 502,
+      "heapMB": 8.3,
+      "ok": true
+    },
+    {
+      "id": "crystal-garden",
+      "seed": 7,
+      "tick": 616,
+      "live": "8b98e7ac",
+      "replay": "8b98e7ac",
+      "renderer": "engine",
+      "quality": "Low",
+      "particles": 501,
+      "heapMB": 8.3,
+      "ok": true
+    },
+    {
+      "id": "healing-bridge",
+      "seed": 8,
+      "tick": 515,
+      "live": "61ed65b9",
+      "replay": "61ed65b9",
+      "renderer": "engine",
+      "quality": "Low",
+      "particles": 504,
+      "heapMB": 8.3,
+      "ok": true
+    },
+    {
+      "id": "fire-lattice",
+      "seed": 9,
+      "tick": 343,
+      "live": "367e6889",
+      "replay": "367e6889",
+      "renderer": "engine",
+      "quality": "Low",
+      "particles": 509,
+      "heapMB": 8.4,
+      "ok": true
+    },
+    {
+      "id": "replicator-soup",
+      "seed": 10,
+      "tick": 535,
+      "live": "34371d4d",
+      "replay": "34371d4d",
+      "renderer": "engine",
+      "quality": "Low",
+      "particles": 490,
+      "heapMB": 8.4,
+      "ok": true
+    },
+    {
+      "id": "avalanche",
+      "seed": 11,
+      "tick": 616,
+      "live": "de7957a9",
+      "replay": "de7957a9",
+      "renderer": "engine",
+      "quality": "Low",
+      "particles": 522,
+      "heapMB": 8.4,
+      "ok": true
+    },
+    {
+      "id": "selection-pressure",
+      "seed": 12,
+      "tick": 612,
+      "live": "13bf0c2c",
+      "replay": "13bf0c2c",
+      "renderer": "engine",
+      "quality": "Low",
+      "particles": 491,
+      "heapMB": 8.4,
+      "ok": true
+    },
+    {
+      "id": "crystal-garden",
+      "seed": 13,
+      "tick": 643,
+      "live": "0e53ceb7",
+      "replay": "0e53ceb7",
+      "renderer": "engine",
+      "quality": "Low",
+      "particles": 514,
+      "heapMB": 8.4,
+      "ok": true
+    },
+    {
+      "id": "healing-bridge",
+      "seed": 14,
+      "tick": 564,
+      "live": "596b4323",
+      "replay": "596b4323",
+      "renderer": "engine",
+      "quality": "Low",
+      "particles": 507,
+      "heapMB": 8.4,
+      "ok": true
+    },
+    {
+      "id": "fire-lattice",
+      "seed": 15,
+      "tick": 384,
+      "live": "a14a1579",
+      "replay": "a14a1579",
+      "renderer": "engine",
+      "quality": "Low",
+      "particles": 504,
+      "heapMB": 8.4,
+      "ok": true
+    },
+    {
+      "id": "replicator-soup",
+      "seed": 16,
+      "tick": 535,
+      "live": "bc32b39a",
+      "replay": "bc32b39a",
+      "renderer": "engine",
+      "quality": "Low",
+      "particles": 491,
+      "heapMB": 8.4,
+      "ok": true
+    },
+    {
+      "id": "avalanche",
+      "seed": 17,
+      "tick": 612,
+      "live": "2b82e82e",
+      "replay": "2b82e82e",
+      "renderer": "engine",
+      "quality": "Low",
+      "particles": 497,
+      "heapMB": 8.4,
+      "ok": true
+    },
+    {
+      "id": "selection-pressure",
+      "seed": 18,
+      "tick": 608,
+      "live": "f806a5e7",
+      "replay": "f806a5e7",
+      "renderer": "engine",
+      "quality": "Low",
+      "particles": 494,
+      "heapMB": 8.4,
+      "ok": true
+    },
+    {
+      "id": "crystal-garden",
+      "seed": 19,
+      "tick": 659,
+      "live": "47af21f4",
+      "replay": "47af21f4",
+      "renderer": "engine",
+      "quality": "Low",
+      "particles": 515,
+      "heapMB": 8.4,
+      "ok": true
+    },
+    {
+      "id": "healing-bridge",
+      "seed": 20,
+      "tick": 531,
+      "live": "61d0afd8",
+      "replay": "61d0afd8",
+      "renderer": "engine",
+      "quality": "Low",
+      "particles": 495,
+      "heapMB": 8.4,
+      "ok": true
+    },
+    {
+      "id": "fire-lattice",
+      "seed": 21,
+      "tick": 368,
+      "live": "4350b48c",
+      "replay": "4350b48c",
+      "renderer": "engine",
+      "quality": "Low",
+      "particles": 489,
+      "heapMB": 8.4,
+      "ok": true
+    },
+    {
+      "id": "replicator-soup",
+      "seed": 22,
+      "tick": 550,
+      "live": "f6b52d5a",
+      "replay": "f6b52d5a",
+      "renderer": "engine",
+      "quality": "Low",
+      "particles": 486,
+      "heapMB": 8.4,
+      "ok": true
+    },
+    {
+      "id": "avalanche",
+      "seed": 23,
+      "tick": 656,
+      "live": "12b7852c",
+      "replay": "12b7852c",
+      "renderer": "engine",
+      "quality": "Low",
+      "particles": 509,
+      "heapMB": 8.4,
+      "ok": true
+    },
+    {
+      "id": "selection-pressure",
+      "seed": 24,
+      "tick": 615,
+      "live": "f49952ae",
+      "replay": "f49952ae",
+      "renderer": "engine",
+      "quality": "Low",
+      "particles": 508,
+      "heapMB": 8.4,
+      "ok": true
+    },
+    {
+      "id": "crystal-garden",
+      "seed": 25,
+      "tick": 672,
+      "live": "399882a7",
+      "replay": "399882a7",
+      "renderer": "engine",
+      "quality": "Low",
+      "particles": 518,
+      "heapMB": 8.4,
+      "ok": true
+    },
+    {
+      "id": "healing-bridge",
+      "seed": 26,
+      "tick": 539,
+      "live": "aed45331",
+      "replay": "aed45331",
+      "renderer": "engine",
+      "quality": "Low",
+      "particles": 506,
+      "heapMB": 8.4,
+      "ok": true
+    },
+    {
+      "id": "fire-lattice",
+      "seed": 27,
+      "tick": 372,
+      "live": "0e5f2eb5",
+      "replay": "0e5f2eb5",
+      "renderer": "engine",
+      "quality": "Low",
+      "particles": 514,
+      "heapMB": 8.4,
+      "ok": true
+    },
+    {
+      "id": "replicator-soup",
+      "seed": 28,
+      "tick": 592,
+      "live": "f47e79ec",
+      "replay": "f47e79ec",
+      "renderer": "engine",
+      "quality": "Low",
+      "particles": 491,
+      "heapMB": 8.4,
+      "ok": true
+    },
+    {
+      "id": "avalanche",
+      "seed": 29,
+      "tick": 659,
+      "live": "2a73a3b5",
+      "replay": "2a73a3b5",
+      "renderer": "engine",
+      "quality": "Low",
+      "particles": 511,
+      "heapMB": 8.4,
+      "ok": true
+    },
+    {
+      "id": "selection-pressure",
+      "seed": 30,
+      "tick": 611,
+      "live": "9401892e",
+      "replay": "9401892e",
+      "renderer": "engine",
+      "quality": "Low",
+      "particles": 500,
+      "heapMB": 8.4,
+      "ok": true
+    },
+    {
+      "id": "crystal-garden",
+      "seed": 31,
+      "tick": 672,
+      "live": "d136b0eb",
+      "replay": "d136b0eb",
+      "renderer": "engine",
+      "quality": "Low",
+      "particles": 507,
+      "heapMB": 8.4,
+      "ok": true
+    },
+    {
+      "id": "healing-bridge",
+      "seed": 32,
+      "tick": 551,
+      "live": "9c0978df",
+      "replay": "9c0978df",
+      "renderer": "engine",
+      "quality": "Low",
+      "particles": 504,
+      "heapMB": 8.4,
+      "ok": true
+    },
+    {
+      "id": "fire-lattice",
+      "seed": 33,
+      "tick": 384,
+      "live": "997d4537",
+      "replay": "997d4537",
+      "renderer": "engine",
+      "quality": "Low",
+      "particles": 496,
+      "heapMB": 8.4,
+      "ok": true
+    },
+    {
+      "id": "replicator-soup",
+      "seed": 34,
+      "tick": 576,
+      "live": "11fce272",
+      "replay": "11fce272",
+      "renderer": "engine",
+      "quality": "Low",
+      "particles": 504,
+      "heapMB": 8.4,
+      "ok": true
+    },
+    {
+      "id": "avalanche",
+      "seed": 35,
+      "tick": 688,
+      "live": "af9416bc",
+      "replay": "af9416bc",
+      "renderer": "engine",
+      "quality": "Low",
+      "particles": 513,
+      "heapMB": 8.4,
+      "ok": true
+    },
+    {
+      "id": "selection-pressure",
+      "seed": 36,
+      "tick": 631,
+      "live": "ef53beed",
+      "replay": "ef53beed",
+      "renderer": "engine",
+      "quality": "Low",
+      "particles": 483,
+      "heapMB": 8.4,
+      "ok": true
+    },
+    {
+      "id": "crystal-garden",
+      "seed": 37,
+      "tick": 664,
+      "live": "d1b359a6",
+      "replay": "d1b359a6",
+      "renderer": "engine",
+      "quality": "Low",
+      "particles": 507,
+      "heapMB": 8.4,
+      "ok": true
+    },
+    {
+      "id": "healing-bridge",
+      "seed": 38,
+      "tick": 515,
+      "live": "e8a7ad5d",
+      "replay": "e8a7ad5d",
+      "renderer": "engine",
+      "quality": "Low",
+      "particles": 488,
+      "heapMB": 8.4,
+      "ok": true
+    },
+    {
+      "id": "fire-lattice",
+      "seed": 39,
+      "tick": 372,
+      "live": "ed5f68a4",
+      "replay": "ed5f68a4",
+      "renderer": "engine",
+      "quality": "Low",
+      "particles": 497,
+      "heapMB": 8.4,
+      "ok": true
+    },
+    {
+      "id": "replicator-soup",
+      "seed": 40,
+      "tick": 564,
+      "live": "f74c2cb0",
+      "replay": "f74c2cb0",
+      "renderer": "engine",
+      "quality": "Low",
+      "particles": 490,
+      "heapMB": 8.4,
+      "ok": true
+    },
+    {
+      "id": "avalanche",
+      "seed": 41,
+      "tick": 672,
+      "live": "1841a238",
+      "replay": "1841a238",
+      "renderer": "engine",
+      "quality": "Low",
+      "particles": 529,
+      "heapMB": 8.4,
+      "ok": true
+    }
+  ],
+  "samples": [
+    {
+      "tMin": 0.34,
+      "heapMB": 7.9
+    },
+    {
+      "tMin": 0.64,
+      "heapMB": 8.2
+    },
+    {
+      "tMin": 0.93,
+      "heapMB": 8.2
+    },
+    {
+      "tMin": 1.22,
+      "heapMB": 8.3
+    },
+    {
+      "tMin": 1.51,
+      "heapMB": 8.3
+    },
+    {
+      "tMin": 1.81,
+      "heapMB": 8.3
+    },
+    {
+      "tMin": 2.11,
+      "heapMB": 8.3
+    },
+    {
+      "tMin": 2.4,
+      "heapMB": 8.3
+    },
+    {
+      "tMin": 2.69,
+      "heapMB": 8.4
+    },
+    {
+      "tMin": 2.98,
+      "heapMB": 8.4
+    },
+    {
+      "tMin": 3.27,
+      "heapMB": 8.4
+    },
+    {
+      "tMin": 3.57,
+      "heapMB": 8.4
+    },
+    {
+      "tMin": 3.86,
+      "heapMB": 8.4
+    },
+    {
+      "tMin": 4.15,
+      "heapMB": 8.4
+    },
+    {
+      "tMin": 4.44,
+      "heapMB": 8.4
+    },
+    {
+      "tMin": 4.73,
+      "heapMB": 8.4
+    },
+    {
+      "tMin": 5.03,
+      "heapMB": 8.4
+    },
+    {
+      "tMin": 5.33,
+      "heapMB": 8.4
+    },
+    {
+      "tMin": 5.62,
+      "heapMB": 8.4
+    },
+    {
+      "tMin": 5.91,
+      "heapMB": 8.4
+    },
+    {
+      "tMin": 6.2,
+      "heapMB": 8.4
+    },
+    {
+      "tMin": 6.5,
+      "heapMB": 8.4
+    },
+    {
+      "tMin": 6.79,
+      "heapMB": 8.4
+    },
+    {
+      "tMin": 7.09,
+      "heapMB": 8.4
+    },
+    {
+      "tMin": 7.39,
+      "heapMB": 8.4
+    },
+    {
+      "tMin": 7.68,
+      "heapMB": 8.4
+    },
+    {
+      "tMin": 7.96,
+      "heapMB": 8.4
+    },
+    {
+      "tMin": 8.26,
+      "heapMB": 8.4
+    },
+    {
+      "tMin": 8.56,
+      "heapMB": 8.4
+    },
+    {
+      "tMin": 8.86,
+      "heapMB": 8.4
+    },
+    {
+      "tMin": 9.15,
+      "heapMB": 8.4
+    },
+    {
+      "tMin": 9.44,
+      "heapMB": 8.4
+    },
+    {
+      "tMin": 9.73,
+      "heapMB": 8.4
+    },
+    {
+      "tMin": 10.03,
+      "heapMB": 8.4
+    },
+    {
+      "tMin": 10.33,
+      "heapMB": 8.4
+    },
+    {
+      "tMin": 10.63,
+      "heapMB": 8.4
+    },
+    {
+      "tMin": 10.93,
+      "heapMB": 8.4
+    },
+    {
+      "tMin": 11.21,
+      "heapMB": 8.4
+    },
+    {
+      "tMin": 11.5,
+      "heapMB": 8.4
+    },
+    {
+      "tMin": 11.8,
+      "heapMB": 8.4
+    },
+    {
+      "tMin": 12.08,
+      "heapMB": 8.4
+    }
+  ],
+  "pass": true
+}

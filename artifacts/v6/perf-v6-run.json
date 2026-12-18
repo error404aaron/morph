@@ -1,0 +1,132 @@
+{
+  "label": "v6-run",
+  "note": "Chromium + SwiftShader (CPU-emulated GPU), DPR 3, 390x844. Not device numbers.",
+  "rows": [
+    {
+      "exp": "replicator-soup",
+      "quality": "Low",
+      "medianMs": 400,
+      "triangles": 55296,
+      "instances": 0
+    },
+    {
+      "exp": "replicator-soup",
+      "quality": "Medium",
+      "medianMs": 1483,
+      "triangles": 442368,
+      "instances": 0
+    },
+    {
+      "exp": "replicator-soup",
+      "quality": "High",
+      "medianMs": 2100,
+      "triangles": 442368,
+      "instances": 0
+    },
+    {
+      "exp": "selection-pressure",
+      "quality": "Low",
+      "medianMs": 450,
+      "triangles": 55326,
+      "instances": 0
+    },
+    {
+      "exp": "selection-pressure",
+      "quality": "Medium",
+      "medianMs": 1517,
+      "triangles": 442384,
+      "instances": 0
+    },
+    {
+      "exp": "selection-pressure",
+      "quality": "High",
+      "medianMs": 2250,
+      "triangles": 442386,
+      "instances": 0
+    },
+    {
+      "exp": "crystal-garden",
+      "quality": "Low",
+      "medianMs": 450,
+      "triangles": 55296,
+      "instances": 0
+    },
+    {
+      "exp": "crystal-garden",
+      "quality": "Medium",
+      "medianMs": 1300,
+      "triangles": 221184,
+      "instances": 0
+    },
+    {
+      "exp": "crystal-garden",
+      "quality": "High",
+      "medianMs": 1967,
+      "triangles": 221184,
+      "instances": 0
+    },
+    {
+      "exp": "fire-lattice",
+      "quality": "Low",
+      "medianMs": 917,
+      "triangles": 386028,
+      "instances": 9187
+    },
+    {
+      "exp": "fire-lattice",
+      "quality": "Medium",
+      "medianMs": 1933,
+      "triangles": 551916,
+      "instances": 9187
+    },
+    {
+      "exp": "fire-lattice",
+      "quality": "High",
+      "medianMs": 2750,
+      "triangles": 551918,
+      "instances": 9187
+    },
+    {
+      "exp": "healing-bridge",
+      "quality": "Low",
+      "medianMs": 483,
+      "triangles": 147672,
+      "instances": 2566
+    },
+    {
+      "exp": "healing-bridge",
+      "quality": "Medium",
+      "medianMs": 1483,
+      "triangles": 313560,
+      "instances": 2566
+    },
+    {
+      "exp": "healing-bridge",
+      "quality": "High",
+      "medianMs": 2133,
+      "triangles": 477784,
+      "instances": 2566
+    },
+    {
+      "exp": "avalanche",
+      "quality": "Low",
+      "medianMs": 450,
+      "triangles": 69012,
+      "instances": 381
+    },
+    {
+      "exp": "avalanche",
+      "quality": "Medium",
+      "medianMs": 1117,
+      "triangles": 234900,
+      "instances": 381
+    },
+    {
+      "exp": "avalanche",
+      "quality": "High",
+      "medianMs": 1800,
+      "triangles": 259284,
+      "instances": 381
+    }
+  ]
+}
