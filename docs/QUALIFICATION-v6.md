@@ -54,8 +54,8 @@ figure is higher (1.5–6.6 ms with the soak running alongside, `scripts/v6-dynp
 | C12 | Separate preview at /morph/v6/ without touching /morph/ or v2 to v5 | PASS (emulation and live) | `scripts/v6-coexist.mjs` 12/12; `scripts/v6-coexist-webkit.mjs` 9/9 |
 | C13 | v1 to v5 preserved | PASS | gh-pages root and v2/ to v5/ unchanged; branches `main`, `release/v1.0.0`, `v2` to `v5` unchanged |
 | C14 | In-app benchmark works and leaves the session as it was | PASS | `scripts/v6-bench-check.mjs` 5/5 (`artifacts/v6/bench-check.json`, `bench-sheet.png`) |
-| C15 | 60 FPS normal / 30 FPS minimum on iPhone 16e | **NOT YET MEASURED** | owner's step: run Menu > Run > Benchmark on the phone (checklist item 6) |
-| C16 | Physical iPhone 16e acceptance | **OPEN** | owner's step: checklist below |
+| C15 | 60 FPS normal / 30 FPS minimum on iPhone 16e | **OWNER-REPORTED: "55-60 fps mostly"** | Dec 18 2026 06:50 UTC, owner on iPhone 16e; per-scene benchmark text and settled quality not provided |
+| C16 | Physical iPhone 16e acceptance | **OPEN** | frame rate reported (C15); checklist items 1 to 5, 7 and 8 not yet reported |
 
 ## Test runs
 | Run | Result | Record |
@@ -139,7 +139,13 @@ expensive, so the share on a phone GPU may be smaller, but that is an estimate. 
 on top of this when matter moves (see What v6 is).
 
 ### Device (iPhone 16e)
-**Not measured yet.** v5 on the same phone was reported at an average of 55 to 60 FPS. v6 adds roughly 10–30% CPU
+**Owner-reported, Dec 18 2026 06:50 UTC: "55-60 fps mostly".** This is the owner's own reading on his iPhone 16e,
+not a measurement taken by this project, and the per-scene benchmark results were not shared. On the owner's
+acceptance table (55-60 continue, 45-54 minor optimisation, 30-44 engine optimisation, below 30 significant
+optimisation) this is the top band. The owner recommends that the next cycle (v7) be performance-first, without a
+major feature expansion, and that v1 stay in production until the preferred successor passes physical acceptance.
+
+Pre-device note, kept for the record: v5 on the same phone was reported at an average of 55 to 60 FPS. v6 adds roughly 10–30% CPU
 per frame for the dynamics and some shader work; whether the phone still holds 60 is exactly what the in-app
 benchmark answers. If the phone cannot hold 30 FPS under load, the adaptive controller steps down quality, and the
 Matter dynamics switch restores the exact v5 look and cost.
@@ -168,7 +174,7 @@ Checks with the live gh-pages files (f0dc110) served as GitHub Pages would, plus
   /morph/v5/ v5; v6 and v1 reopen with the server stopped; caches stay separate.
 
 ## Known limitations
-- Device frame rate with dynamics is not measured yet (C15).
+- Device frame rate with dynamics is owner-reported as "55-60 fps mostly" (C15); which scenes fall below 55 is not yet known.
 - Much of v6 shows in motion (cracks spreading and healing, matter denting and springing back, fronts moving);
   still frames of scenes at rest change less.
 - Energy streaks and deeper organelles are subtle; stress fringes in crystal show only under strain.
