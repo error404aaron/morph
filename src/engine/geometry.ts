@@ -226,8 +226,9 @@ export function orientOutward(m: MeshData): MeshData {
   if (pos.length / 3 > 65535) throw new Error('orientOutward: too many vertices');
   return { pos: new Float32Array(pos), nrm: new Float32Array(nrm), idx: new Uint16Array(idx) } as MeshData;
 }
-/** Micro meshes that are convex and closed (all but the bot, kind 3): safe to draw with back faces culled. */
-export const CULLABLE = [true, true, true, false, true, true, true, true];
+/** Micro meshes measured to draw identically with back faces culled (bead, crystal). The chamfered and hull boxes
+ * (node, heater, bond and their low-detail forms) are not watertight as built, so they keep both faces. */
+export const CULLABLE = [true, true, false, false, false, false, false, false];
 
 export function microMeshes(): MeshData[] {
   const out: MeshData[] = [];

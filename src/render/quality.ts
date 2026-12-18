@@ -26,11 +26,25 @@ const DOWN_COOLDOWN = 2000;
 const CRAWL_MS = 100;
 const UP_AFTER = 8000;
 const BLOCK_UP_MS = 30000; // don't retry a level that failed this recently
+// v7 (fine mode): resolution steps inside a level, and a guard for sustained load (thermal throttling)
+export const SCALES = [1, 0.9, 0.8]; // render-resolution factors tried before giving up a level's detail
+const SCALE_UP_AFTER = 4000;
+const SUSTAINED_MS = 60000; // a level that held this long and then slows is treated as thermal, not a scene spike
+const THERMAL_BLOCK_MS = 120000; // after a thermal drop, stay lower this long before trying to climb back
+const FLAP_WINDOW_MS = 300000; // a level that fails twice within this window is not retried for the rest of it
 
 export class QualityController {
   level: number;
   mode: QualityMode = 'auto';
-  changes: { at: number; from: number; to: number; p90: number }[] = [];
+  changes: { at: number; from: number; to: number; p90: number; scale?: number; thermal?: boolean }[] = [];
+  /** v7: resolution steps within a level and the sustained-load guard. Off = the v2-v6 behaviour. */
+  fine = false;
+  /** Index into SCALES (fine mode only; 0 otherwise). */
+  scaleIdx = 0;
+  /** True while a drop judged thermal is holding the level down. */
+  thermal = false;
+  private holdUntil = 0;
+  private fails = new Map<number, number[]>();
   private buf: number[] = [];
   private lastChange = 0;
   private failedAt = new Map<number, number>();
@@ -46,8 +60,16 @@ export class QualityController {
     this.buf = [];
     this.bufMs = 0;
     this.lastChange = now;
+    this.scaleIdx = 0;
+    this.thermal = false;
+    this.holdUntil = 0;
     if (m !== 'auto') this.level = m;
     else this.level = Math.min(this.level, AUTO_START);
+  }
+
+  /** Render-resolution factor for the current level (1 unless fine mode stepped it down). */
+  get scale(): number {
+    return this.fine ? SCALES[this.scaleIdx] : 1;
   }
 
   /** Feed one frame interval. Returns true when the level changed. */
@@ -75,6 +97,7 @@ export class QualityController {
     this.bufMs = 0;
     const p90 = s[Math.floor(s.length * 0.9)];
     const since = now - this.lastChange;
+    if (this.fine) return this.fineStep(p90, now, since);
     if (p90 > SLOW_MS && this.level > 0 && since > DOWN_COOLDOWN) {
       this.failedAt.set(this.level, now);
       return this.change(this.level - 1, now, p90);
@@ -86,8 +109,45 @@ export class QualityController {
     return false;
   }
 
-  private change(to: number, now: number, p90: number): boolean {
-    this.changes.push({ at: Math.round(now), from: this.level, to, p90: Math.round(p90 * 10) / 10 });
+  /**
+   * v7 ladder: High, High at 90% and 80% resolution, Medium, ... Resolution goes first because it keeps every shading
+   * feature; a level's detail goes only when its lowest resolution still misses. A slowdown after a long steady run is
+   * treated as sustained (thermal) load and holds the lower step for longer; a level that fails twice in five minutes
+   * is not retried within that window, so the quality does not flap.
+   */
+  private fineStep(p90: number, now: number, since: number): boolean {
+    if (p90 > SLOW_MS && since > DOWN_COOLDOWN && (this.level > 0 || this.scaleIdx < SCALES.length - 1)) {
+      const sustained = since > SUSTAINED_MS;
+      const key = this.level * 10 + this.scaleIdx;
+      const f = (this.fails.get(key) ?? []).filter((t) => now - t < FLAP_WINDOW_MS);
+      f.push(now);
+      this.fails.set(key, f);
+      this.failedAt.set(key, now);
+      if (sustained) { this.thermal = true; this.holdUntil = now + THERMAL_BLOCK_MS; }
+      if (this.scaleIdx < SCALES.length - 1) return this.change(this.level, now, p90, this.scaleIdx + 1);
+      return this.change(this.level - 1, now, p90, 0);
+    }
+    if (p90 < FAST_MS && since > SCALE_UP_AFTER && now >= this.holdUntil) {
+      this.thermal = false;
+      let to = this.level, si = this.scaleIdx - 1;
+      if (si < 0) {
+        if (this.level >= AUTO_START || since <= UP_AFTER) return false;
+        to = this.level + 1; si = SCALES.length - 1;
+      }
+      const key = to * 10 + si;
+      const f = (this.fails.get(key) ?? []).filter((t) => now - t < FLAP_WINDOW_MS);
+      const last = this.failedAt.get(key);
+      if (f.length >= 2 || (last !== undefined && now - last < BLOCK_UP_MS)) return false;
+      return this.change(to, now, p90, si);
+    }
+    return false;
+  }
+
+  private change(to: number, now: number, p90: number, scaleIdx = 0): boolean {
+    const e: { at: number; from: number; to: number; p90: number; scale?: number; thermal?: boolean } = { at: Math.round(now), from: this.level, to, p90: Math.round(p90 * 10) / 10 };
+    if (this.fine) { e.scale = SCALES[scaleIdx]; if (this.thermal) e.thermal = true; }
+    this.changes.push(e);
+    this.scaleIdx = this.fine ? scaleIdx : 0;
     if (this.changes.length > 20) this.changes.shift();
     this.level = to;
     this.lastChange = now;

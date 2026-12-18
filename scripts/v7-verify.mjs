@@ -46,18 +46,23 @@ for (const exp of (process.env.EXPS || 'crystal-garden,healing-bridge,fire-latti
       for (const o of off) r.off7.add(o);
       const st0 = r.stats();
       r.draw(w, now, 0);
+      // freeze the visual state and the matter physics, so every draw below sees identical inputs
+      const vsU = r.vs.update, phU = r.dyn6?.update;
+      r.vs.update = () => false; if (r.dyn6) r.dyn6.update = () => {};
       const inc = r.readCache();
       r.invalidate7();
       r.draw(w, now, 0);
       const full = r.readCache();
       let cmax = 0, cdiff = 0;
       if (inc && full) for (let t = 0; t < 2; t++) for (let i = 0; i < inc[t].length; i++) { const e = Math.abs(inc[t][i] - full[t][i]); if (e > 0 || Number.isNaN(e)) { cdiff++; cmax = Math.max(cmax, e); } }
+      if (off.includes('ctl')) { r.v7 = false; r.draw(w, now, 0); }
       r.draw(w, now, 0);
       const a7 = r.readFrame();
       r.v7 = false; r.draw(w, now, 0);
       const a6 = r.readFrame();
       r.v7 = true; r.draw(w, now, 0);
       r.skip.delete('particles');
+      r.vs.update = vsU; if (r.dyn6) r.dyn6.update = phU;
       let imax = 0, idiff = 0, i3 = 0;
       for (let i = 0; i < a7.length; i++) { const e = Math.abs(a7[i] - a6[i]); if (e) { idiff++; imax = Math.max(imax, e); if (e > 2) i3++; } }
       return { cacheTexelsDiffer: cdiff, cacheMaxDiff: cmax, cacheShare: st0.cacheShare, imageChannelsDiffer: idiff, imageOver2: i3, imageMaxDiff: imax, channels: a7.length, quality: st0.quality };

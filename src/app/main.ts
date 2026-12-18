@@ -34,10 +34,10 @@ const MAT_SWATCH: Record<number, string> = {
 type RendererPref = 'engine' | 'living' | 'enhanced' | 'classic';
 const RESTORE_WAIT_MS = 2500;
 const MAX_REBUILDS = 2;
-// v6 keeps its own renderer preference: every MORPH version shares this origin's storage.
-const PREF_RENDERER = 'morph.v6.renderer';
+// v7 keeps its own renderer preference: every MORPH version shares this origin's storage.
+const PREF_RENDERER = 'morph.v7.renderer';
 const PREF_QUALITY = 'morph.quality';
-const PREF_DYNAMICS = 'morph.v6.dynamics';
+const PREF_DYNAMICS = 'morph.v7.dynamics';
 function readPref(key: string): string | null {
   try {
     return localStorage.getItem(key);
@@ -490,7 +490,7 @@ class App {
       b.setAttribute('aria-pressed', String(b.dataset.q === String(this.quality.mode)));
       (b as HTMLButtonElement).disabled = !gl;
     });
-    $('#gfx-note').textContent = this.rendererNote || (gl ? `${kind === 'engine' ? 'MORPH Engine (3D)' : kind === 'living' ? 'Living matter (v3)' : 'WebGL 2 (v2)'} · ${(kind === 'engine' ? ENGINE_LEVELS : kind === 'living' ? V3_LEVELS : LEVELS)[this.quality.level].name}${this.quality.mode === 'auto' ? ' (auto)' : ''}` : 'Canvas 2D (v1 look)');
+    $('#gfx-note').textContent = this.rendererNote || (gl ? `${kind === 'engine' ? 'MORPH Engine (3D)' : kind === 'living' ? 'Living matter (v3)' : 'WebGL 2 (v2)'} · ${(kind === 'engine' ? ENGINE_LEVELS : kind === 'living' ? V3_LEVELS : LEVELS)[this.quality.level].name}${kind === 'engine' && this.quality.scale < 1 ? ` ${Math.round(this.quality.scale * 100)}%` : ''}${this.quality.mode === 'auto' ? ' (auto)' : ''}${this.quality.thermal ? ' · sustained-load hold' : ''}` : 'Canvas 2D (v1 look)');
     const sw = 'serviceWorker' in navigator ? (navigator.serviceWorker.controller ? 'Available offline.' : 'Offline cache not active yet.') : 'Offline mode not supported here.';
     $('#about').textContent = `v${__APP_VERSION__} · seed ${this.engine.seed} · ${sw}`;
   }
@@ -819,7 +819,7 @@ class App {
     this.fps = this.fps * 0.95 + (1000 / Math.max(dt, 1)) * 0.05;
     if ((this.engine.world.tick & 15) === 0 || !this.playing) {
       $('#st-a').textContent = `tick ${this.engine.world.tick}`;
-      $('#st-b').textContent = this.renderer.kind !== 'classic' ? `${this.fps.toFixed(0)} fps · ${this.quality.current.name}` : `${this.fps.toFixed(0)} fps`;
+      $('#st-b').textContent = this.renderer.kind !== 'classic' ? `${this.fps.toFixed(0)} fps · ${this.quality.current.name}${this.quality.scale < 1 ? ` ${Math.round(this.quality.scale * 100)}%` : ''}` : `${this.fps.toFixed(0)} fps`;
     }
     requestAnimationFrame(this.frame);
   };
@@ -836,8 +836,9 @@ class App {
   }
 
   /**
-   * v6 benchmark: every experiment twice at fixed High quality, first with the v5 look (dynamics off, the exact v5
-   * shaders) and then with v6 matter dynamics, 1.5 s settle then 6 s measured while the sim plays at 1x. The
+   * v7 benchmark: every experiment three times, the v6 engine path and the v7 path at fixed High quality (same
+   * scene, same look) and the v7 path under automatic quality, 1.5 s settle (3 s for auto) then 6 s measured while
+   * the sim plays at 1x. The
    * person's own session is put aside and restored afterwards; autosave is held while it runs.
    */
   async runBenchmark(opts: { settle?: number; measure?: number; scenes?: string[] } = {}): Promise<string> {
@@ -847,25 +848,32 @@ class App {
     await this.autosave();
     this.closeSheets();
     const r = this.renderer as EngineRenderer;
-    const saved = { engine: this.engine, playing: this.playing, speedIdx: this.speedIdx, mode: this.quality.mode, dyn: r.dynamics };
+    const saved = { engine: this.engine, playing: this.playing, speedIdx: this.speedIdx, mode: this.quality.mode, v7: r.v7 };
     const bench: { rec: number[] | null; work: number[] | null; stop: boolean } = (this.bench = { rec: null, work: null, stop: false });
     const ov = $('#bench-ov');
     ov.classList.add('on');
     $('#bench-stop').onclick = () => { bench.stop = true; };
     const sleep = (ms: number) => new Promise<void>((res) => setTimeout(res, ms));
-    type Row = { id: string; name: string; fps: number[]; p95: number[]; work: number[]; phys: number };
+    // v7: each scene three ways on identical state: the v6 engine path and the v7 path at fixed High, then the v7
+    // path under automatic quality (which level and resolution it settles on is the stable-performance answer)
+    const RUNS = [
+      { label: 'v6 High', v7: false, auto: false },
+      { label: 'v7 High', v7: true, auto: false },
+      { label: 'v7 Auto', v7: true, auto: true },
+    ];
+    type Row = { id: string; name: string; fps: number[]; p95: number[]; work: number[]; settled: string };
     const rows: Row[] = [];
-    const total = scenes.length * 2;
+    const total = scenes.length * RUNS.length;
     let k = 0;
     try {
       for (const ex of scenes) {
-        const row: Row = { id: ex.id, name: ex.name, fps: [], p95: [], work: [], phys: 0 };
+        const row: Row = { id: ex.id, name: ex.name, fps: [], p95: [], work: [], settled: '' };
         rows.push(row);
-        for (const dyn of [false, true]) {
+        for (const run of RUNS) {
           if (bench.stop) break;
           k++;
-          $('#bench-msg').textContent = `${k}/${total} · ${ex.name} · ${dyn ? 'v6 dynamics' : 'v5 look'}`;
-          r.dynamics = dyn;
+          $('#bench-msg').textContent = `${k}/${total} · ${ex.name} · ${run.label}`;
+          r.v7 = run.v7;
           this.engine = new Engine(ex.id, 1);
           for (let i = 0; i < 300; i++) this.engine.tick();
           r.snap();
@@ -873,8 +881,9 @@ class App {
           this.acc = 0;
           this.playing = true;
           this.speedIdx = SPEEDS.indexOf(1);
-          this.quality.setMode(2, performance.now());
-          await sleep(settle);
+          this.quality.setMode(run.auto ? 'auto' : 2, performance.now());
+          if (run.auto) this.quality.level = 2;
+          await sleep(run.auto ? settle * 2 : settle);
           bench.rec = [];
           bench.work = [];
           await sleep(measure);
@@ -885,12 +894,12 @@ class App {
           row.fps.push(rec.length ? (rec.length * 1000) / sum : 0);
           row.p95.push(sorted[Math.floor(sorted.length * 0.95)] ?? 0);
           row.work.push(work.length ? work.reduce((a, b) => a + b, 0) / work.length : 0);
-          if (dyn) row.phys = Number((r.stats() as { physMs?: number }).physMs ?? 0);
+          if (run.auto) row.settled = `${ENGINE_LEVELS[this.quality.level].name}${this.quality.scale < 1 ? ` ${Math.round(this.quality.scale * 100)}%` : ''}`;
         }
       }
     } finally {
       this.engine = saved.engine;
-      r.dynamics = saved.dyn;
+      r.v7 = saved.v7;
       this.quality.setMode(saved.mode, performance.now());
       this.playing = saved.playing;
       this.speedIdx = saved.speedIdx;
@@ -906,14 +915,14 @@ class App {
     const lines = [
       `MORPH v${__APP_VERSION__} benchmark ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC${bench.stop ? ' (stopped early)' : ''}`,
       `Device: ${navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 110)}`,
-      `Screen ${screen.width}x${screen.height} @${devicePixelRatio}x, quality High (fixed), sim 1x, ${measure / 1000} s per run`,
-      'Scene               v5 look fps (p95 ms) | v6 fps (p95 ms) | v6 frame CPU ms | dynamics ms',
+      `Screen ${screen.width}x${screen.height} @${devicePixelRatio}x, sim 1x, ${measure / 1000} s per run`,
+      'Scene               v6 High fps (p95 ms) | v7 High fps (p95 ms) | v7 Auto fps, settles at',
     ];
-    const done = rows.filter((x) => x.fps.length === 2);
-    for (const x of rows) lines.push(`${x.name.padEnd(19)} ${f1(x.fps[0])} (${f1(x.p95[0])})       | ${f1(x.fps[1])} (${f1(x.p95[1])}) | ${f1(x.work[1])}           | ${x.phys.toFixed(2)}`);
+    const done = rows.filter((x) => x.fps.length === RUNS.length);
+    for (const x of rows) lines.push(`${x.name.padEnd(19)} ${f1(x.fps[0])} (${f1(x.p95[0])})       | ${f1(x.fps[1])} (${f1(x.p95[1])})       | ${f1(x.fps[2])}  ${x.settled}`);
     if (done.length) {
       const avg = (i: number) => done.reduce((a, x) => a + x.fps[i], 0) / done.length;
-      lines.push(`Average fps: v5 look ${avg(0).toFixed(1)}, v6 dynamics ${avg(1).toFixed(1)}`);
+      lines.push(`Average fps: v6 High ${avg(0).toFixed(1)}, v7 High ${avg(1).toFixed(1)}, v7 Auto ${avg(2).toFixed(1)}`);
     }
     const text = lines.join('\n');
     $('#bench-out').textContent = text;
@@ -958,7 +967,7 @@ async function boot(): Promise<void> {
   else app.toast(getExperiment(app.engine.experimentId).hint, '', 3600);
   app.start();
   try {
-    sessionStorage.removeItem('morph.v6.bridge'); // v6 started: a bridge retry counter is no longer needed
+    sessionStorage.removeItem('morph.v7.bridge'); // v7 started: a bridge retry counter is no longer needed
   } catch {}
   if ('serviceWorker' in navigator && import.meta.env.PROD) {
     navigator.serviceWorker.register('./sw.js').catch((err) => console.warn('SW registration failed', err));
@@ -971,7 +980,7 @@ void boot();
 (window as unknown as { __morphHash: typeof hashWorld }).__morphHash = hashWorld;
 
 function parseRendererPref(v: string | null | undefined): RendererPref | null {
-  if (v === 'engine' || v === 'v4' || v === 'v5' || v === 'v6') return 'engine';
+  if (v === 'engine' || v === 'v4' || v === 'v5' || v === 'v6' || v === 'v7') return 'engine';
   if (v === 'living' || v === 'v3') return 'living';
   if (v === 'enhanced' || v === 'gl' || v === 'v2') return 'enhanced';
   if (v === 'classic') return 'classic';

@@ -33,10 +33,10 @@ function serviceWorker(): Plugin {
       const src = readFileSync(new URL('./src/sw-template.js', import.meta.url), 'utf8')
         .replace('__VERSION__', version)
         .replace('__PRECACHE__', JSON.stringify(precache));
-      // The same app can be published at /morph/ (the main address) as well as /morph/v6/ (the preview).
+      // The same app can be published at /morph/ (the main address) as well as /morph/v7/ (the preview).
       // Each address needs its own cache family, or the two workers would delete each other's offline copy.
       const prefix = process.env.MORPH_CACHE_PREFIX;
-      const out = prefix ? src.replace("const PREFIX = 'morph-v6-';", `const PREFIX = '${prefix}';`) : src;
+      const out = prefix ? src.replace("const PREFIX = 'morph-v7-';", `const PREFIX = '${prefix}';`) : src;
       if (prefix && out === src) throw new Error('MORPH_CACHE_PREFIX: prefix line not found in sw-template.js');
       this.emitFile({ type: 'asset', fileName: 'sw.js', source: out });
     },

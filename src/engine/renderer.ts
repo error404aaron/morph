@@ -143,6 +143,8 @@ export class EngineRenderer implements WorldRenderer {
    */
   v7 = true;
   private v7Built = false;
+  private v7Shader = false;
+  private progSets = new Map<string, typeof this.P>();
   private cacheValid = false;
   private texValid = false;
   private tilesX: number;
@@ -225,6 +227,7 @@ export class EngineRenderer implements WorldRenderer {
   private initGL(gl: GL): void {
     this.gl = gl;
     this.relief.clear();
+    this.progSets.clear(); // programs of a lost context are gone
     const fl = gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float');
     this.hdr = !!fl;
     this.direct = !this.hdr;
@@ -327,17 +330,26 @@ export class EngineRenderer implements WorldRenderer {
   private buildPrograms(): void {
     const gl = this.gl;
     const st = STYLE_INDEX[this.style.id];
-    for (const p of Object.values(this.P)) gl.deleteProgram(p.prog);
     const c = this.useCache;
     const dy = this.physOn;
     this.dynBuilt = dy;
     this.v7Built = this.v7;
+    this.v7Shader = this.v7 && !this.off7.has('shader');
     this.cacheValid = false;
     this.texValid = false;
     // v6 dynamics compile in with one define, so with them off the shaders are the v5 shaders exactly; the v7
     // performance path is one more define, so with it off the shaders are the v6 shaders exactly
-    const defs = (dy ? '#define DYN 1\n' : '') + (this.v7 ? '#define V7 1\n' : '');
+    const defs = (dy ? '#define DYN 1\n' : '') + (this.v7Shader ? '#define V7 1\n' : '');
     const D = (src: string) => (defs ? src.replace('precision highp sampler2D;\n', 'precision highp sampler2D;\n' + defs) : src);
+    // v7: compiled sets are kept (a few), so switching the v6/v7 path or dynamics back and forth does not recompile
+    const key = `${st}|${c}|${this.direct}|${defs}`;
+    const have = this.progSets.get(key);
+    if (have) { this.P = have; return; }
+    if (this.progSets.size >= 4) {
+      const [k0, old] = this.progSets.entries().next().value as [string, typeof this.P];
+      this.progSets.delete(k0);
+      if (old !== this.P) for (const p of Object.values(old)) gl.deleteProgram(p.prog);
+    }
     this.P = {
       surface: program(gl, D(surfaceVS(st, c)), D(surfaceFS(st, this.direct, c)), 'surface'),
       cache: program(gl, CACHE_VS, D(cacheFS(st)), 'cache'),
@@ -351,6 +363,7 @@ export class EngineRenderer implements WorldRenderer {
       blur: program(gl, QUAD_VS, BLUR_FS, 'blur'),
       comp: program(gl, QUAD_VS, COMPOSITE_FS, 'composite'),
     };
+    this.progSets.set(key, this.P);
   }
 
   private reliefMesh(per: number): MeshGL {
@@ -421,11 +434,13 @@ export class EngineRenderer implements WorldRenderer {
 
   private applyQuality(): void {
     const lvl = this.quality.level;
-    if (lvl === this.levelApplied) return;
-    this.levelApplied = lvl;
+    const sc = this.v7 ? this.quality.scale : 1;
+    const key = lvl + sc * 16; // v7: a resolution step inside a level reallocates the buffers too
+    if (key === this.levelApplied) return;
+    this.levelApplied = key;
     const q = ENGINE_LEVELS[lvl];
     const v = this.view;
-    const pr = q.pixelRatio === 0 ? v.dpr : Math.min(v.dpr, q.pixelRatio);
+    const pr = (q.pixelRatio === 0 ? v.dpr : Math.min(v.dpr, q.pixelRatio)) * sc;
     const cw = Math.max(1, Math.round(v.cssW * pr));
     const ch = Math.max(1, Math.round(v.cssH * pr));
     if (this.canvas.width !== cw || this.canvas.height !== ch) { this.canvas.width = cw; this.canvas.height = ch; }
@@ -781,7 +796,8 @@ export class EngineRenderer implements WorldRenderer {
     // ---- adapter + uploads
     const jumped = this.vs.update(w, Math.min(dt, 100));
     if (jumped) { this.shards.clear(); this.sparks.clear(); } else this.spawnEvents(w);
-    if (this.physOn !== this.dynBuilt || this.v7 !== this.v7Built) this.buildPrograms();
+    if (this.quality.fine !== this.v7) { this.quality.fine = this.v7; this.quality.scaleIdx = 0; }
+    if (this.physOn !== this.dynBuilt || this.v7 !== this.v7Built || (this.v7 && !this.off7.has('shader')) !== this.v7Shader) this.buildPrograms();
     if (this.physOn) {
       const tq = performance.now();
       this.dyn6.update(w, this.vs, Math.min(dt, 100), jumped, this.vs.touch);
@@ -966,7 +982,7 @@ export class EngineRenderer implements WorldRenderer {
         const mi = lo ? (k === 2 ? 6 : 7) : k;
         const mm = this.micro[mi];
         // v7: back faces of these closed convex meshes are always hidden by their front faces
-        if (v7 && CULLABLE[mi] && !this.off7.has('cull')) gl.enable(gl.CULL_FACE); else gl.disable(gl.CULL_FACE);
+        if (v7 && CULLABLE[mi] && !this.off7.has('cull') && !this.off7.has('cull' + mi)) gl.enable(gl.CULL_FACE); else gl.disable(gl.CULL_FACE);
         gl.bindVertexArray(mm.vao);
         gl.bindBuffer(gl.ARRAY_BUFFER, this.instBuf);
         const base = this.kindOff[k] * 20;
@@ -1160,6 +1176,8 @@ export class EngineRenderer implements WorldRenderer {
       style: this.style.id,
       quality: this.level.name,
       qualityMode: this.quality.mode,
+      qualityScale: this.v7 ? this.quality.scale : 1,
+      thermalHold: this.quality.thermal,
       buffer: [this.canvas.width, this.canvas.height],
       hdr: this.hdr,
       draws: this.drawCalls,

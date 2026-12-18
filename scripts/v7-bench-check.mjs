@@ -1,0 +1,44 @@
+// Checks the in-app benchmark end to end on a short run (SwiftShader; the numbers are not device numbers):
+// runs it, checks the results sheet, and checks the person's session (experiment, tick, hash, settings) comes back.
+// Usage: node scripts/v7-bench-check.mjs <dist> [port]
+import { chromium } from '@playwright/test';
+import sc from '@sparticuz/chromium';
+import { createServer } from 'node:http';
+import { readFileSync, existsSync, statSync, writeFileSync, mkdirSync } from 'node:fs';
+import { join, extname, resolve } from 'node:path';
+const DIR = resolve(process.argv[2] ?? 'dist'); const PORT = Number(process.argv[3] || 4351);
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
+const srv = createServer((req, res) => {
+  let f = join(DIR, decodeURIComponent(new URL(req.url, 'http://x').pathname));
+  if (existsSync(f) && statSync(f).isDirectory()) f = join(f, 'index.html');
+  if (!f.startsWith(DIR) || !existsSync(f)) return res.writeHead(404).end();
+  res.writeHead(200, { 'content-type': TYPES[extname(f)] ?? 'application/octet-stream' }); res.end(readFileSync(f));
+});
+await new Promise((r) => srv.listen(PORT, '127.0.0.1', r));
+const browser = await chromium.launch({ executablePath: await sc.executablePath(), args: sc.args });
+const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
+const page = await ctx.newPage();
+const errors = [];
+page.on('pageerror', (e) => errors.push(String(e)));
+page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+await page.goto(`http://127.0.0.1:${PORT}/`);
+await page.waitForFunction(() => window.__morph && window.__morph.debug().tick > 5, null, { timeout: 90000 });
+const results = [];
+const check = (name, ok, info) => { results.push({ name, ok: !!ok, info }); console.log(ok ? 'PASS' : 'FAIL', name, info ?? ''); };
+// the person's session: a different experiment, paused, quality Auto, dynamics on
+const before = await page.evaluate(() => { const m = window.__morph; m.loadExperiment('avalanche', 7); for (let i = 0; i < 120; i++) m.engine.tick(); m.playing = false; m.syncControls(); const d = m.debug(); return { exp: d.experiment, tick: d.tick, hash: d.hash, mode: m.quality.mode, dyn: d.render.dynamics, v7: d.render.v7 }; });
+const text = await page.evaluate(() => window.__morph.runBenchmark({ settle: 600, measure: 2500, scenes: ['healing-bridge', 'fire-lattice'] }));
+const after = await page.evaluate(() => { const m = window.__morph; const d = m.debug(); return { exp: d.experiment, tick: d.tick, hash: d.hash, mode: m.quality.mode, dyn: d.render.dynamics, v7: d.render.v7, playing: m.playing }; });
+check('benchmark returns v6 High, v7 High and v7 Auto per scene', /Healing Bridge/.test(text) && /Fire Lattice/.test(text) && /Average fps: v6 High [0-9.]+, v7 High [0-9.]+, v7 Auto [0-9.]+/.test(text) && /(Low|Medium|High|Ultra)( [0-9]+%)?\s*$/m.test(text), text);
+check('results sheet is open with the same text', await page.evaluate(() => document.getElementById('bench-sheet').classList.contains('open') && document.getElementById('bench-out').textContent.length > 100));
+check('session restored (experiment, tick, hash, paused, quality mode, dynamics, v7 path)', before.exp === after.exp && before.tick === after.tick && before.hash === after.hash && before.mode === after.mode && before.dyn === after.dyn && before.v7 === true && after.v7 === true && after.playing === false, JSON.stringify({ before, after }));
+mkdirSync('artifacts/v7', { recursive: true });
+await page.screenshot({ path: 'artifacts/v7/bench-sheet.png' });
+// dynamics switch in the menu
+await page.evaluate(() => window.__morph.closeSheets());
+const sw = await page.evaluate(() => { const m = window.__morph; m.openSheet('menu-sheet'); const b = document.getElementById('dyn-view'); const a = b.getAttribute('aria-checked'); b.click(); const c = b.getAttribute('aria-checked'); const d1 = m.debug().render.dynamics; b.click(); return { a, c, d1, d2: m.debug().render.dynamics, pref: localStorage.getItem('morph.v7.dynamics') }; });
+check('Matter dynamics switch turns dynamics off and on and remembers it', sw.a === 'true' && sw.c === 'false' && sw.d1 === false && sw.d2 === true && sw.pref === '1', JSON.stringify(sw));
+check('no page errors', errors.length === 0, errors.join('; '));
+writeFileSync('artifacts/v7/bench-check.json', JSON.stringify({ results, text, errors }, null, 1));
+await browser.close(); srv.close();
+process.exit(results.every((r) => r.ok) ? 0 : 1);

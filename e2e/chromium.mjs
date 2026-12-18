@@ -236,9 +236,9 @@ async function measure(label, throttle) {
 }
 
 // ---------------- v2 graphics checks ----------------
-await R.check('v6: MORPH Engine (3D, WebGL 2) is active by default with no errors', async () => {
+await R.check('v7: MORPH Engine (3D, WebGL 2, v7 path) is active by default with no errors', async () => {
   const d = await dbg();
-  assert(d.render.renderer === 'engine' && d.render.engine === 'v6', 'renderer is ' + d.render.renderer);
+  assert(d.render.renderer === 'engine' && d.render.engine === 'v7', 'renderer is ' + d.render.renderer + ' ' + d.render.engine);
   assert(d.render.triangles > 0 && d.render.draws > 0, 'no geometry drawn');
   assert(d.render.hdr === true, 'HDR path not active');
   const info = await page.evaluate(() => {
