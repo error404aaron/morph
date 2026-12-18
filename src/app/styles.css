@@ -142,3 +142,10 @@ body.immersive .hud-top > *, body.immersive .dock > * { pointer-events: none; }
 body.immersive .exit-immersive { display: grid; }
 .hud-top, .dock { transition: opacity 0.25s ease, transform 0.25s ease; }
 .chip .sw { box-shadow: 0 0 8px rgba(160, 180, 255, 0.25); }
+
+/* v6 benchmark */
+.bench-ov { position: fixed; inset: 0; z-index: 60; display: none; align-items: center; justify-content: center; background: rgba(8, 10, 14, 0.35); pointer-events: auto; text-align: center; }
+.bench-ov.on { display: flex; }
+.bench-ov > div { background: var(--panel-solid); border-radius: 16px; padding: 16px 20px; max-width: 300px; }
+.bench-ov p { margin: 0 0 8px; }
+.bench-out { font: 10px/1.35 ui-monospace, Menlo, monospace; white-space: pre; overflow-x: auto; max-height: 50vh; background: rgba(255, 255, 255, 0.04); border-radius: 8px; padding: 8px; user-select: text; -webkit-user-select: text; }

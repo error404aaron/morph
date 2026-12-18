@@ -1,0 +1,30 @@
+{
+ "results": [
+  {
+   "name": "benchmark returns a results table for both looks",
+   "ok": true,
+   "info": "MORPH v6.0.0-rc.1 benchmark 2026-12-18 05:34 UTC\nDevice: (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/141.0.7390.0 Safari/537.36\nScreen 390x844 @2x, quality High (fixed), sim 1x, 2.5 s per run\nScene               v5 look fps (p95 ms) | v6 fps (p95 ms) | v6 frame CPU ms | dynamics ms\nSelf-Healing Bridge   7.5 (250.0)       |   4.0 (250.0) |  57.5           | 21.74\nFire Lattice          0.0 (  0.0)       |  60.2 ( 16.6) |  14.3           | 19.46\nAverage fps: v5 look 3.7, v6 dynamics 32.1"
+  },
+  {
+   "name": "results sheet is open with the same text",
+   "ok": true
+  },
+  {
+   "name": "session restored (experiment, tick, hash, paused, quality mode, dynamics)",
+   "ok": true,
+   "info": "{\"before\":{\"exp\":\"avalanche\",\"tick\":120,\"hash\":\"9b739854\",\"mode\":\"auto\",\"dyn\":true},\"after\":{\"exp\":\"avalanche\",\"tick\":120,\"hash\":\"9b739854\",\"mode\":\"auto\",\"dyn\":true,\"playing\":false}}"
+  },
+  {
+   "name": "Matter dynamics switch turns dynamics off and on and remembers it",
+   "ok": true,
+   "info": "{\"a\":\"true\",\"c\":\"false\",\"d1\":false,\"d2\":true,\"pref\":\"1\"}"
+  },
+  {
+   "name": "no page errors",
+   "ok": true,
+   "info": ""
+  }
+ ],
+ "text": "MORPH v6.0.0-rc.1 benchmark 2026-12-18 05:34 UTC\nDevice: (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/141.0.7390.0 Safari/537.36\nScreen 390x844 @2x, quality High (fixed), sim 1x, 2.5 s per run\nScene               v5 look fps (p95 ms) | v6 fps (p95 ms) | v6 frame CPU ms | dynamics ms\nSelf-Healing Bridge   7.5 (250.0)       |   4.0 (250.0) |  57.5           | 21.74\nFire Lattice          0.0 (  0.0)       |  60.2 ( 16.6) |  14.3           | 19.46\nAverage fps: v5 look 3.7, v6 dynamics 32.1",
+ "errors": []
+}

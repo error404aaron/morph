@@ -76,6 +76,11 @@ const vec3 ALLOYS[8] = vec3[8](
   vec3(0.64, 0.48, 0.95), vec3(0.95, 0.52, 0.64), vec3(0.55, 0.84, 0.42), vec3(0.76, 0.80, 0.88));
 in vec2 v_g;
 out vec4 o;
+float g_h = 0.0; // surface height at the shaded point (v6 volumetric layers)
+#ifdef DYN
+vec4 g_ph = vec4(0.0); // displacement xy, stress, damage
+vec4 g_fl = vec4(0.0); // energy, thermal front, heal, melt
+#endif
 
 vec3 plateColor(vec2 g, vec3 V, float sh, float ao) {
   float ins = inside(g);
@@ -136,6 +141,59 @@ vec3 shadeOrganic(vec2 g, vec3 N, vec3 V, vec4 F, float h, vec3 alb, float sss, 
   return m;
 }
 
+
+#if STYLE == 3 && defined(DYN)
+// v6 physically dynamic matter: fracture interiors and healing seams, stress, energy transport, thermal fronts
+// and molten surfaces, layered over the v5 material systems.
+vec3 dynamicsV6(vec3 m, vec2 g, vec3 N, vec3 V, vec3 alb, vec3 replAlb, vec3 crysAlb, float wMetal, float wCrystal, float wRepl, float wMesh) {
+  float D = g_ph.w, st = g_ph.z;
+  float E = g_fl.x, fr = g_fl.y, hl = g_fl.z, mt = g_fl.w;
+  // fracture: the groove is dark, its interior shows the material's inside (hot metal core, lit crystal
+  // body, inner tissue, live circuitry), brightest while the break is fresh
+  float cr = crackMask(g, D);
+  if (cr > 0.0) {
+    // crystal: a dark, deep fissure whose walls catch a bright refracted rim; others glow from inside
+    float rim = cr * (1.0 - cr) * 4.0;
+    vec3 inner = wMetal * vec3(1.0, 0.42, 0.12) * 2.0 * D
+               + wCrystal * (mix(crysAlb, vec3(0.75, 0.95, 1.0), 0.5) * rim * 2.2)
+               + wRepl * mix(replAlb, vec3(0.95, 0.3, 0.4), 0.6) * 0.8
+               + wMesh * vec3(0.4, 0.8, 1.0) * 1.8 * D;
+    float dark = mix(0.65, 0.92, wCrystal);
+    m = mix(m, m * 0.12, cr * dark) + inner * cr * (0.3 + 0.7 * D);
+  }
+  // reconstruction: assembling matter welds the crack shut with a bright seam
+  if (hl > 0.01) {
+    vec3 seam = mix(vec3(1.0, 0.85, 0.55), alb + 0.3, 0.4);
+    m += seam * hl * (cr * 1.6 + 0.18);
+  }
+  // stress: metal and nanotech sheen cold-white where strained, living matter thins and brightens when stretched
+  m += vec3(0.55, 0.72, 1.0) * smoothstep(0.35, 1.0, st) * 0.22 * (wMetal + wMesh);
+  m += replAlb * st * 0.35 * wRepl;
+  // energy transport: a flow map advects streaks down the energy gradient (two phases cross-faded)
+  if (E > 0.03 && u_detail > 0.0) {
+    vec2 uv = g / u_grid, px = 1.0 / u_grid;
+    vec2 gE = vec2(texture(u_flow, uv + vec2(px.x, 0.0)).r - texture(u_flow, uv - vec2(px.x, 0.0)).r,
+                   texture(u_flow, uv + vec2(0.0, px.y)).r - texture(u_flow, uv - vec2(0.0, px.y)).r);
+    vec2 dir = length(gE) > 1e-3 ? -normalize(gE) : vec2(0.0, 1.0);
+    float t = u_time * 0.7;
+    float p0 = fract(t), p1 = fract(t + 0.5);
+    float n0 = fnoise((g - dir * p0 * 3.0) * vec2(1.6, 1.6) + dir.yx * 3.1);
+    float n1 = fnoise((g - dir * p1 * 3.0) * vec2(1.6, 1.6) + 7.7);
+    float n = mix(n0, n1, abs(2.0 * p0 - 1.0));
+    float streak = smoothstep(0.58, 0.9, n);
+    vec3 ec = wMesh * mix(vec3(0.56, 0.46, 1.0), vec3(0.6, 0.9, 1.0), 0.6) + wRepl * mix(replAlb, vec3(1.0), 0.4) + wMetal * vec3(1.0, 0.8, 0.5);
+    m += ec * E * (0.08 + streak * 1.3) * u_detail;
+  }
+  // thermal propagation: where temperature is rising, a bright incandescent front runs through the matter
+  if (fr > 0.01) m += blackbody(0.35 + 0.6 * fr) * fr * 0.55;
+  // melting: the surface turns to a glossy, glowing liquid
+  if (mt > 0.01) {
+    vec3 molten = blackbody(0.3 + 0.5 * mt) * 1.1 + envStudio(reflect(-V, N), 0.04) * 0.5;
+    m = mix(m, molten, mt * 0.55);
+  }
+  return m;
+}
+#endif
 #if STYLE == 3
 // ---- v5 material systems: each class shades with its own model, blended by per-cell coverage weights.
 
@@ -152,6 +210,16 @@ vec3 shadeMetalV5(vec2 g, vec3 N, vec3 V, vec3 alb, float metal, float rough, fl
   // temper colours where metal heats, before it glows
   vec3 tint = mix(vec3(1.0), vec3(0.9, 0.6, 0.85), smoothstep(0.1, 0.5, heatS) * 0.6);
   vec3 m = pbr(N, V, a * tint, metal, rgh, sh, ao);
+#ifdef DYN
+  // v6 volumetric plate: thick metal is laminated; steep faces (bevels, crack walls) show the layer lines
+  {
+    float slope = 1.0 - N.z;
+    float lay = abs(fract(g_h * 2.2 + 0.15) - 0.5) * 2.0;
+    float line = smoothstep(0.82, 0.97, lay) * smoothstep(0.2, 0.55, slope);
+    m *= 1.0 - 0.45 * line * wWall;
+    m += a * smoothstep(0.55, 0.75, lay) * (1.0 - smoothstep(0.75, 0.85, lay)) * smoothstep(0.3, 0.6, slope) * 0.12 * wWall;
+  }
+#endif
   // heater coils: glowing channels cut into the copper
   if (wHeat > 0.05) {
     float coil = smoothstep(0.32, 0.12, abs(fract(g.y * 0.5 + 0.25 * sin(g.x * 0.9)) - 0.5));
@@ -194,7 +262,29 @@ vec3 shadeCrystalV5(vec2 g, vec3 N, vec3 V, float h, vec3 alb, float sh, float a
     float fleck = smoothstep(0.86, 0.95, vnoise(p * 2.1 + float(k) * 7.1));
     float veil = smoothstep(0.45, 0.9, vnoise(p * 0.55 + float(k) * 3.3 + u_time * 0.01));
     inc += (alb * 1.6 + 0.2) * (fleck * 0.9 + veil * 0.12) * exp(-sigma * d * 2.0) / float(k);
+#ifdef DYN
+    // v6 internal cavities: gas bubbles trapped at three depths; their rims flash by total internal reflection
+    if (u_detail > 0.0) {
+      vec2 bp = p * 0.85 + float(k) * 5.3;
+      vec2 bi = floor(bp), bf = fract(bp);
+      vec2 bc = vec2(fhash(bi), fhash(bi + 3.7)) * 0.36 + 0.32;
+      float br = 0.12 + 0.18 * fhash(bi + 9.1);
+      float dd = length(bf - bc) / br;
+      float cav = step(0.6, fhash(bi + 1.3)) * (1.0 - smoothstep(0.85, 1.0, dd));
+      float rimC = cav * smoothstep(0.5, 0.95, dd);
+      inc += (vec3(0.85, 0.93, 1.0) * rimC * 1.4 - alb * cav * 0.4) * exp(-sigma * d * 1.5) / float(k);
+    }
+#endif
   }
+#ifdef DYN
+  // v6 photoelastic stress: strained crystal shows interference fringes (colour bands follow stress and depth)
+  {
+    float st = g_ph.z;
+    float ph = st * 3.0 + depth * 0.06;
+    float band = 1.0 - smoothstep(0.0, 0.16, abs(fract(ph) - 0.5));
+    trans += hue2rgb(fract(ph * 0.5 + 0.1)) * band * smoothstep(0.12, 0.45, st) * 0.32;
+  }
+#endif
   trans += inc * (0.35 + 0.65 * sh) * u_detail;
   // light scattered inside: brighter body facing the key light
   trans += alb * (0.04 + 0.2 * max(dot(N, u_lightDir), 0.0) * sh) * facetTone;
@@ -239,6 +329,18 @@ vec3 shadeBioV5(vec2 g, vec3 N, vec3 V, vec4 F, float h, vec3 alb, float energy,
   body += a * pow(1.0 - NoV, 2.4) * 1.1;
   // nucleus: denser, darker core with a faint inner light
   body = mix(body, deep * 0.55 + a * 0.12 * (0.6 + energy * 2.0), nuc * 0.75 * u_detail);
+#ifdef DYN
+  // v6 depth: organelles suspended deeper in the body, seen through the translucent wall with parallax
+  if (u_detail > 0.0 && th > 0.15) {
+    vec2 pdir = vec2(-V.x, V.y) / max(V.z, 0.35);
+    vec2 q = (g + pdir * h * 0.55) * 1.35 + 11.0;
+    vec2 qi = floor(q), qf = fract(q);
+    vec2 qc = vec2(fhash(qi), fhash(qi + 5.1)) * 0.4 + 0.3;
+    float qd = length(qf - qc) / (0.14 + 0.1 * fhash(qi + 2.9));
+    float org = step(0.45, fhash(qi + 7.7)) * (1.0 - smoothstep(0.6, 1.0, qd));
+    body = mix(body, deep * 0.7 + a * 0.18 * (0.5 + energy * 2.0), org * 0.45 * th);
+  }
+#endif
   // walls are thin and bright where light passes through them; energy runs along the network
   float pulse = smoothstep(0.75, 1.0, sin(u_time * 2.0 - g.y * 0.18 + g.x * 0.09 + hash12(cid) * 2.0) * 0.5 + 0.5);
   body += mix(a, vec3(1.0), 0.25) * wall * (0.09 + energy * 1.1 * (0.3 + pulse)) * u_detail;
@@ -295,15 +397,23 @@ vec3 shadeV5(vec2 g, vec3 N, vec3 N0, vec3 V, vec4 F, float h, vec3 alb, vec3 re
   // fusion and fracture flash in the dynamics field
   float flash = texture(u_dyn, g / u_grid).g;
   m += mix(alb, vec3(1.0), 0.5) * flash * flash * 0.6;
+#ifdef DYN
+  m = dynamicsV6(m, g, N0, V, alb, replAlb, crysAlb, wMetal, wCrystal, wRepl, wMesh);
+#endif
   return m;
 }
 #endif
 
 void main() {
-  vec2 g = v_g;
+  vec2 gp = v_g;   // plate position
+  vec2 g = wp(gp); // material position (v6: the matter seen here came from g, deformed)
   vec4 F = fieldB(g);
+#ifdef DYN
+  g_ph = texture(u_phys, g / u_grid);
+  g_fl = texture(u_flow, g / u_grid);
+#endif
 #ifdef CACHE
-  vec2 cuv = cacheUV(g);
+  vec2 cuv = cacheUV(gp);
   vec4 CA = cacheB(u_cacheA, cuv);
   vec4 CB = texture(u_cacheB, cuv);
   float h = CA.r;
@@ -324,12 +434,13 @@ void main() {
   // reconstruction than central differences, still unbiased, so the shading stays on the silhouette
   float e = 0.3;
   const vec2 D0 = vec2(1.0, 0.0), D1 = vec2(-0.5, 0.8660254), D2 = vec2(-0.5, -0.8660254);
-  vec2 gr = (heightAt(g + D0 * e) * D0 + heightAt(g + D1 * e) * D1 + heightAt(g + D2 * e) * D2) * (2.0 / (3.0 * e));
+  vec2 gr = (heightAt(gp + D0 * e) * D0 + heightAt(gp + D1 * e) * D1 + heightAt(gp + D2 * e) * D2) * (2.0 / (3.0 * e));
   vec3 N = normalize(vec3(-gr.x, gr.y, 1.0));
-  float ao = fieldAO(g, h);
-  float sh = u_shadowSteps > 0 ? softShadow(vec3(g, h + 0.06)) : 1.0;
+  float ao = fieldAO(gp, h);
+  float sh = u_shadowSteps > 0 ? softShadow(vec3(gp, h + 0.06)) : 1.0;
 #endif
-  vec3 P = vec3(g.x, -g.y, h);
+  g_h = h;
+  vec3 P = vec3(gp.x, -gp.y, h);
   vec3 V = normalize(u_eye - P);
   float s = shapeOf(F.r) * inside(g);
 
@@ -439,7 +550,7 @@ void main() {
 
   float heatS = F.b;
   float glowL = fieldLin(g, 3.2).b;
-  vec3 plate = plateColor(g, V, sh, ao);
+  vec3 plate = plateColor(gp, V, sh, ao);
   plate += vec3(1.0, 0.38, 0.1) * glowL * 0.3;
   vec3 col = plate;
 

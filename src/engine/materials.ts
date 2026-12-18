@@ -34,6 +34,8 @@ export interface StyleDef {
   wave?: number;
   /** v5: organic shell height in cells; 0 = no shell layer. */
   shell?: number;
+  /** v6: physically dynamic matter (deformation, fracture, transport); 0 = off. */
+  phys?: number;
   mats: MaterialDef[];
 }
 
@@ -125,6 +127,7 @@ export const STYLES: Record<StyleId, StyleDef> = {
     bloom: 0.6,
     wave: 0.45,
     shell: 3.3,
+    phys: 1,
     mats: (() => {
       const m: MaterialDef[] = [];
       m[M.EMPTY] = none;

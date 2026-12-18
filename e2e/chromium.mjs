@@ -236,9 +236,9 @@ async function measure(label, throttle) {
 }
 
 // ---------------- v2 graphics checks ----------------
-await R.check('v5: MORPH Engine (3D, WebGL 2) is active by default with no errors', async () => {
+await R.check('v6: MORPH Engine (3D, WebGL 2) is active by default with no errors', async () => {
   const d = await dbg();
-  assert(d.render.renderer === 'engine' && d.render.engine === 'v5', 'renderer is ' + d.render.renderer);
+  assert(d.render.renderer === 'engine' && d.render.engine === 'v6', 'renderer is ' + d.render.renderer);
   assert(d.render.triangles > 0 && d.render.draws > 0, 'no geometry drawn');
   assert(d.render.hdr === true, 'HDR path not active');
   const info = await page.evaluate(() => {
@@ -251,7 +251,7 @@ await R.check('v5: MORPH Engine (3D, WebGL 2) is active by default with no error
   return { render: d.render, canvas: info };
 });
 
-await R.check('v5: rendering never changes the simulation (real frames vs headless replay)', async () => {
+await R.check('v6: rendering never changes the simulation (real frames vs headless replay)', async () => {
   const out = {};
   for (const id of ['fire-lattice', 'replicator-soup']) {
     await page.evaluate((x) => { const a = window.__morph; a.loadExperiment(x, 1); a.speedIdx = 4; a.playing = true; }, id);
@@ -310,7 +310,7 @@ await R.check('v2: pinch zooms and pans without drawing; drawing maps correctly 
   return { zoom: d1.zoom, drawnCell: target };
 });
 
-await R.check('v5: renderer and quality settings switch live; v3, v2 and Classic stay available', async () => {
+await R.check('v6: renderer and quality settings switch live; v3, v2 and Classic stay available', async () => {
   // independent of the previous check: make sure the sim is playing
   await page.evaluate(() => { window.__morph.playing = true; window.__morph.syncControls(); });
   const sizes = {};
@@ -341,7 +341,7 @@ await R.check('v5: renderer and quality settings switch live; v3, v2 and Classic
   await page.locator('#rend [data-r="engine"]').tap();
   await page.waitForTimeout(400);
   const en = await dbg();
-  assert(en.render.renderer === 'engine', 'did not switch back to the v5 engine: ' + JSON.stringify(en.render) + ' errors: ' + errors.join('; '));
+  assert(en.render.renderer === 'engine', 'did not switch back to the v6 engine: ' + JSON.stringify(en.render) + ' errors: ' + errors.join('; '));
   assert((await page.textContent('#gfx-note')).includes('MORPH Engine'), 'graphics note does not name the engine');
   await page.locator('#scrim').tap({ position: { x: 20, y: 20 } });
   await page.waitForTimeout(300);
@@ -366,7 +366,7 @@ await R.check('v2: immersive view hides the controls and restores them', async (
   return { immersiveRect: d.rect };
 });
 
-for (const [kind, label, drawn] of [['engine', 'v5 Engine', 'triangles'], ['living', 'v3', 'bodies']]) {
+for (const [kind, label, drawn] of [['engine', 'v6 Engine', 'triangles'], ['living', 'v3', 'bodies']]) {
 await R.check(`${label}: a lost GPU context is restored in place and the simulation keeps running`, async () => {
   await page.evaluate((k) => { const a = window.__morph; a.setImmersive(false); a.closeSheets(); if (a.renderer.kind !== k) a.switchRenderer(k, false); a.playing = true; a.syncControls(); }, kind);
   await page.waitForTimeout(300);
@@ -417,7 +417,7 @@ await R.check('v2 renderer: losing the GPU context falls back to Classic and kee
   errors.length = 0; // the context-loss warning itself is expected
   await page.evaluate(() => window.__morph.switchRenderer('engine', false));
   await page.waitForTimeout(400);
-  assert((await dbg()).render.renderer === 'engine', 'v5 engine did not come back');
+  assert((await dbg()).render.renderer === 'engine', 'v6 engine did not come back');
   return { before: before.tick, after: after.tick };
 });
 
@@ -442,20 +442,20 @@ await R.check('landscape 844x390: controls move to the side, grid stays clear of
   return { landscape: { rect: d.rect, dock }, portraitRestored: p.rect };
 });
 
-await R.check('v5: heat view draws the thermal overlay without errors', async () => {
+await R.check('v6: heat view draws the thermal overlay without errors', async () => {
   const r = await page.evaluate(async () => {
     const a = window.__morph; a.loadExperiment('fire-lattice', 1); for (let i = 0; i < 200; i++) a.engine.tick();
     a.renderer.heatView = true;
     for (let i = 0; i < 4; i++) await new Promise((x) => requestAnimationFrame(x));
     return a.renderer.stats();
   });
-  await page.screenshot({ path: `${OUT}chromium-v5-heat.png` });
+  await page.screenshot({ path: `${OUT}chromium-v6-heat.png` });
   await page.evaluate(() => { window.__morph.renderer.heatView = false; });
   assert(errors.length === 0, 'errors: ' + errors.join('; '));
   return { draws: r.draws };
 });
-await R.check('performance, v5 Engine (WebGL 2 on SwiftShader), no throttle', () => measure('perfV5', 1));
-await R.check('performance, v5 Engine (WebGL 2 on SwiftShader), 4x CPU throttle', () => measure('perfV54x', 4));
+await R.check('performance, v6 Engine (WebGL 2 on SwiftShader), no throttle', () => measure('perfV6', 1));
+await R.check('performance, v6 Engine (WebGL 2 on SwiftShader), 4x CPU throttle', () => measure('perfV64x', 4));
 await page.evaluate(() => window.__morph.switchRenderer('living', false));
 await R.check('performance, v3 Living (WebGL 2 on SwiftShader), no throttle', () => measure('perfV3', 1));
 await R.check('performance, v3 Living (WebGL 2 on SwiftShader), 4x CPU throttle', () => measure('perfV34x', 4));

@@ -1,11 +1,11 @@
-/* MORPH v5 service worker: precache the app shell, serve cache-first, update in the background. */
+/* MORPH v6 service worker: precache the app shell, serve cache-first, update in the background. */
 const VERSION = '__VERSION__';
-// Each MORPH build family keeps its own cache prefix: v1, the v2, v3, v4 and v5 previews can share an origin
+// Each MORPH build family keeps its own cache prefix: v1, the v2, v3, v4, v5 and v6 previews can share an origin
 // (CacheStorage is per origin, not per scope) without one deleting another's offline copy.
-const PREFIX = 'morph-v5-';
+const PREFIX = 'morph-v6-';
 const CACHE = `${PREFIX}${VERSION}`;
 const PRECACHE = __PRECACHE__;
-const SCOPE = new URL(self.registration.scope).pathname; // e.g. /morph/v5/
+const SCOPE = new URL(self.registration.scope).pathname; // e.g. /morph/v6/
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -20,7 +20,7 @@ self.addEventListener('activate', (event) => {
         Promise.all(
           keys.map(async (k) => {
             if (k === CACHE) return;
-            if (k.startsWith(PREFIX)) return caches.delete(k); // an older v5 build
+            if (k.startsWith(PREFIX)) return caches.delete(k); // an older v6 build
             // Another MORPH build's cache is removed only when it served this very scope, i.e. when this
             // build replaced it at its own address. Builds at other addresses keep their offline copies.
             if (k.startsWith('morph-')) {

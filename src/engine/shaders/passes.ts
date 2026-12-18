@@ -17,6 +17,10 @@ uniform mat4 u_viewProj;
 uniform float u_time;
 uniform int u_kind; // mesh kind: 0 bead, 1 crystal, 2 node, 3 bot, 4 heater, 5 bond
 uniform float u_zBase; // v5: microstructure sits on a nanotech substrate instead of the bare plate
+#ifdef DYN
+uniform sampler2D u_phys;
+uniform vec2 u_grid;
+#endif
 layout(location = 0) in vec3 a_pos;
 layout(location = 1) in vec3 a_nrm;
 layout(location = 2) in vec4 a_i0; // x, y, presence, seed
@@ -50,6 +54,10 @@ void main() {
   vec3 local = R * lp;
   float zoff = (1.0 - p) * 3.2;
   float bob = u_kind == 3 ? sin(u_time * 2.0 + seed * 30.0) * 0.06 : 0.0;
+#ifdef DYN
+  // v6: nodes and struts ride the matter's displacement field
+  jit += (textureLod(u_phys, (a_i0.xy + 0.5) / u_grid, 0.0).xy * 255.0 - 128.0) / 98.0;
+#endif
   vec3 wp = vec3(a_i0.x + 0.5 + jit.x + local.x, -(a_i0.y + 0.5 + jit.y) + local.y, local.z + zoff + bob + u_zBase);
   v_wp = wp;
   v_n = R * a_nrm;

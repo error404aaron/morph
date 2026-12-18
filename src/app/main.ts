@@ -34,9 +34,10 @@ const MAT_SWATCH: Record<number, string> = {
 type RendererPref = 'engine' | 'living' | 'enhanced' | 'classic';
 const RESTORE_WAIT_MS = 2500;
 const MAX_REBUILDS = 2;
-// v5 keeps its own renderer preference: every MORPH version shares this origin's storage.
-const PREF_RENDERER = 'morph.v5.renderer';
+// v6 keeps its own renderer preference: every MORPH version shares this origin's storage.
+const PREF_RENDERER = 'morph.v6.renderer';
 const PREF_QUALITY = 'morph.quality';
+const PREF_DYNAMICS = 'morph.v6.dynamics';
 function readPref(key: string): string | null {
   try {
     return localStorage.getItem(key);
@@ -97,6 +98,8 @@ class App {
   stepMs = 0;
   drawMs = 0;
   frameTimes: number[] = [];
+  /** v6 in-app benchmark state: while set, frame intervals are recorded and autosave is held. */
+  private bench: { rec: number[] | null; work: number[] | null; stop: boolean } | null = null;
   private acc = 0;
   private last = 0;
   private pointers = new Map<number, { x: number; y: number }>();
@@ -141,6 +144,7 @@ class App {
     if (pref === 'engine') {
       try {
         const g = new EngineRenderer(canvas, w, gh, this.quality, 'materials');
+        g.dynamics = readPref(PREF_DYNAMICS) !== '0';
         g.onLost = () => this.onGpuLost(g, 'engine');
         g.onRestored = () => {
           window.clearTimeout(this.restoreTimer);
@@ -255,6 +259,7 @@ class App {
       h(`<button class="icon-btn exit-immersive" id="exit-immersive" aria-label="Show controls">${ICON.collapse}</button>`),
       h('<div class="replay-banner" id="replay-banner">Replaying…</div>'),
       h('<div class="toast" id="toast" role="status"></div>'),
+      h('<div class="bench-ov" id="bench-ov" role="status"><div><p>Benchmark running</p><p class="muted small" id="bench-msg"></p><p class="muted small">Keep the phone still and the screen on.</p><button class="btn" id="bench-stop">Stop</button></div></div>'),
       h('<div id="safe-probe" aria-hidden="true"></div>'),
     );
     const dock = h('<div class="dock" id="dock"></div>');
@@ -278,7 +283,7 @@ class App {
     dock.append(mats, tools, transport);
     root.append(dock);
     root.append(h('<div class="scrim" id="scrim"></div>'));
-    root.append(this.buildExperimentSheet(), this.buildMenuSheet());
+    root.append(this.buildExperimentSheet(), this.buildMenuSheet(), this.buildBenchSheet());
 
     $('#exp-btn').addEventListener('click', () => this.openSheet('exp-sheet'));
     $('#menu-btn').addEventListener('click', () => {
@@ -340,6 +345,30 @@ class App {
     return sheet;
   }
 
+  private buildBenchSheet(): HTMLElement {
+    const sheet = h(`<div class="sheet" id="bench-sheet" role="dialog" aria-label="Benchmark results"><div class="grab"></div>
+      <h2>Benchmark</h2>
+      <pre class="bench-out" id="bench-out"></pre>
+      <div class="btn-row"><button class="btn accent" id="bench-copy">Copy results</button><button class="btn" id="bench-close">Close</button></div>
+    </div>`);
+    $('#bench-copy', sheet).addEventListener('click', () => {
+      const text = $('#bench-out').textContent ?? '';
+      const ok = () => this.toast('Results copied', 'ok');
+      const fallback = () => {
+        const range = document.createRange();
+        range.selectNodeContents($('#bench-out'));
+        const sel = window.getSelection();
+        sel?.removeAllRanges();
+        sel?.addRange(range);
+        this.toast(document.execCommand?.('copy') ? 'Results copied' : 'Select the text to copy it', '');
+      };
+      if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(ok, fallback);
+      else fallback();
+    });
+    $('#bench-close', sheet).addEventListener('click', () => this.closeSheets());
+    return sheet;
+  }
+
   private buildMenuSheet(): HTMLElement {
     const sheet = h(`<div class="sheet" id="menu-sheet" role="dialog" aria-label="Menu"><div class="grab"></div>
       <h2>MORPH</h2>
@@ -360,9 +389,10 @@ class App {
         <button data-q="auto">Auto</button>${LEVELS.map((l, i) => `<button data-q="${i}">${l.name}</button>`).join('')}
       </div>
       <p class="muted small" id="gfx-note"></p>
+      <div class="row-between"><span>Matter dynamics</span><button class="switch" id="dyn-view" role="switch" aria-checked="true" aria-label="Matter dynamics"></button></div>
       <div class="row-between"><span>Heat overlay</span><button class="switch" id="heat-view" role="switch" aria-checked="false" aria-label="Heat overlay"></button></div>
       <h3>Run</h3>
-      <div class="btn-row"><button class="btn" id="reseed-btn">New random seed</button></div>
+      <div class="btn-row"><button class="btn" id="reseed-btn">New random seed</button><button class="btn" id="bench-btn">Benchmark</button></div>
       <p class="muted" id="about"></p>
     </div>`);
     $('#save-btn', sheet).addEventListener('click', () => void this.saveSlot());
@@ -398,6 +428,14 @@ class App {
       this.renderer.heatView = !this.renderer.heatView;
       this.syncMenu();
     });
+    $('#dyn-view', sheet).addEventListener('click', () => {
+      const r = this.renderer as Partial<EngineRenderer>;
+      if (this.renderer.kind !== 'engine' || r.dynamics === undefined) return;
+      r.dynamics = !r.dynamics;
+      writePref(PREF_DYNAMICS, r.dynamics ? '1' : '0');
+      this.syncMenu();
+    });
+    $('#bench-btn', sheet).addEventListener('click', () => void this.runBenchmark());
     $('#reseed-btn', sheet).addEventListener('click', () => {
       this.loadExperiment(this.engine.experimentId, (Date.now() % 1_000_000) + 2);
       this.closeSheets();
@@ -441,6 +479,10 @@ class App {
     $('#mut-val').textContent = `(${(p.mutation / 10).toFixed(1)}%)`;
     $('#heat-view').setAttribute('aria-checked', String(this.renderer.heatView));
     const kind = this.renderer.kind;
+    const dynBtn = $('#dyn-view') as HTMLButtonElement;
+    dynBtn.setAttribute('aria-checked', String(kind === 'engine' && (this.renderer as EngineRenderer).dynamics));
+    dynBtn.disabled = kind !== 'engine';
+    ($('#bench-btn') as HTMLButtonElement).disabled = kind !== 'engine';
     const gl = kind !== 'classic';
     const active = kind === 'engine' ? 'engine' : kind === 'living' ? 'living' : kind === 'gl' ? 'enhanced' : 'classic';
     document.querySelectorAll<HTMLElement>('#rend [data-r]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.r === active)));
@@ -479,7 +521,7 @@ class App {
   }
 
   async autosave(): Promise<void> {
-    if (!this.dirty || this.replay) return;
+    if (!this.dirty || this.replay || this.bench) return;
     this.dirty = false;
     try {
       const bytes = await this.currentSaveBytes();
@@ -745,6 +787,7 @@ class App {
     const dt = this.last ? Math.min(now - this.last, 250) : TICK_MS;
     this.last = now;
     this.frameTimes.push(dt);
+    if (this.bench?.rec) this.bench.rec.push(dt);
     if (this.frameTimes.length > 240) this.frameTimes.shift();
     const t0 = performance.now();
     if (this.replay) {
@@ -772,6 +815,7 @@ class App {
     const t2 = performance.now();
     this.stepMs = this.stepMs * 0.9 + (t1 - t0) * 0.1;
     this.drawMs = this.drawMs * 0.9 + (t2 - t1) * 0.1;
+    if (this.bench?.work) this.bench.work.push(t2 - t0);
     this.fps = this.fps * 0.95 + (1000 / Math.max(dt, 1)) * 0.05;
     if ((this.engine.world.tick & 15) === 0 || !this.playing) {
       $('#st-a').textContent = `tick ${this.engine.world.tick}`;
@@ -789,6 +833,92 @@ class App {
     pin(this.root);
     window.addEventListener('scroll', () => { if (window.scrollX || window.scrollY) window.scrollTo(0, 0); }, { passive: true });
     requestAnimationFrame(this.frame);
+  }
+
+  /**
+   * v6 benchmark: every experiment twice at fixed High quality, first with the v5 look (dynamics off, the exact v5
+   * shaders) and then with v6 matter dynamics, 1.5 s settle then 6 s measured while the sim plays at 1x. The
+   * person's own session is put aside and restored afterwards; autosave is held while it runs.
+   */
+  async runBenchmark(opts: { settle?: number; measure?: number; scenes?: string[] } = {}): Promise<string> {
+    if (this.bench || this.renderer.kind !== 'engine' || this.replay) return '';
+    const settle = opts.settle ?? 1500, measure = opts.measure ?? 6000;
+    const scenes = EXPERIMENTS.filter((e) => !opts.scenes || opts.scenes.includes(e.id));
+    await this.autosave();
+    this.closeSheets();
+    const r = this.renderer as EngineRenderer;
+    const saved = { engine: this.engine, playing: this.playing, speedIdx: this.speedIdx, mode: this.quality.mode, dyn: r.dynamics };
+    const bench: { rec: number[] | null; work: number[] | null; stop: boolean } = (this.bench = { rec: null, work: null, stop: false });
+    const ov = $('#bench-ov');
+    ov.classList.add('on');
+    $('#bench-stop').onclick = () => { bench.stop = true; };
+    const sleep = (ms: number) => new Promise<void>((res) => setTimeout(res, ms));
+    type Row = { id: string; name: string; fps: number[]; p95: number[]; work: number[]; phys: number };
+    const rows: Row[] = [];
+    const total = scenes.length * 2;
+    let k = 0;
+    try {
+      for (const ex of scenes) {
+        const row: Row = { id: ex.id, name: ex.name, fps: [], p95: [], work: [], phys: 0 };
+        rows.push(row);
+        for (const dyn of [false, true]) {
+          if (bench.stop) break;
+          k++;
+          $('#bench-msg').textContent = `${k}/${total} · ${ex.name} · ${dyn ? 'v6 dynamics' : 'v5 look'}`;
+          r.dynamics = dyn;
+          this.engine = new Engine(ex.id, 1);
+          for (let i = 0; i < 300; i++) this.engine.tick();
+          r.snap();
+          this.renderer.view.camera.reset(true);
+          this.acc = 0;
+          this.playing = true;
+          this.speedIdx = SPEEDS.indexOf(1);
+          this.quality.setMode(2, performance.now());
+          await sleep(settle);
+          bench.rec = [];
+          bench.work = [];
+          await sleep(measure);
+          const rec = bench.rec.slice(1), work = bench.work.slice(1);
+          bench.rec = bench.work = null;
+          const sum = rec.reduce((a, b) => a + b, 0);
+          const sorted = rec.slice().sort((a, b) => a - b);
+          row.fps.push(rec.length ? (rec.length * 1000) / sum : 0);
+          row.p95.push(sorted[Math.floor(sorted.length * 0.95)] ?? 0);
+          row.work.push(work.length ? work.reduce((a, b) => a + b, 0) / work.length : 0);
+          if (dyn) row.phys = Number((r.stats() as { physMs?: number }).physMs ?? 0);
+        }
+      }
+    } finally {
+      this.engine = saved.engine;
+      r.dynamics = saved.dyn;
+      this.quality.setMode(saved.mode, performance.now());
+      this.playing = saved.playing;
+      this.speedIdx = saved.speedIdx;
+      r.snap();
+      this.renderer.view.camera.reset(true);
+      this.acc = 0;
+      this.bench = null;
+      ov.classList.remove('on');
+      this.syncControls();
+      this.syncMenu();
+    }
+    const f1 = (v: number | undefined) => (v === undefined || v <= 0 ? '  n/a' : v.toFixed(1).padStart(5));
+    const lines = [
+      `MORPH v${__APP_VERSION__} benchmark ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC${bench.stop ? ' (stopped early)' : ''}`,
+      `Device: ${navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 110)}`,
+      `Screen ${screen.width}x${screen.height} @${devicePixelRatio}x, quality High (fixed), sim 1x, ${measure / 1000} s per run`,
+      'Scene               v5 look fps (p95 ms) | v6 fps (p95 ms) | v6 frame CPU ms | dynamics ms',
+    ];
+    const done = rows.filter((x) => x.fps.length === 2);
+    for (const x of rows) lines.push(`${x.name.padEnd(19)} ${f1(x.fps[0])} (${f1(x.p95[0])})       | ${f1(x.fps[1])} (${f1(x.p95[1])}) | ${f1(x.work[1])}           | ${x.phys.toFixed(2)}`);
+    if (done.length) {
+      const avg = (i: number) => done.reduce((a, x) => a + x.fps[i], 0) / done.length;
+      lines.push(`Average fps: v5 look ${avg(0).toFixed(1)}, v6 dynamics ${avg(1).toFixed(1)}`);
+    }
+    const text = lines.join('\n');
+    $('#bench-out').textContent = text;
+    this.openSheet('bench-sheet');
+    return text;
   }
 
   /** Read-only diagnostics used by automated browser tests. */
@@ -828,7 +958,7 @@ async function boot(): Promise<void> {
   else app.toast(getExperiment(app.engine.experimentId).hint, '', 3600);
   app.start();
   try {
-    sessionStorage.removeItem('morph.v5.bridge'); // v5 started: a bridge retry counter is no longer needed
+    sessionStorage.removeItem('morph.v6.bridge'); // v6 started: a bridge retry counter is no longer needed
   } catch {}
   if ('serviceWorker' in navigator && import.meta.env.PROD) {
     navigator.serviceWorker.register('./sw.js').catch((err) => console.warn('SW registration failed', err));
@@ -841,7 +971,7 @@ void boot();
 (window as unknown as { __morphHash: typeof hashWorld }).__morphHash = hashWorld;
 
 function parseRendererPref(v: string | null | undefined): RendererPref | null {
-  if (v === 'engine' || v === 'v4' || v === 'v5') return 'engine';
+  if (v === 'engine' || v === 'v4' || v === 'v5' || v === 'v6') return 'engine';
   if (v === 'living' || v === 'v3') return 'living';
   if (v === 'enhanced' || v === 'gl' || v === 'v2') return 'enhanced';
   if (v === 'classic') return 'classic';

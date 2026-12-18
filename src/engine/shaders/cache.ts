@@ -36,6 +36,7 @@ float shadowH(vec2 g, float lod) { return heightLin(g, lod); }
 /** Organic shell (v5): a membrane envelope over replicator colonies, from the blurred organic class weight. */
 export const SHELL = `
 float shellAt(vec2 g) {
+  g = wp(g);
   float c = textureLod(u_cls, g / u_grid, 1.1).r;
   float s = smoothstep(0.18, 0.62, c);
   float breathe = 1.0 + 0.05 * sin(u_time * 1.6 + g.x * 0.37 + g.y * 0.23);
@@ -58,8 +59,9 @@ layout(location = 0) out vec4 o0;
 layout(location = 1) out vec4 o1;
 void main() {
   vec2 g = mix(u_cacheRect.xy, u_cacheRect.zw, v_uv);
-  vec4 F = fieldB(g);
-  float h = heightF(g, F);
+  vec2 gm = wp(g); // v6: the cache stores the deformed surface at plate positions
+  vec4 F = fieldB(gm);
+  float h = heightF(gm, F);
   // cached normal is the smooth body; granule relief is added per pixel (see grainDetail)
   g_noGrain = true;
   float e = 0.3;

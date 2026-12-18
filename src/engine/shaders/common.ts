@@ -30,6 +30,28 @@ uniform float u_time;
 
 vec4 fieldLin(vec2 g, float lod) { return textureLod(u_field, g / u_grid, lod); }
 
+#ifdef DYN
+// v6 matter dynamics: per-cell displacement (cells), stress, damage; energy, thermal front, heal, melt
+uniform sampler2D u_phys;
+uniform sampler2D u_flow;
+// backward warp: the matter seen at plate position g came from g - u(g)
+// displacement is stored as unorm8 around 128 (98 steps per cell, range +-1.3 cells)
+vec2 wp(vec2 g) { return g - (textureLod(u_phys, g / u_grid, 0.0).xy * 255.0 - 128.0) / 98.0; }
+float fhash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float fnoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(fhash(i), fhash(i + vec2(1, 0)), u.x), mix(fhash(i + vec2(0, 1)), fhash(i + vec2(1, 1)), u.x), u.y);
+}
+// crack mask from the damage field: a jagged line about half a cell wide along the walker's path
+float crackMask(vec2 g, float D) {
+  if (D < 0.05) return 0.0;
+  return smoothstep(0.55, 0.8, D + (fnoise(g * 2.7) - 0.5) * 0.3 * D);
+}
+#else
+vec2 wp(vec2 g) { return g; }
+#endif
+
 vec4 fieldB(vec2 g) {
   vec2 tc = g - 0.5;
   vec2 i = floor(tc);
@@ -87,8 +109,19 @@ vec3 grainDetail(vec2 g, float k) {
 
 float heightF(vec2 g, vec4 F) {
   float c = F.r;
-  float s = shapeOf(c);
   float d = F.g / max(c, 1e-3) * u_maxDepth;
+#if STYLE == 3 && defined(DYN)
+  // v6 surface tension: organic and molten matter behave as liquids. Their coverage is pulled toward a
+  // blurred copy, so nearby bodies join through rounded bridges (menisci) and sharp corners bead up.
+  float meltT = textureLod(u_flow, g / u_grid, 0.0).a;
+  float tens = max(textureLod(u_cls, g / u_grid, 0.0).r * 0.8, meltT);
+  if (tens > 0.01) {
+    vec4 Fb = fieldLin(g, 1.0);
+    c = mix(c, max(c, Fb.r * 1.25), tens);
+    d = mix(Fb.g / max(Fb.r, 1e-3) * u_maxDepth, d, smoothstep(0.02, 0.2, F.r));
+  }
+#endif
+  float s = shapeOf(c);
   float h = d * s;
   float gr = F.a / max(c, 1e-3);
   if (gr > 0.02 && u_iso.z > 0.0 && !g_noGrain) h += grainDetail(g, gr * s).x;
@@ -141,6 +174,14 @@ float heightF(vec2 g, vec4 F) {
     }
   }
 #endif
+#if STYLE == 3 && defined(DYN)
+  // melting slumps the body; fracture cuts a groove whose walls the cache shades, shadows and occludes
+  h *= 1.0 - 0.45 * meltT;
+  {
+    float D = textureLod(u_phys, g / u_grid, 0.0).a;
+    h -= crackMask(g, D) * min(h * 0.75, 1.6);
+  }
+#endif
   if (u_wave > 0.0) h += texture(u_dyn, g / u_grid).r * u_wave * smoothstep(0.1, 0.6, s);
   if (u_touch.z > 0.0) {
     vec2 dv = g - u_touch.xy;
@@ -149,10 +190,13 @@ float heightF(vec2 g, vec4 F) {
   return max(h, 0.0) * inside(g);
 }
 
-float heightAt(vec2 g) { return heightF(g, fieldB(g)); }
+float heightAt(vec2 g) { vec2 q = wp(g); return heightF(q, fieldB(q)); }
 
 /** Cheap height (single bilinear fetch) for shadow and AO marching. */
 float heightLin(vec2 g, float lod) {
+#ifdef DYN
+  if (lod < 0.5) g = wp(g);
+#endif
   vec4 F = fieldLin(g, lod);
   return F.g / max(F.r, 1e-3) * u_maxDepth * shapeOf(F.r) * inside(g);
 }

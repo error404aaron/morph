@@ -16,6 +16,7 @@ import { VisualState, EV_ASSEMBLE, EV_FRAGMENT } from './adapter';
 import { STYLES, STYLE_INDEX, materialUniforms, type StyleId, type StyleDef } from './materials';
 import { reliefGrid, microMeshes } from './geometry';
 import { Pool, PART_FLOATS } from './particles';
+import { MatterDynamics } from './physics';
 import { surfaceVS, surfaceFS } from './shaders/surface';
 import { CACHE_VS, cacheFS } from './shaders/cache';
 import { SHELL_VS, SHELL_FS } from './shaders/shell';
@@ -99,6 +100,15 @@ export class EngineRenderer implements WorldRenderer {
   private texOcc!: WebGLTexture;
   private texCls!: WebGLTexture;
   private texDyn!: WebGLTexture;
+  /** v6 matter dynamics (displacement, stress, damage) and transport (energy, thermal front, heal, melt). */
+  private texPhys!: WebGLTexture;
+  private texFlow!: WebGLTexture;
+  readonly dyn6: MatterDynamics;
+  /** v6 matter dynamics switch (off renders exactly the v5 materials pipeline; used for A/B benchmarks). */
+  dynamics = true;
+  private dynBuilt = false;
+  private physZero = true;
+  private physMs = 0;
   /** v5 surface cache: MRT (A height/normal/shadow, B AO/shell); null when float targets are unavailable. */
   private cache: { fb: WebGLFramebuffer; a: WebGLTexture; b: WebGLTexture; w: number; h: number } | null = null;
   private useCache = false;
@@ -125,6 +135,7 @@ export class EngineRenderer implements WorldRenderer {
     this.style = STYLES[styleId];
     this.mats = materialUniforms(this.style);
     this.vs = new VisualState(gw, gh);
+    this.dyn6 = new MatterDynamics(gw, gh);
     this.fieldF = new Float32Array(gw * gh * 4);
     this.applyStyleShapes();
     this.occ = new Uint8Array(gw * gh);
@@ -190,6 +201,9 @@ export class EngineRenderer implements WorldRenderer {
     this.texOcc = mkTex(this.gw, this.gh, gl.R8, gl.RED, true, true);
     this.texCls = mkTex(this.gw, this.gh, gl.RGBA8, gl.RGBA, true, true);
     this.texDyn = mkTex(this.gw, this.gh, gl.RG16F, gl.RG, true, false, gl.FLOAT);
+    this.texPhys = mkTex(this.gw, this.gh, gl.RGBA8, gl.RGBA, true, false);
+    this.texFlow = mkTex(this.gw, this.gh, gl.RGBA8, gl.RGBA, true, false);
+    this.physZero = false; // fresh textures hold undefined data until the first upload
     this.cache = null;
     // fullscreen quad
     this.quad = gl.createVertexArray()!;
@@ -249,16 +263,25 @@ export class EngineRenderer implements WorldRenderer {
     this.bloomB = [];
   }
 
+  /** v6 dynamics are active: the switch is on and the style carries them (only the materials style does). */
+  get physOn(): boolean {
+    return this.dynamics && (this.style.phys ?? 0) > 0;
+  }
+
   private buildPrograms(): void {
     const gl = this.gl;
     const st = STYLE_INDEX[this.style.id];
     for (const p of Object.values(this.P)) gl.deleteProgram(p.prog);
     const c = this.useCache;
+    const dy = this.physOn;
+    this.dynBuilt = dy;
+    // v6 dynamics compile in with one define, so with them off the shaders are the v5 shaders exactly
+    const D = (src: string) => (dy ? src.replace('precision highp sampler2D;\n', 'precision highp sampler2D;\n#define DYN 1\n') : src);
     this.P = {
-      surface: program(gl, surfaceVS(st, c), surfaceFS(st, this.direct, c), 'surface'),
-      cache: program(gl, CACHE_VS, cacheFS(st), 'cache'),
-      ...(c && st === 3 ? { shell: program(gl, SHELL_VS, SHELL_FS, 'shell') } : {}),
-      nano: program(gl, NANO_VS, NANO_FS, 'nano'),
+      surface: program(gl, D(surfaceVS(st, c)), D(surfaceFS(st, this.direct, c)), 'surface'),
+      cache: program(gl, CACHE_VS, D(cacheFS(st)), 'cache'),
+      ...(c && st === 3 ? { shell: program(gl, D(SHELL_VS), D(SHELL_FS), 'shell') } : {}),
+      nano: program(gl, D(NANO_VS), D(NANO_FS), 'nano'),
       spark: program(gl, PART_VS, SPARK_FS, 'spark'),
       shard: program(gl, PART_VS, SHARD_FS, 'shard'),
       bg: program(gl, QUAD_VS, BG_FS, 'bg'),
@@ -482,6 +505,19 @@ export class EngineRenderer implements WorldRenderer {
     }
   }
 
+  /** v6: chips and slivers thrown off along running cracks. */
+  private spawnDebris(): void {
+    const db = this.dyn6.debris;
+    const st = this.style;
+    for (let k = 0; k < db.count; k++) {
+      const m = db.mat[k];
+      const a = st.mats[m]?.albedo ?? [1, 1, 1];
+      const ang = Math.random() * Math.PI * 2, sp = 1.5 + Math.random() * 3;
+      if (m === M.CRYSTAL) this.shards.spawn(db.x[k], db.y[k], 1.6, Math.cos(ang) * sp, Math.sin(ang) * sp, 3 + Math.random() * 4, 0.6 + Math.random() * 0.6, 0.18 + Math.random() * 0.14, a[0] * 0.8 + 0.2, a[1] * 0.8 + 0.2, a[2] * 0.8 + 0.2, NaN, NaN, 1);
+      else this.shards.spawn(db.x[k], db.y[k], 1.4, Math.cos(ang) * sp, Math.sin(ang) * sp, 2 + Math.random() * 3, 0.5 + Math.random() * 0.5, 0.16, 0.5, 0.52, 0.6, NaN, NaN, 3);
+    }
+  }
+
   /** Build microstructure instances grouped by kind (nano style). */
   private packInstances(w: World): number {
     const vs = this.vs;
@@ -567,6 +603,8 @@ export class EngineRenderer implements WorldRenderer {
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this.texOcc); gl.uniform1i(u.u_occ, 2);
     gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, this.texCls); gl.uniform1i(u.u_cls, 3);
     gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, this.texDyn); gl.uniform1i(u.u_dyn, 4);
+    if (u.u_phys) { gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, this.texPhys); gl.uniform1i(u.u_phys, 7); }
+    if (u.u_flow) { gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D, this.texFlow); gl.uniform1i(u.u_flow, 8); }
     gl.uniform1f(u.u_wave, st.wave ?? 0);
     gl.uniform1f(u.u_shell, st.shell ?? 0);
     // texel centres sit exactly on grid positions: texel i of the cache is at -PAD + i / per
@@ -593,6 +631,22 @@ export class EngineRenderer implements WorldRenderer {
     // ---- adapter + uploads
     const jumped = this.vs.update(w, Math.min(dt, 100));
     if (jumped) { this.shards.clear(); this.sparks.clear(); } else this.spawnEvents(w);
+    if (this.physOn !== this.dynBuilt) this.buildPrograms();
+    if (this.physOn) {
+      const tq = performance.now();
+      this.dyn6.update(w, this.vs, Math.min(dt, 100), jumped, this.vs.touch);
+      this.spawnDebris();
+      // at rest the fields are all zero: skip the uploads (the textures already hold the rest state)
+      if (!(this.dyn6.idle && this.physZero)) {
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, this.texPhys);
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.gw, this.gh, gl.RGBA, gl.UNSIGNED_BYTE, this.dyn6.phys);
+        gl.bindTexture(gl.TEXTURE_2D, this.texFlow);
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.gw, this.gh, gl.RGBA, gl.UNSIGNED_BYTE, this.dyn6.flow);
+        this.physZero = this.dyn6.idle;
+      }
+      this.physMs = this.physMs * 0.9 + (performance.now() - tq) * 0.1;
+    }
     const pres = this.vs.presence;
     const inst = this.style.id === 'nano' || this.style.id === 'materials';
     if (this.style.id === 'nano') for (let i = 0; i < this.occ.length; i++) this.occ[i] = (pres[i] * 255) | 0;
@@ -809,7 +863,9 @@ export class EngineRenderer implements WorldRenderer {
   stats(): Record<string, unknown> {
     return {
       renderer: 'engine',
-      engine: 'v5',
+      engine: 'v6',
+      dynamics: this.physOn,
+      physMs: +this.physMs.toFixed(2),
       style: this.style.id,
       quality: this.level.name,
       qualityMode: this.quality.mode,
