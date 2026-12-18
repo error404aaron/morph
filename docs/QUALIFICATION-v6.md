@@ -243,3 +243,12 @@ Scripts: `scripts/v6-promote.mjs` and `scripts/v6-promote-webkit.mjs` (`<old-tre
 **What a phone that runs v1 will see.** The first one or two opens of /morph/ (or the home-screen icon) after the push can still show v1 while the new worker installs. From then on /morph/ is v6, also offline, with existing saves. A phone that never opened MORPH gets v6 straight away.
 
 **Rollback.** Revert the gh-pages commit (a new commit, no force-push). A rolled-back root would carry v1's worker again, which deletes every other `morph-` cache on activation, so previews re-download once.
+
+## Published at /morph/ (2026-12-18)
+
+The owner replied "Publish v6" at 07:06 UTC. gh-pages 91bfbe3 pushed at about 07:07 UTC as a fast-forward from 2f08abf (no force-push). Live check in a cloud browser at about 07:08 UTC:
+- /morph/sw.js is the new worker: cache family `morph-main-`, version 7bf7dd611064, precaches `index-eZHa62NQ.js`, precache with `cache: 'reload'`.
+- /morph/ opens v6 (Menu shows Matter dynamics and Benchmark). The cloud browser has no WebGL 2, so it showed the Classic fallback, as in earlier live checks. It resumed an earlier autosave in that browser.
+- /morph/v6/sw.js is unchanged (`morph-v6-`, same version).
+
+Device check (owner's step, normal Safari): open /morph/ (or the home-screen icon) twice; confirm v6 shows, saves are listed, and the v5 and v6 previews still open. Not yet reported.
