@@ -1,0 +1,78 @@
+{
+  "engine": "MiniBrowser 2.52.6",
+  "results": [
+    {
+      "name": "W1 before: v1 at /morph/ is installed",
+      "pass": true,
+      "v": {
+        "title": "MORPH",
+        "tick": 10,
+        "app": "v1",
+        "path": "/morph/",
+        "text": "\nCrystal Garden\n▼\ntick 0\n-- fps\n\nDraw crystal seeds or heat a branch to melt it.",
+        "registrations": [
+          "/morph/"
+        ]
+      }
+    },
+    {
+      "name": "W2 before: the same browser also runs the v5 and v6 previews",
+      "pass": true,
+      "v": {
+        "registrations": [
+          "/morph/",
+          "/morph/v5/",
+          "/morph/v6/"
+        ],
+        "caches": [
+          "morph-9c21b37f27a7",
+          "morph-v5-7b660098aa4a",
+          "morph-v6-7bf7dd611064"
+        ]
+      }
+    },
+    {
+      "name": "W3 after: opening /morph/ moves the browser to v6 (counting opens)",
+      "pass": true,
+      "v": {
+        "opens": 3,
+        "seen": [
+          "v1",
+          "v1",
+          "v6"
+        ],
+        "registrations": [
+          "/morph/",
+          "/morph/v5/",
+          "/morph/v6/"
+        ]
+      }
+    },
+    {
+      "name": "W4 after: the v5 and v6 previews still open as themselves",
+      "pass": true,
+      "v": {
+        "v5": "v5",
+        "v6": "v6"
+      }
+    },
+    {
+      "name": "W5 after: /morph/ and both previews reopen with the server stopped",
+      "pass": true,
+      "v": {
+        "root": "v6",
+        "v5": "v5",
+        "v6": "v6"
+      }
+    },
+    {
+      "name": "W6 after: v1 offline copy replaced; preview copies kept",
+      "pass": true,
+      "v": [
+        "morph-v5-7b660098aa4a",
+        "morph-v6-7bf7dd611064",
+        "morph-main-7bf7dd611064"
+      ]
+    }
+  ]
+}

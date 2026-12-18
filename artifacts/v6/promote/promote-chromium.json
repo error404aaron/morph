@@ -1,0 +1,147 @@
+[
+  {
+    "name": "P1 before: v1 at /morph/ is installed and has a saved game",
+    "pass": true,
+    "v": {
+      "app": "v1",
+      "tick": 21,
+      "path": "/morph/",
+      "saved": {
+        "tick": 28,
+        "hash": "9bde5537"
+      },
+      "registrations": [
+        "/morph/ /morph/sw.js"
+      ]
+    }
+  },
+  {
+    "name": "P2 before: the same phone also runs the v5 and v6 previews",
+    "pass": true,
+    "v": {
+      "registrations": [
+        "/morph/ /morph/sw.js",
+        "/morph/v5/ /morph/v5/sw.js",
+        "/morph/v6/ /morph/v6/sw.js"
+      ],
+      "caches": [
+        "morph-9c21b37f27a7",
+        "morph-v5-7b660098aa4a",
+        "morph-v6-7bf7dd611064"
+      ]
+    }
+  },
+  {
+    "name": "P3 after: opening /morph/ moves the phone to v6 (counting opens)",
+    "pass": true,
+    "v": {
+      "opens": 2,
+      "seen": [
+        "v1",
+        "v6"
+      ],
+      "registrations": [
+        "/morph/ /morph/sw.js",
+        "/morph/v5/ /morph/v5/sw.js",
+        "/morph/v6/ /morph/v6/sw.js"
+      ]
+    }
+  },
+  {
+    "name": "P4 after: the game saved in v1 loads in v6 at /morph/ with the identical state",
+    "pass": true,
+    "v": {
+      "saved": {
+        "tick": 28,
+        "hash": "9bde5537"
+      },
+      "loaded": {
+        "tick": 28,
+        "hash": "9bde5537"
+      }
+    }
+  },
+  {
+    "name": "P5 after: the v5 and v6 previews still open as themselves, and v2 and v3 open too",
+    "pass": true,
+    "v": {
+      "v5": "v5",
+      "v6": "v6",
+      "v3": "v3",
+      "v2": "v2"
+    }
+  },
+  {
+    "name": "P6 after: /morph/, /morph/v5/ and /morph/v6/ reopen offline",
+    "pass": true,
+    "v": {
+      "root": "v6",
+      "v5": "v5",
+      "v6": "v6"
+    }
+  },
+  {
+    "name": "P7 after: v1 offline copy replaced; preview copies kept",
+    "pass": true,
+    "v": {
+      "caches": [
+        "morph-v5-7b660098aa4a",
+        "morph-v6-7bf7dd611064",
+        "morph-main-7bf7dd611064",
+        "morph-v3-aa69afaf9af0",
+        "morph-v2-e780233e1ee5"
+      ],
+      "registrations": [
+        "/morph/ /morph/sw.js",
+        "/morph/v2/ /morph/v2/sw.js",
+        "/morph/v3/ /morph/v3/sw.js",
+        "/morph/v5/ /morph/v5/sw.js",
+        "/morph/v6/ /morph/v6/sw.js"
+      ]
+    }
+  },
+  {
+    "name": "P8 after: the /morph/ worker answers only its own page",
+    "pass": true,
+    "v": {
+      "status": 404
+    }
+  },
+  {
+    "name": "B1 fresh profile: /morph/ starts v6 directly, worker scoped to /morph/",
+    "pass": true,
+    "v": {
+      "app": "v6",
+      "tick": 37,
+      "path": "/morph/",
+      "registrations": [
+        "/morph/ /morph/sw.js"
+      ],
+      "caches": [
+        "morph-main-7bf7dd611064"
+      ]
+    }
+  },
+  {
+    "name": "B2 fresh profile: v6 at /morph/ reopens offline",
+    "pass": true,
+    "v": {
+      "app": "v6",
+      "tick": 36,
+      "path": "/morph/"
+    }
+  },
+  {
+    "name": "B3 fresh profile: /morph/v6/ and /morph/v5/ still open as themselves",
+    "pass": true,
+    "v": {
+      "v6": "v6",
+      "v5": "v5",
+      "caches": [
+        "morph-main-7bf7dd611064",
+        "morph-v6-7bf7dd611064",
+        "morph-v5-7b660098aa4a"
+      ]
+    }
+  }
+]

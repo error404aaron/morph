@@ -9,7 +9,9 @@ const SCOPE = new URL(self.registration.scope).pathname; // e.g. /morph/v6/
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE).then((c) => c.addAll(PRECACHE)).then(() => self.skipWaiting()),
+    // cache: 'reload' skips the browser's HTTP cache, so a page that replaces another build at the same address
+    // (GitHub Pages lets browsers keep files for 10 minutes) can never precache the page it replaces.
+    caches.open(CACHE).then((c) => c.addAll(PRECACHE.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()),
   );
 });
 

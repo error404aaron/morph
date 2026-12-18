@@ -215,3 +215,31 @@ serves this build (its `sw.js` has prefix `morph-v6-`, version `7bf7dd611064`, a
 the build of da2d761); the menu shows the Matter dynamics switch and the Benchmark button. With no WebGL 2 there the
 app runs on Classic, the designed fallback, so the engine itself was not visible in that browser. /morph/ still
 serves v1's worker (`morph-9c21b37f27a7`) and /morph/v5/ still serves v5's (`morph-v5-7b660098aa4a`).
+
+## Moving v6 to /morph/ (rehearsal, 2026-12-18)
+
+The owner chose v6 for the main address /morph/ (06:55 UTC, "v6"). Nothing is published until the owner confirms the staged change.
+
+**What changes on gh-pages.** Only the root files: `index.html`, `sw.js` and `assets/` (v6's app files plus the two bridge files at v1's asset names). `icons/`, `manifest.webmanifest`, `.nojekyll` and `v2/` to `v6/` are byte-identical. The app script is the same file the owner accepted at /morph/v6/ (`index-eZHa62NQ.js`, sha256 c24f407f…). v1 stays on branch `release/v1.0.0` and in the archives.
+
+**Root build.** `MORPH_CACHE_PREFIX=morph-main- npx vite build --outDir dist-root`. Without the variable the build keeps the `morph-v6-` prefix. The /morph/ worker uses its own cache family (`morph-main-`) so it and the /morph/v6/ preview worker never delete each other's offline copy.
+
+**Defect found and fixed in the rehearsal.** The first rehearsal failed (9/11): GitHub Pages lets browsers keep files for 10 minutes, so the new worker precached v1's page from the browser's HTTP cache and the phone kept showing v1, even offline. The worker template now precaches with `cache: 'reload'`. The live /morph/v6/ preview keeps its published worker; it was never affected, because no other build had used its address.
+
+| Check | Chromium | WebKit (MiniBrowser 2.52.6) |
+|---|---|---|
+| Before: v1 installed at /morph/ (Chromium: with a saved game), v5 and v6 previews installed | pass | pass |
+| After the switch: opens of /morph/ until v6 shows | 2 (v1, v6) | 3 (v1, v1, v6) |
+| Game saved in v1 loads in v6 at /morph/ with the same tick and hash | pass | not run |
+| v5 and v6 previews still open as themselves | pass (also v2, v3) | pass |
+| /morph/, /morph/v5/, /morph/v6/ reopen offline | pass | pass |
+| v1 offline copy replaced by `morph-main-`; preview copies kept | pass | pass |
+| /morph/ worker answers only its own page (/morph/nope is 404) | pass | not run |
+| Fresh profile: /morph/ starts v6 directly, worker scope /morph/, offline reopen | pass | not run |
+| Total | 11/11 | 6/6 |
+
+Scripts: `scripts/v6-promote.mjs` and `scripts/v6-promote-webkit.mjs` (`<old-tree> <new-tree>`). Records: `artifacts/v6/promote/`.
+
+**What a phone that runs v1 will see.** The first one or two opens of /morph/ (or the home-screen icon) after the push can still show v1 while the new worker installs. From then on /morph/ is v6, also offline, with existing saves. A phone that never opened MORPH gets v6 straight away.
+
+**Rollback.** Revert the gh-pages commit (a new commit, no force-push). A rolled-back root would carry v1's worker again, which deletes every other `morph-` cache on activation, so previews re-download once.
