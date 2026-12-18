@@ -251,4 +251,4 @@ The owner replied "Publish v6" at 07:06 UTC. gh-pages 91bfbe3 pushed at about 07
 - /morph/ opens v6 (Menu shows Matter dynamics and Benchmark). The cloud browser has no WebGL 2, so it showed the Classic fallback, as in earlier live checks. It resumed an earlier autosave in that browser.
 - /morph/v6/sw.js is unchanged (`morph-v6-`, same version).
 
-Device check (owner's step, normal Safari): open /morph/ (or the home-screen icon) twice; confirm v6 shows, saves are listed, and the v5 and v6 previews still open. Not yet reported.
+Device check (owner's step, normal Safari): open /morph/ (or the home-screen icon) twice; confirm v6 shows, saves are listed, and the v5 and v6 previews still open. **Owner-reported 2026-12-18 07:49 UTC: "All good".** MORPH v6 is the production version at /morph/.
