@@ -101,7 +101,13 @@ void main() {
   float ao = mix(0.5, 1.0, smoothstep(0.0, 1.0, v_wp.z)) * (1.0 - occ * 0.35);
   float sh = u_shadowSteps > 0 ? softShadow(vec3(g, v_wp.z + 0.15)) : 1.0;
   float rough = b.x;
-  vec3 col = pbr(N, V, alb, a.w, rough, mix(0.35, 1.0, sh), ao);
+  vec3 col = vec3(0.0);
+#ifdef V7
+  // v7: the v5 node and bond shaders below replace this base colour completely, so it is only computed for the
+  // other kinds (the v6 path computed it and then overwrote it)
+  if (!(u_v5 == 1 && (u_kind == 2 || u_kind == 5)))
+#endif
+  col = pbr(N, V, alb, a.w, rough, mix(0.35, 1.0, sh), ao);
   float NoV = max(dot(N, V), 0.0);
   if (u_kind == 1) col += alb * (0.25 + 0.6 * pow(1.0 - NoV, 3.0));
   if (u_kind == 3) {
@@ -234,6 +240,12 @@ void main() {
   if (u_direct == 1) col = toSRGB(aces(col));
   o = vec4(col, a);
 }`;
+
+/** v7: background at the far plane, drawn after the opaque scene so only uncovered pixels are shaded. */
+export const BG_VS = `${HEADER}
+layout(location = 0) in vec2 a_pos;
+out vec2 v_uv;
+void main() { v_uv = a_pos * 0.5 + 0.5; gl_Position = vec4(a_pos, 1.0, 1.0); }`;
 
 export const QUAD_VS = `${HEADER}
 layout(location = 0) in vec2 a_pos;

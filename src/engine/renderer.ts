@@ -14,13 +14,13 @@ import { program, type GL, type Program } from '../render/gl/util';
 import { Viewport3D } from './camera3d';
 import { VisualState, EV_ASSEMBLE, EV_FRAGMENT } from './adapter';
 import { STYLES, STYLE_INDEX, materialUniforms, type StyleId, type StyleDef } from './materials';
-import { reliefGrid, microMeshes } from './geometry';
+import { reliefGrid, microMeshes, orientOutward, CULLABLE } from './geometry';
 import { Pool, PART_FLOATS } from './particles';
 import { MatterDynamics } from './physics';
 import { surfaceVS, surfaceFS } from './shaders/surface';
 import { CACHE_VS, cacheFS } from './shaders/cache';
 import { SHELL_VS, SHELL_FS } from './shaders/shell';
-import { NANO_VS, NANO_FS, PART_VS, SPARK_FS, SHARD_FS, QUAD_VS, BG_FS, BRIGHT_FS, BLUR_FS, COMPOSITE_FS } from './shaders/passes';
+import { NANO_VS, NANO_FS, PART_VS, SPARK_FS, SHARD_FS, QUAD_VS, BG_VS, BG_FS, BRIGHT_FS, BLUR_FS, COMPOSITE_FS } from './shaders/passes';
 
 export interface EngineLevel {
   name: string;
@@ -42,6 +42,11 @@ export const ENGINE_LEVELS: EngineLevel[] = [
 ];
 
 const PAD = 8; // plate margin around the grid (cells)
+/** v7 incremental surface cache: tile size in cells. Every cache input reaches at most 14 cells (soft-shadow march
+ * <= 11.3 cells plus warp and filter footprints; AO mip 2.8 <= 12 cells), so a changed tile plus its 8 neighbours
+ * covers every texel the change can affect. */
+const TILE = 16;
+const TOUCH_REACH = 36; // the touch dent's exp(-d^2 / 12.25) is exactly 0 in fp32 beyond ~35.5 cells
 const KIND_OF: number[] = [-1, -1, 0, 1, 2, 3, 4]; // material -> microstructure kind (walls stay surface)
 
 interface Tgt { fb: WebGLFramebuffer; tex: WebGLTexture; depth: WebGLRenderbuffer | null; w: number; h: number }
@@ -85,10 +90,26 @@ export class EngineRenderer implements WorldRenderer {
   private syncPx = new Uint8Array(4);
   /** Ablation switches for profiling: 'surface', 'micro', 'particles', 'bloom'. */
   skip = new Set<string>();
+  /** 1x1 RGBA8 target read back to wait for the GPU (the HDR targets are float, which an RGBA8 read cannot read). */
+  private syncFb: WebGLFramebuffer | null = null;
   private mark(name: string, t: number): number {
     if (!this.profile) return t;
-    // readPixels blocks until the GPU has finished all queued work (gl.finish does not in Chromium)
-    this.gl.readPixels(0, 0, 1, 1, this.gl.RGBA, this.gl.UNSIGNED_BYTE, this.syncPx);
+    // readPixels blocks until the GPU has finished all queued work (gl.finish does not in Chromium). v7: read from a
+    // dedicated RGBA8 target; reading RGBA8 from the float scene and cache targets was an error that did not wait, so
+    // v5/v6 phase splits put almost all GPU time in the last phase.
+    const gl = this.gl;
+    if (!this.syncFb) {
+      const t1 = gl.createTexture()!;
+      gl.bindTexture(gl.TEXTURE_2D, t1);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      this.syncFb = gl.createFramebuffer()!;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.syncFb);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t1, 0);
+    }
+    const prev = gl.getParameter(gl.FRAMEBUFFER_BINDING) as WebGLFramebuffer | null;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.syncFb);
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, this.syncPx);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, prev);
     const n = performance.now();
     this.phases[name] = (this.phases[name] ?? 0) * 0.8 + (n - t) * 0.2;
     return n;
@@ -114,6 +135,29 @@ export class EngineRenderer implements WorldRenderer {
   private useCache = false;
   /** Switch the v5 surface cache off (for A/B profiling and comparison). */
   cacheEnabled = true;
+  /**
+   * v7 performance path: incremental surface cache (only tiles whose inputs changed are recomputed), skipped
+   * uploads of unchanged textures, shader early-outs, occluders drawn before the relief, and the membrane pass
+   * limited to the rows it can cover. Every one of these produces the same image as the v6 path; off renders the
+   * v6 path exactly, for the in-app v6-vs-v7 benchmark.
+   */
+  v7 = true;
+  private v7Built = false;
+  private cacheValid = false;
+  private texValid = false;
+  private tilesX: number;
+  private tilesY: number;
+  private tileChg: Uint8Array;
+  private tileDirty: Uint8Array;
+  private prev7: { field: Uint8Array; attr: Uint8Array; cls: Uint8Array; dyn: Float32Array; phys: Uint8Array; flow: Uint8Array; occ: Uint8Array };
+  private prevTouch = { x: 0, y: 0, s: 0 };
+  /** Share of the surface cache recomputed per frame (1 = all, smoothed). */
+  private cacheShare = 1;
+  private uploadsSkipped = 0;
+  /** Test hook: v7 sub-features to turn off ('cull', 'order', 'shellrows') when bisecting image differences. */
+  readonly off7 = new Set<string>();
+  /** v7 diagnostics: cells whose cache inputs changed last frame, by cause, and whether the cache was redrawn whole. */
+  readonly why7 = { field: 0, cls: 0, dyn: 0, phys: 0, occ: 0, shell: 0, touch: 0, full: 0, tiles: 0 };
   private quad!: WebGLVertexArrayObject;
   private relief: Map<number, MeshGL> = new Map();
   private micro: { vao: WebGLVertexArrayObject; count: number }[] = [];
@@ -139,6 +183,14 @@ export class EngineRenderer implements WorldRenderer {
     this.fieldF = new Float32Array(gw * gh * 4);
     this.applyStyleShapes();
     this.occ = new Uint8Array(gw * gh);
+    this.tilesX = Math.ceil((gw + PAD * 2) / TILE);
+    this.tilesY = Math.ceil((gh + PAD * 2) / TILE);
+    this.tileChg = new Uint8Array(this.tilesX * this.tilesY);
+    this.tileDirty = new Uint8Array(this.tilesX * this.tilesY);
+    this.prev7 = {
+      field: new Uint8Array(gw * gh * 4), attr: new Uint8Array(gw * gh * 4), cls: new Uint8Array(gw * gh * 4),
+      dyn: new Float32Array(gw * gh * 2), phys: new Uint8Array(gw * gh * 4), flow: new Uint8Array(gw * gh * 4), occ: new Uint8Array(gw * gh),
+    };
     // instance layout: 16 bytes float (x, y, p, seed) + 4 bytes u8 (mat, energy, gene, temp); bonds add up to 2 per cell
     const maxInst = gw * gh * 3;
     this.instAB = new ArrayBuffer(maxInst * 20);
@@ -205,6 +257,8 @@ export class EngineRenderer implements WorldRenderer {
     this.texFlow = mkTex(this.gw, this.gh, gl.RGBA8, gl.RGBA, true, false);
     this.physZero = false; // fresh textures hold undefined data until the first upload
     this.cache = null;
+    this.texValid = false;
+    this.cacheValid = false;
     // fullscreen quad
     this.quad = gl.createVertexArray()!;
     gl.bindVertexArray(this.quad);
@@ -217,7 +271,8 @@ export class EngineRenderer implements WorldRenderer {
     this.instBuf = gl.createBuffer()!;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.instBuf);
     gl.bufferData(gl.ARRAY_BUFFER, this.instAB.byteLength, gl.DYNAMIC_DRAW);
-    this.micro = microMeshes().map((m) => {
+    // v7: convex meshes rewound outward (same shading, see orientOutward) so back faces can be culled
+    this.micro = microMeshes().map((m, k) => (CULLABLE[k] ? orientOutward(m) : m)).map((m) => {
       const vao = gl.createVertexArray()!;
       gl.bindVertexArray(vao);
       const pb = gl.createBuffer()!;
@@ -259,6 +314,7 @@ export class EngineRenderer implements WorldRenderer {
     gl.vertexAttribDivisor(2, 1);
     gl.bindVertexArray(null);
     this.scene = null;
+    this.syncFb = null;
     this.bloomA = [];
     this.bloomB = [];
   }
@@ -275,8 +331,13 @@ export class EngineRenderer implements WorldRenderer {
     const c = this.useCache;
     const dy = this.physOn;
     this.dynBuilt = dy;
-    // v6 dynamics compile in with one define, so with them off the shaders are the v5 shaders exactly
-    const D = (src: string) => (dy ? src.replace('precision highp sampler2D;\n', 'precision highp sampler2D;\n#define DYN 1\n') : src);
+    this.v7Built = this.v7;
+    this.cacheValid = false;
+    this.texValid = false;
+    // v6 dynamics compile in with one define, so with them off the shaders are the v5 shaders exactly; the v7
+    // performance path is one more define, so with it off the shaders are the v6 shaders exactly
+    const defs = (dy ? '#define DYN 1\n' : '') + (this.v7 ? '#define V7 1\n' : '');
+    const D = (src: string) => (defs ? src.replace('precision highp sampler2D;\n', 'precision highp sampler2D;\n' + defs) : src);
     this.P = {
       surface: program(gl, D(surfaceVS(st, c)), D(surfaceFS(st, this.direct, c)), 'surface'),
       cache: program(gl, CACHE_VS, D(cacheFS(st)), 'cache'),
@@ -285,6 +346,7 @@ export class EngineRenderer implements WorldRenderer {
       spark: program(gl, PART_VS, SPARK_FS, 'spark'),
       shard: program(gl, PART_VS, SHARD_FS, 'shard'),
       bg: program(gl, QUAD_VS, BG_FS, 'bg'),
+      bgFar: program(gl, BG_VS, BG_FS, 'bg-far'),
       bright: program(gl, QUAD_VS, BRIGHT_FS, 'bright'),
       blur: program(gl, QUAD_VS, BLUR_FS, 'blur'),
       comp: program(gl, QUAD_VS, COMPOSITE_FS, 'composite'),
@@ -427,7 +489,82 @@ export class EngineRenderer implements WorldRenderer {
       if (ok) this.cache = { fb, a, b, w, h };
       else { gl.deleteFramebuffer(fb); gl.deleteTexture(a); gl.deleteTexture(b); }
     }
+    this.cacheValid = false;
     if (ok !== this.useCache) { this.useCache = ok; this.buildPrograms(); }
+  }
+
+  /**
+   * v7: compare this frame's visual state with the last one drawn. Sets which textures need uploading and marks
+   * the cache tiles whose inputs changed (dilated by one tile, see TILE). Returns false when nothing in the cache
+   * can have changed.
+   */
+  private diff7(chg: { field: boolean; attr: boolean; cls: boolean; dyn: boolean; phys: boolean; occ: boolean }, nano: boolean): boolean {
+    const vs = this.vs, P = this.prev7, W = this.gw, n = this.gw * this.gh;
+    const f = vs.field, a = vs.attr, c = vs.cls, d = vs.dyn, ph = this.dyn6.phys, fl = this.dyn6.flow, oc = this.occ;
+    const tx = this.tilesX, tc = this.tileChg;
+    const dynOn = this.physOn, occIn = this.style.id === 'nano';
+    const shell = this.style.id === 'materials' && (this.style.shell ?? 0) > 0;
+    tc.fill(0);
+    let any = false;
+    const why = this.why7;
+    why.field = why.cls = why.dyn = why.phys = why.occ = why.shell = why.touch = 0;
+    for (let i = 0; i < n; i++) {
+      const i4 = i * 4;
+      let hit = false;
+      if (f[i4] !== P.field[i4] || f[i4 + 1] !== P.field[i4 + 1] || f[i4 + 3] !== P.field[i4 + 3]) { hit = true; chg.field = true; why.field++; }
+      else if (f[i4 + 2] !== P.field[i4 + 2]) chg.field = true; // heat: uploaded, but not a cache input
+      if (c[i4] !== P.cls[i4] || c[i4 + 1] !== P.cls[i4 + 1] || c[i4 + 2] !== P.cls[i4 + 2] || c[i4 + 3] !== P.cls[i4 + 3]) { hit = true; chg.cls = true; why.cls++; }
+      if (d[i * 2] !== P.dyn[i * 2]) { hit = true; chg.dyn = true; why.dyn++; }
+      else if (d[i * 2 + 1] !== P.dyn[i * 2 + 1]) chg.dyn = true;
+      if (!chg.attr && (a[i4] !== P.attr[i4] || a[i4 + 1] !== P.attr[i4 + 1] || a[i4 + 2] !== P.attr[i4 + 2] || a[i4 + 3] !== P.attr[i4 + 3])) chg.attr = true;
+      if (dynOn) {
+        if (ph[i4] !== P.phys[i4] || ph[i4 + 1] !== P.phys[i4 + 1] || ph[i4 + 3] !== P.phys[i4 + 3] || fl[i4 + 3] !== P.flow[i4 + 3]) { hit = true; chg.phys = true; why.phys++; }
+        else if (ph[i4 + 2] !== P.phys[i4 + 2] || fl[i4] !== P.flow[i4] || fl[i4 + 1] !== P.flow[i4 + 1] || fl[i4 + 2] !== P.flow[i4 + 2]) chg.phys = true;
+      }
+      if (nano && oc[i] !== P.occ[i]) { chg.occ = true; if (occIn) { hit = true; why.occ++; } }
+      // the membrane breathes with time wherever organic matter is near, so those tiles are recomputed every frame
+      if (shell && c[i4] > 0) { hit = true; why.shell++; }
+      if (hit) {
+        any = true;
+        const x = i % W, y = (i / W) | 0;
+        tc[((y + PAD) >> 4) * tx + ((x + PAD) >> 4)] = 1;
+      }
+    }
+    // touch dent: everything within its exact reach of the old and new touch points, while it is not exactly zero
+    const t = this.touch, pt = this.prevTouch;
+    if ((t.s > 0 || pt.s > 0) && (t.s !== pt.s || t.x !== pt.x || t.y !== pt.y)) {
+      any = true;
+      why.touch = 1;
+      for (const q of [t, pt]) {
+        const x0 = Math.max(0, Math.floor((q.x - TOUCH_REACH + PAD) / TILE)), x1 = Math.min(tx - 1, Math.floor((q.x + TOUCH_REACH + PAD) / TILE));
+        const y0 = Math.max(0, Math.floor((q.y - TOUCH_REACH + PAD) / TILE)), y1 = Math.min(this.tilesY - 1, Math.floor((q.y + TOUCH_REACH + PAD) / TILE));
+        for (let yy = y0; yy <= y1; yy++) for (let xx = x0; xx <= x1; xx++) tc[yy * tx + xx] = 1;
+      }
+    }
+    if (!any) { this.tileDirty.fill(0); return false; }
+    const ty = this.tilesY, td = this.tileDirty;
+    for (let yy = 0; yy < ty; yy++)
+      for (let xx = 0; xx < tx; xx++) {
+        let v = 0;
+        for (let dy = -1; dy <= 1 && !v; dy++) {
+          const y2 = yy + dy;
+          if (y2 < 0 || y2 >= ty) continue;
+          for (let dx = -1; dx <= 1; dx++) {
+            const x2 = xx + dx;
+            if (x2 >= 0 && x2 < tx && tc[y2 * tx + x2]) { v = 1; break; }
+          }
+        }
+        td[yy * tx + xx] = v;
+      }
+    return true;
+  }
+
+  private keep7(nano: boolean): void {
+    const vs = this.vs, P = this.prev7;
+    P.field.set(vs.field); P.attr.set(vs.attr); P.cls.set(vs.cls); P.dyn.set(vs.dyn);
+    if (this.physOn) { P.phys.set(this.dyn6.phys); P.flow.set(this.dyn6.flow); }
+    if (nano) P.occ.set(this.occ);
+    this.prevTouch.x = this.touch.x; this.prevTouch.y = this.touch.y; this.prevTouch.s = this.touch.s;
   }
 
   /** Snap visual state to the world (after loading a save or experiment). */
@@ -569,10 +706,23 @@ export class EngineRenderer implements WorldRenderer {
     return off;
   }
 
-  private hasOrganic(): boolean {
-    const c = this.vs.cls;
-    for (let i = 0; i < c.length; i += 4) if (c[i] > 40) return true;
-    return false;
+  /**
+   * Organic matter present (some class weight above 40 of 255, as in v5/v6)? Returns the grid rows [y0, y1] holding
+   * any organic weight at all (the membrane's reach is measured from these), or null when the membrane is not drawn.
+   */
+  private organicRows(): [number, number] | null {
+    const c = this.vs.cls, W = this.gw;
+    let strong = false, y0 = -1, y1 = -1;
+    for (let i = 0; i < c.length; i += 4) {
+      const v = c[i];
+      if (v > 0) {
+        const y = ((i >> 2) / W) | 0;
+        if (y0 < 0) y0 = y;
+        y1 = y;
+        if (v > 40) strong = true;
+      }
+    }
+    return strong ? [y0, y1] : null;
   }
 
   private bindCommon(p: Program): void {
@@ -631,7 +781,7 @@ export class EngineRenderer implements WorldRenderer {
     // ---- adapter + uploads
     const jumped = this.vs.update(w, Math.min(dt, 100));
     if (jumped) { this.shards.clear(); this.sparks.clear(); } else this.spawnEvents(w);
-    if (this.physOn !== this.dynBuilt) this.buildPrograms();
+    if (this.physOn !== this.dynBuilt || this.v7 !== this.v7Built) this.buildPrograms();
     if (this.physOn) {
       const tq = performance.now();
       this.dyn6.update(w, this.vs, Math.min(dt, 100), jumped, this.vs.touch);
@@ -655,29 +805,55 @@ export class EngineRenderer implements WorldRenderer {
       const vis = this.vs.visMat;
       for (let i = 0; i < this.occ.length; i++) this.occ[i] = vis[i] === M.MESH ? (pres[i] * 255) | 0 : 0;
     }
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, this.texField);
-    if (this.fieldHalf) {
-      const src = this.vs.field, dst = this.fieldF;
-      for (let i = 0; i < src.length; i++) dst[i] = src[i] * (1 / 255);
-      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.gw, this.gh, gl.RGBA, gl.FLOAT, this.fieldF);
-    } else {
-      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.gw, this.gh, gl.RGBA, gl.UNSIGNED_BYTE, this.vs.field);
-    }
-    gl.generateMipmap(gl.TEXTURE_2D);
-    gl.bindTexture(gl.TEXTURE_2D, this.texAttr);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.gw, this.gh, gl.RGBA, gl.UNSIGNED_BYTE, this.vs.attr);
-    gl.bindTexture(gl.TEXTURE_2D, this.texCls);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.gw, this.gh, gl.RGBA, gl.UNSIGNED_BYTE, this.vs.cls);
-    gl.generateMipmap(gl.TEXTURE_2D);
-    gl.bindTexture(gl.TEXTURE_2D, this.texDyn);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.gw, this.gh, gl.RG, gl.FLOAT, this.vs.dyn);
     const nano = inst;
-    if (nano) {
-      gl.bindTexture(gl.TEXTURE_2D, this.texOcc);
-      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.gw, this.gh, gl.RED, gl.UNSIGNED_BYTE, this.occ);
-      gl.generateMipmap(gl.TEXTURE_2D);
+    // v7: upload only the textures whose contents changed, and recompute only the cache tiles they affect
+    const chg = { field: true, attr: true, cls: true, dyn: true, phys: true, occ: true };
+    let cacheAll = true, cacheSome = true;
+    if (this.v7) {
+      const valid = this.texValid && this.cacheValid && !jumped;
+      if (valid) {
+        chg.field = chg.attr = chg.cls = chg.dyn = chg.phys = chg.occ = false;
+        cacheSome = this.diff7(chg, nano);
+        cacheAll = false;
+      }
+      if (!this.cacheValid || jumped) { cacheAll = true; cacheSome = true; }
+      if (!this.texValid || jumped) { chg.field = chg.attr = chg.cls = chg.dyn = chg.occ = true; }
     }
+    gl.activeTexture(gl.TEXTURE0);
+    let skipped = 0;
+    if (chg.field) {
+      gl.bindTexture(gl.TEXTURE_2D, this.texField);
+      if (this.fieldHalf) {
+        const src = this.vs.field, dst = this.fieldF;
+        for (let i = 0; i < src.length; i++) dst[i] = src[i] * (1 / 255);
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.gw, this.gh, gl.RGBA, gl.FLOAT, this.fieldF);
+      } else {
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.gw, this.gh, gl.RGBA, gl.UNSIGNED_BYTE, this.vs.field);
+      }
+      gl.generateMipmap(gl.TEXTURE_2D);
+    } else skipped++;
+    if (chg.attr) {
+      gl.bindTexture(gl.TEXTURE_2D, this.texAttr);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.gw, this.gh, gl.RGBA, gl.UNSIGNED_BYTE, this.vs.attr);
+    } else skipped++;
+    if (chg.cls) {
+      gl.bindTexture(gl.TEXTURE_2D, this.texCls);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.gw, this.gh, gl.RGBA, gl.UNSIGNED_BYTE, this.vs.cls);
+      gl.generateMipmap(gl.TEXTURE_2D);
+    } else skipped++;
+    if (chg.dyn) {
+      gl.bindTexture(gl.TEXTURE_2D, this.texDyn);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.gw, this.gh, gl.RG, gl.FLOAT, this.vs.dyn);
+    } else skipped++;
+    if (nano) {
+      if (chg.occ) {
+        gl.bindTexture(gl.TEXTURE_2D, this.texOcc);
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.gw, this.gh, gl.RED, gl.UNSIGNED_BYTE, this.occ);
+        gl.generateMipmap(gl.TEXTURE_2D);
+      } else skipped++;
+    }
+    this.uploadsSkipped = skipped;
+    if (this.v7) { this.keep7(nano); this.texValid = true; }
     let nInst = 0;
     if (nano) {
       nInst = this.packInstances(w);
@@ -711,11 +887,51 @@ export class EngineRenderer implements WorldRenderer {
       gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, null);
       gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, null);
       const p = this.P.cache;
-      gl.useProgram(p.prog);
-      this.bindCommon(p);
-      gl.bindVertexArray(this.quad);
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-      draws0++;
+      this.why7.full = !this.v7 || cacheAll ? 1 : 0;
+      this.why7.tiles = 0;
+      if (!this.v7 || cacheAll) {
+        gl.useProgram(p.prog);
+        this.bindCommon(p);
+        gl.bindVertexArray(this.quad);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        draws0++;
+        this.cacheShare = this.cacheShare * 0.9 + 0.1;
+      } else if (cacheSome) {
+        // v7: recompute only the dirty tiles; merged into runs along each tile row, drawn with a scissor so the
+        // full-target quad (and so every texel's interpolated position) is exactly the one a full pass uses
+        gl.useProgram(p.prog);
+        this.bindCommon(p);
+        gl.bindVertexArray(this.quad);
+        gl.enable(gl.SCISSOR_TEST);
+        const per = lvl.cache, tx = this.tilesX, ty = this.tilesY, td = this.tileDirty;
+        const px = (t: number, max: number, last: number) => (t >= last ? max : t * TILE * per);
+        let n = 0;
+        for (let yy = 0; yy < ty; yy++) {
+          let xx = 0;
+          while (xx < tx) {
+            if (!td[yy * tx + xx]) { xx++; continue; }
+            let x2 = xx;
+            while (x2 + 1 < tx && td[yy * tx + x2 + 1]) x2++;
+            // grow the run down rows that have exactly the same run, to save draw calls
+            let y2 = yy;
+            const same = (r: number) => {
+              for (let k = xx; k <= x2; k++) if (!td[r * tx + k]) return false;
+              return (xx === 0 || !td[r * tx + xx - 1]) && (x2 === tx - 1 || !td[r * tx + x2 + 1]);
+            };
+            while (y2 + 1 < ty && same(y2 + 1)) y2++;
+            const X0 = px(xx, c.w, tx), X1 = px(x2 + 1, c.w, tx), Y0 = px(yy, c.h, ty), Y1 = px(y2 + 1, c.h, ty);
+            gl.scissor(X0, Y0, X1 - X0, Y1 - Y0);
+            gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+            draws0++;
+            for (let r = yy; r <= y2; r++) for (let k = xx; k <= x2; k++) { td[r * tx + k] = 0; n++; }
+            xx = x2 + 1;
+          }
+        }
+        gl.disable(gl.SCISSOR_TEST);
+        this.cacheShare = this.cacheShare * 0.9 + (n / (tx * ty)) * 0.1;
+        this.why7.tiles = n;
+      } else this.cacheShare *= 0.9;
+      this.cacheValid = true;
       tp = this.mark('cache', tp);
     }
 
@@ -728,31 +944,29 @@ export class EngineRenderer implements WorldRenderer {
     gl.depthMask(true);
     gl.clear(gl.DEPTH_BUFFER_BIT);
     let draws = draws0, tris = 0;
-    // background
-    gl.useProgram(this.P.bg.prog);
-    gl.uniform1i(this.P.bg.u.u_style, STYLE_INDEX[this.style.id]);
-    gl.uniform1i(this.P.bg.u.u_direct, this.direct ? 1 : 0);
-    gl.bindVertexArray(this.quad);
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    draws++;
-    // relief surface
-    gl.enable(gl.DEPTH_TEST);
-    gl.depthFunc(gl.LEQUAL);
+    const v7 = this.v7;
     const mesh = this.reliefMesh(lvl.density);
-    this.bindCommon(this.P.surface);
-    gl.bindVertexArray(mesh.vao);
-    if (!this.skip.has('surface')) gl.drawElements(gl.TRIANGLES, mesh.count, mesh.type, 0);
-    draws++; tris += mesh.count / 3;
-    tp = this.mark('surface', tp);
-    // microstructures
-    if (nano && nInst > 0) {
+    const drawBg = (far: boolean) => {
+      const bp = far ? this.P.bgFar : this.P.bg;
+      gl.useProgram(bp.prog);
+      gl.uniform1i(bp.u.u_style, STYLE_INDEX[this.style.id]);
+      gl.uniform1i(bp.u.u_direct, this.direct ? 1 : 0);
+      gl.bindVertexArray(this.quad);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      draws++;
+    };
+    const drawMicro = () => {
+      if (!(nano && nInst > 0)) return;
       const p = this.P.nano;
       this.bindCommon(p);
       for (let k = 0; k < 6; k++) {
         const c = this.kindCount[k];
         if (!c) continue;
         const lo = this.style.id === 'materials' && (k === 2 || k === 5) && (lvl.detail < 1 || c > 2500);
-        const mm = this.micro[lo ? (k === 2 ? 6 : 7) : k];
+        const mi = lo ? (k === 2 ? 6 : 7) : k;
+        const mm = this.micro[mi];
+        // v7: back faces of these closed convex meshes are always hidden by their front faces
+        if (v7 && CULLABLE[mi] && !this.off7.has('cull')) gl.enable(gl.CULL_FACE); else gl.disable(gl.CULL_FACE);
         gl.bindVertexArray(mm.vao);
         gl.bindBuffer(gl.ARRAY_BUFFER, this.instBuf);
         const base = this.kindOff[k] * 20;
@@ -764,23 +978,64 @@ export class EngineRenderer implements WorldRenderer {
         gl.drawElementsInstanced(gl.TRIANGLES, mm.count, gl.UNSIGNED_SHORT, 0, c);
         draws++; tris += (mm.count / 3) * c;
       }
+      gl.disable(gl.CULL_FACE);
+    };
+    const drawSurface = () => {
+      this.bindCommon(this.P.surface);
+      gl.bindVertexArray(mesh.vao);
+      if (!this.skip.has('surface')) gl.drawElements(gl.TRIANGLES, mesh.count, mesh.type, 0);
+      draws++; tris += mesh.count / 3;
+    };
+    if (!v7 || this.off7.has('order')) {
+      // v6 order: background, relief, microstructures
+      drawBg(false);
+      gl.enable(gl.DEPTH_TEST);
+      gl.depthFunc(gl.LEQUAL);
+      drawSurface();
+      tp = this.mark('surface', tp);
+      drawMicro();
+    } else {
+      // v7 order: the microstructures first, so the relief's (much costlier) pixels under them fail the depth test
+      // before shading; the relief uses LESS so ties still go to the microstructure, as they did when it drew last.
+      // The background goes last at the far plane and shades only the pixels nothing else covered.
+      gl.enable(gl.DEPTH_TEST);
+      gl.depthFunc(gl.LEQUAL);
+      drawMicro();
+      tp = this.mark('micro', tp);
+      gl.depthFunc(gl.LESS);
+      drawSurface();
+      gl.depthFunc(gl.LEQUAL);
+      gl.depthMask(false);
+      drawBg(true);
+      gl.depthMask(true);
+      tp = this.mark('surface', tp);
     }
     // v5 organic membrane over living colonies (translucent, after the opaque scene)
     const shellP = this.P.shell;
-    if (shellP && lvl.detail > 0 && (this.style.shell ?? 0) > 0 && this.hasOrganic()) { // Low drops the membrane layer (a second mesh pass) to keep its frame budget
+    const org = shellP && lvl.detail > 0 && (this.style.shell ?? 0) > 0 ? this.organicRows() : null;
+    if (shellP && org) { // Low drops the membrane layer (a second mesh pass) to keep its frame budget
       this.bindCommon(shellP);
       gl.bindVertexArray(mesh.vao);
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       gl.depthMask(false);
-      gl.drawElements(gl.TRIANGLES, mesh.count, mesh.type, 0);
+      if (!v7 || this.off7.has('shellrows')) gl.drawElements(gl.TRIANGLES, mesh.count, mesh.type, 0);
+      else {
+        // v7: only the mesh rows the membrane can reach. Elsewhere every vertex is tucked 0.35 under the body
+        // (shell.ts), so those triangles lie wholly behind the relief and never produced a pixel.
+        const per = lvl.density, nx = (this.gw + PAD * 2) * per, ny = (this.gh + PAD * 2) * per;
+        const j0 = Math.max(0, Math.floor((org[0] - 10 + PAD) * per));
+        const j1 = Math.min(ny, Math.ceil((org[1] + 11 + PAD) * per));
+        if (j1 > j0) gl.drawElements(gl.TRIANGLES, (j1 - j0) * nx * 6, mesh.type, j0 * nx * 6 * 4);
+      }
       gl.depthMask(true);
       gl.disable(gl.BLEND);
       draws++; tris += mesh.count / 3;
     }
-    tp = this.mark('micro', tp);
+    if (!v7) tp = this.mark('micro', tp);
+    else tp = this.mark('shell', tp);
     // particles
-    if (nShard + nSpark > 0) {
+    if (nShard + nSpark > 0 && !this.skip.has('particles')) {
       gl.bindVertexArray(this.partVao);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.partBuf);
       const drawPool = (pool: Pool, n: number, prog: Program) => {
@@ -860,10 +1115,46 @@ export class EngineRenderer implements WorldRenderer {
     this.frameMs = performance.now() - t0;
   }
 
+  /** Test hook: force the next frame to recompute the whole surface cache and re-upload every texture. */
+  invalidate7(): void {
+    this.cacheValid = false;
+    this.texValid = false;
+  }
+
+  /** Test hook: read back both surface cache targets (float RGBA), or null without a cache. */
+  readCache(): Float32Array[] | null {
+    const c = this.cache;
+    if (!c || !this.useCache) return null;
+    const gl = this.gl;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, c.fb);
+    const out: Float32Array[] = [];
+    for (const att of [gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]) {
+      gl.readBuffer(att);
+      const px = new Float32Array(c.w * c.h * 4);
+      gl.readPixels(0, 0, c.w, c.h, gl.RGBA, gl.FLOAT, px);
+      out.push(px);
+    }
+    gl.readBuffer(gl.COLOR_ATTACHMENT0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    return out;
+  }
+
+  /** Test hook: read back the presented frame (call right after draw, in the same task). */
+  readFrame(): Uint8Array {
+    const gl = this.gl;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    const px = new Uint8Array(this.canvas.width * this.canvas.height * 4);
+    gl.readPixels(0, 0, this.canvas.width, this.canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    return px;
+  }
+
   stats(): Record<string, unknown> {
     return {
       renderer: 'engine',
-      engine: 'v6',
+      engine: this.v7 ? 'v7' : 'v6',
+      v7: this.v7,
+      cacheShare: +this.cacheShare.toFixed(3),
+      uploadsSkipped: this.uploadsSkipped,
       dynamics: this.physOn,
       physMs: +this.physMs.toFixed(2),
       style: this.style.id,

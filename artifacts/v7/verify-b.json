@@ -1,0 +1,16 @@
+{
+  "note": "SwiftShader. cache: incremental vs full recompute on a frozen frame (max abs difference over both targets). image: v7 path vs v6 path, 8-bit presented frame, particles off (they are random).",
+  "rows": [
+    {
+      "exp": "replicator-soup",
+      "cacheTexelsDiffer": 0,
+      "cacheMaxDiff": 0,
+      "cacheShare": 1,
+      "imageChannelsDiffer": 124575,
+      "imageOver2": 50222,
+      "imageMaxDiff": 54,
+      "channels": 5266560,
+      "quality": "High"
+    }
+  ]
+}

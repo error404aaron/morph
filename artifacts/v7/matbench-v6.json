@@ -1,0 +1,119 @@
+{
+  "label": "v6",
+  "quality": 2,
+  "note": "Central block of one material, sim paused, GPU-synced pass times on SwiftShader. Relative only.",
+  "rows": [
+    {
+      "mat": 0,
+      "name": "empty plate",
+      "medianMs": 1333,
+      "phases": {
+        "pre": 179.4,
+        "upload": 9,
+        "cache": 263,
+        "surface": 890.8,
+        "micro": 0.3,
+        "particles": 0.2,
+        "post": 45.5
+      },
+      "instances": 0,
+      "triangles": 221184
+    },
+    {
+      "mat": 1,
+      "name": "wall (metal)",
+      "medianMs": 1483,
+      "phases": {
+        "pre": 180.5,
+        "upload": 10,
+        "cache": 240.7,
+        "surface": 899.4,
+        "micro": 0.3,
+        "particles": 0.2,
+        "post": 42.9
+      },
+      "instances": 0,
+      "triangles": 221184
+    },
+    {
+      "mat": 2,
+      "name": "feed (granular)",
+      "medianMs": 1383,
+      "phases": {
+        "pre": 244.1,
+        "upload": 10.1,
+        "cache": 256.7,
+        "surface": 895.4,
+        "micro": 0.4,
+        "particles": 0.1,
+        "post": 46.2
+      },
+      "instances": 0,
+      "triangles": 221184
+    },
+    {
+      "mat": 3,
+      "name": "crystal",
+      "medianMs": 1417,
+      "phases": {
+        "pre": 195.6,
+        "upload": 8.6,
+        "cache": 241.2,
+        "surface": 975.3,
+        "micro": 0.3,
+        "particles": 0.1,
+        "post": 42.2
+      },
+      "instances": 0,
+      "triangles": 221184
+    },
+    {
+      "mat": 4,
+      "name": "mesh (nanotech)",
+      "medianMs": 5200,
+      "phases": {
+        "pre": 702.3,
+        "upload": 9.6,
+        "cache": 278.3,
+        "surface": 950.2,
+        "micro": 3637.8,
+        "particles": 0.5,
+        "post": 52.6
+      },
+      "instances": 37788,
+      "triangles": 1581552
+    },
+    {
+      "mat": 5,
+      "name": "replicator (organic)",
+      "medianMs": 1617,
+      "phases": {
+        "pre": 219.9,
+        "upload": 11.2,
+        "cache": 336.4,
+        "surface": 1057.7,
+        "micro": 183.7,
+        "particles": 0.3,
+        "post": 53.4
+      },
+      "instances": 0,
+      "triangles": 442368
+    },
+    {
+      "mat": 6,
+      "name": "heater",
+      "medianMs": 1383,
+      "phases": {
+        "pre": 196.2,
+        "upload": 7.1,
+        "cache": 247.1,
+        "surface": 946.8,
+        "micro": 0.6,
+        "particles": 2.1,
+        "post": 43.8
+      },
+      "instances": 0,
+      "triangles": 221348
+    }
+  ]
+}

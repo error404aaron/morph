@@ -413,10 +413,49 @@ vec3 shadeV5(vec2 g, vec3 N, vec3 N0, vec3 V, vec4 F, float h, vec3 alb, vec3 re
 }
 #endif
 
+// thermal overlay and direct-to-screen tone mapping (shared by the full path and the v7 plate path)
+vec3 finishCol(vec3 col, vec2 g, vec4 F) {
+  if (u_heatView > 0.5) {
+    // thermal overlay: temperature (B-spline of the heat field + raw cell temperature) as a cold-to-hot ramp
+    float tc2 = texelFetch(u_attr, clamp(ivec2(g), ivec2(0), ivec2(u_grid) - 1), 0).a;
+    float tv = clamp(max(F.b, tc2 * 0.9), 0.0, 1.0);
+    vec3 ramp = tv < 0.33 ? mix(vec3(0.02, 0.05, 0.25), vec3(0.1, 0.55, 0.9), tv / 0.33)
+              : tv < 0.66 ? mix(vec3(0.1, 0.55, 0.9), vec3(1.0, 0.75, 0.15), (tv - 0.33) / 0.33)
+              : mix(vec3(1.0, 0.75, 0.15), vec3(1.0, 0.2, 0.08), (tv - 0.66) / 0.34);
+    float lum = dot(col, vec3(0.3, 0.55, 0.15));
+    col = ramp * (0.35 + 1.6 * clamp(lum, 0.0, 1.0)) * inside(g);
+  }
+#ifdef DIRECT
+  col = toSRGB(aces(col * 1.1));
+#endif
+  return col;
+}
+
 void main() {
   vec2 gp = v_g;   // plate position
   vec2 g = wp(gp); // material position (v6: the matter seen here came from g, deformed)
   vec4 F = fieldB(g);
+#ifdef V7
+  // v7: where no matter covers this point (coverage weight s = 0) the result is the bare plate. The full path's
+  // material blend, dynamics fetches, grain and facet work all multiply into a weight of exactly 0 there, so
+  // skipping them gives the same pixel at a fraction of the cost.
+  if (shapeOf(F.r) * inside(g) <= 0.0) {
+#ifdef CACHE
+    vec2 cuv0 = cacheUV(gp);
+    vec4 CA0 = cacheB(u_cacheA, cuv0);
+    float h0 = CA0.r, sh0 = CA0.a, ao0 = texture(u_cacheB, cuv0).r;
+#else
+    float h0 = heightF(g, F);
+    float ao0 = fieldAO(gp, h0);
+    float sh0 = u_shadowSteps > 0 ? softShadow(vec3(gp, h0 + 0.06)) : 1.0;
+#endif
+    vec3 V0 = normalize(u_eye - vec3(gp.x, -gp.y, h0));
+    vec3 pc = plateColor(gp, V0, sh0, ao0);
+    pc += vec3(1.0, 0.38, 0.1) * fieldLin(g, 3.2).b * 0.3;
+    o = vec4(finishCol(pc, g, F), 1.0);
+    return;
+  }
+#endif
 #ifdef DYN
   g_ph = texture(u_phys, g / u_grid);
   g_fl = texture(u_flow, g / u_grid);
@@ -558,9 +597,18 @@ void main() {
   }
 
   float heatS = F.b;
+#ifdef V7
+  // v7: fully covered points (mw = 1) show only the material (mix(plate, m, 1) = m), so the plate is not shaded there
+  vec3 plate = vec3(0.0);
+  if (mw < 1.0) {
+    plate = plateColor(gp, V, sh, ao);
+    plate += vec3(1.0, 0.38, 0.1) * fieldLin(g, 3.2).b * 0.3;
+  }
+#else
   float glowL = fieldLin(g, 3.2).b;
   vec3 plate = plateColor(gp, V, sh, ao);
   plate += vec3(1.0, 0.38, 0.1) * glowL * 0.3;
+#endif
   vec3 col = plate;
 
   if (mw > 0.0) {
@@ -586,21 +634,12 @@ void main() {
     if (wRepl > 0.05) m += alb * energy * 0.6 * wRepl * (0.6 + 0.4 * sin(u_time * 4.0 + g.y * 0.4));
 #endif
     m += blackbody(heatS) * smoothstep(0.05, 0.9, heatS) * 0.35;
+#ifdef V7
+    col = mw >= 1.0 ? m : mix(plate, m, mw);
+#else
     col = mix(plate, m, mw);
-  }
-  if (u_heatView > 0.5) {
-    // thermal overlay: temperature (B-spline of the heat field + raw cell temperature) as a cold-to-hot ramp
-    float tc2 = texelFetch(u_attr, clamp(ivec2(g), ivec2(0), ivec2(u_grid) - 1), 0).a;
-    float tv = clamp(max(F.b, tc2 * 0.9), 0.0, 1.0);
-    vec3 ramp = tv < 0.33 ? mix(vec3(0.02, 0.05, 0.25), vec3(0.1, 0.55, 0.9), tv / 0.33)
-              : tv < 0.66 ? mix(vec3(0.1, 0.55, 0.9), vec3(1.0, 0.75, 0.15), (tv - 0.33) / 0.33)
-              : mix(vec3(1.0, 0.75, 0.15), vec3(1.0, 0.2, 0.08), (tv - 0.66) / 0.34);
-    float lum = dot(col, vec3(0.3, 0.55, 0.15));
-    col = ramp * (0.35 + 1.6 * clamp(lum, 0.0, 1.0)) * inside(g);
-  }
-#ifdef DIRECT
-  col = toSRGB(aces(col * 1.1));
 #endif
-  o = vec4(col, 1.0);
+  }
+  o = vec4(finishCol(col, g, F), 1.0);
 }`;
 }

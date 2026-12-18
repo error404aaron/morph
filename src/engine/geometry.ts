@@ -192,6 +192,43 @@ function hull(B: Builder, pts: number[][]) {
 }
 
 /** Microstructure meshes for prototype C, indexed by kind (0 bead, 1 crystal, 2 node, 3 bot, 4 heater, 5 bond). */
+/**
+ * v7: wind every triangle of a convex closed mesh counter-clockwise seen from outside, with its normals pointing
+ * out. The hull builder emits planes in either winding (the shaders flipped back-facing normals), which made back-face
+ * culling impossible. Flipped triangles swap two vertices and negate their normals, so every pixel shades the same.
+ */
+export function orientOutward(m: MeshData): MeshData {
+  // Vertices are shared between triangles, so an inward triangle gets its own three vertex copies (order b<->c,
+  // normals negated) rather than editing shared vertices in place. The fragment shader flips a back face's normal,
+  // so a reversed triangle with negated normals shades exactly as the original did seen from behind.
+  const pos = Array.from(m.pos), nrm = Array.from(m.nrm);
+  const idx = Array.from(m.idx);
+  const n0 = m.pos.length / 3;
+  let cx = 0, cy = 0, cz = 0;
+  for (let i = 0; i < n0; i++) { cx += m.pos[i * 3] / n0; cy += m.pos[i * 3 + 1] / n0; cz += m.pos[i * 3 + 2] / n0; }
+  for (let t = 0; t < idx.length; t += 3) {
+    const ia = idx[t], ib = idx[t + 1], ic = idx[t + 2];
+    const a = ia * 3, b = ib * 3, c = ic * 3;
+    const P = m.pos;
+    const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2];
+    const vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const ox = (P[a] + P[b] + P[c]) / 3 - cx, oy = (P[a + 1] + P[b + 1] + P[c + 1]) / 3 - cy, oz = (P[a + 2] + P[b + 2] + P[c + 2]) / 3 - cz;
+    if (nx * ox + ny * oy + nz * oz >= 0) continue;
+    const order = [ia, ic, ib];
+    for (let k = 0; k < 3; k++) {
+      const v = order[k] * 3;
+      idx[t + k] = pos.length / 3;
+      pos.push(m.pos[v], m.pos[v + 1], m.pos[v + 2]);
+      nrm.push(-m.nrm[v], -m.nrm[v + 1], -m.nrm[v + 2]);
+    }
+  }
+  if (pos.length / 3 > 65535) throw new Error('orientOutward: too many vertices');
+  return { pos: new Float32Array(pos), nrm: new Float32Array(nrm), idx: new Uint16Array(idx) } as MeshData;
+}
+/** Micro meshes that are convex and closed (all but the bot, kind 3): safe to draw with back faces culled. */
+export const CULLABLE = [true, true, true, false, true, true, true, true];
+
 export function microMeshes(): MeshData[] {
   const out: MeshData[] = [];
   // 0 bead: a slightly squashed nanoparticle

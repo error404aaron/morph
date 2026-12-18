@@ -1,0 +1,414 @@
+{
+  "label": "v7",
+  "note": "Chromium + SwiftShader (CPU-emulated GPU), DPR 3, 390x844, sim playing at 1x from tick 300. Phases are CPU+GPU time with a GPU sync between passes. Not device numbers.",
+  "rows": [
+    {
+      "exp": "crystal-garden",
+      "quality": "High",
+      "buffer": [
+        780,
+        1688
+      ],
+      "medianMs": 1667,
+      "syncedMs": 1638.1,
+      "phases": {
+        "pre": 146.1,
+        "upload": 8.9,
+        "cache": 323,
+        "micro": 0.5,
+        "surface": 1101,
+        "shell": 0.4,
+        "particles": 3.5,
+        "post": 54.7
+      },
+      "cpuMs": 1567.7,
+      "uploadMs": 18.8,
+      "physMs": 5.64,
+      "draws": 13,
+      "triangles": 221458,
+      "instances": 0,
+      "counts": {
+        "Wall": 604,
+        "Feed": 4754,
+        "Crystal": 1456,
+        "Mesh": 0,
+        "Replicator": 0,
+        "Heater": 0
+      }
+    },
+    {
+      "exp": "crystal-garden",
+      "quality": "Low",
+      "buffer": [
+        390,
+        844
+      ],
+      "medianMs": 550,
+      "syncedMs": 445.3,
+      "phases": {
+        "pre": 37.5,
+        "upload": 9,
+        "cache": 82.5,
+        "micro": 0.5,
+        "surface": 302.1,
+        "shell": 0.4,
+        "particles": 3.9,
+        "post": 9.4
+      },
+      "cpuMs": 399.1,
+      "uploadMs": 11.5,
+      "physMs": 3.98,
+      "draws": 5,
+      "triangles": 55568,
+      "instances": 0,
+      "counts": {
+        "Wall": 604,
+        "Feed": 4821,
+        "Crystal": 1389,
+        "Mesh": 0,
+        "Replicator": 0,
+        "Heater": 0
+      }
+    },
+    {
+      "exp": "healing-bridge",
+      "quality": "High",
+      "buffer": [
+        780,
+        1688
+      ],
+      "medianMs": 1600,
+      "syncedMs": 1666.8,
+      "phases": {
+        "pre": 148.7,
+        "upload": 6.3,
+        "cache": 89.2,
+        "micro": 380.2,
+        "surface": 984.8,
+        "shell": 0.6,
+        "particles": 0.2,
+        "post": 56.8
+      },
+      "cpuMs": 1537.4,
+      "uploadMs": 5.7,
+      "physMs": 1.99,
+      "draws": 14,
+      "triangles": 477784,
+      "instances": 2566,
+      "counts": {
+        "Wall": 2536,
+        "Feed": 174,
+        "Crystal": 0,
+        "Mesh": 944,
+        "Replicator": 0,
+        "Heater": 0
+      }
+    },
+    {
+      "exp": "healing-bridge",
+      "quality": "Low",
+      "buffer": [
+        390,
+        844
+      ],
+      "medianMs": 383,
+      "syncedMs": 439.7,
+      "phases": {
+        "pre": 40.5,
+        "upload": 9.7,
+        "cache": 22.8,
+        "micro": 99.3,
+        "surface": 256.7,
+        "shell": 0.3,
+        "particles": 0.2,
+        "post": 10.2
+      },
+      "cpuMs": 437.3,
+      "uploadMs": 5.7,
+      "physMs": 1.59,
+      "draws": 7,
+      "triangles": 147672,
+      "instances": 2566,
+      "counts": {
+        "Wall": 2536,
+        "Feed": 194,
+        "Crystal": 0,
+        "Mesh": 944,
+        "Replicator": 0,
+        "Heater": 0
+      }
+    },
+    {
+      "exp": "fire-lattice",
+      "quality": "High",
+      "buffer": [
+        780,
+        1688
+      ],
+      "medianMs": 2000,
+      "syncedMs": 2279.5,
+      "phases": {
+        "pre": 185,
+        "upload": 5.7,
+        "cache": 59.9,
+        "micro": 789.4,
+        "surface": 1172.2,
+        "shell": 0.6,
+        "particles": 0.1,
+        "post": 66.6
+      },
+      "cpuMs": 2785.7,
+      "uploadMs": 13.5,
+      "physMs": 3.75,
+      "draws": 15,
+      "triangles": 551916,
+      "instances": 9187,
+      "counts": {
+        "Wall": 2746,
+        "Feed": 1296,
+        "Crystal": 0,
+        "Mesh": 3618,
+        "Replicator": 0,
+        "Heater": 48
+      }
+    },
+    {
+      "exp": "fire-lattice",
+      "quality": "Low",
+      "buffer": [
+        390,
+        844
+      ],
+      "medianMs": 617,
+      "syncedMs": 618.2,
+      "phases": {
+        "pre": 59.3,
+        "upload": 5.1,
+        "cache": 13.3,
+        "micro": 287.2,
+        "surface": 244.6,
+        "shell": 0.3,
+        "particles": 0.3,
+        "post": 8.1
+      },
+      "cpuMs": 600.4,
+      "uploadMs": 7.3,
+      "physMs": 1.94,
+      "draws": 6,
+      "triangles": 386028,
+      "instances": 9187,
+      "counts": {
+        "Wall": 2746,
+        "Feed": 1296,
+        "Crystal": 0,
+        "Mesh": 3618,
+        "Replicator": 0,
+        "Heater": 48
+      }
+    },
+    {
+      "exp": "replicator-soup",
+      "quality": "High",
+      "buffer": [
+        780,
+        1688
+      ],
+      "medianMs": 1850,
+      "syncedMs": 1892.6,
+      "phases": {
+        "pre": 166.8,
+        "upload": 7.7,
+        "cache": 333.4,
+        "micro": 0.5,
+        "surface": 1101.9,
+        "shell": 189.3,
+        "particles": 40.5,
+        "post": 52.5
+      },
+      "cpuMs": 1710.9,
+      "uploadMs": 7.2,
+      "physMs": 7.26,
+      "draws": 15,
+      "triangles": 445934,
+      "instances": 0,
+      "counts": {
+        "Wall": 604,
+        "Feed": 2695,
+        "Crystal": 0,
+        "Mesh": 0,
+        "Replicator": 4586,
+        "Heater": 0
+      }
+    },
+    {
+      "exp": "replicator-soup",
+      "quality": "Low",
+      "buffer": [
+        390,
+        844
+      ],
+      "medianMs": 483,
+      "syncedMs": 459.8,
+      "phases": {
+        "pre": 52.6,
+        "upload": 7.5,
+        "cache": 87.7,
+        "micro": 0.4,
+        "surface": 290.9,
+        "shell": 0.3,
+        "particles": 11.1,
+        "post": 9.3
+      },
+      "cpuMs": 423.4,
+      "uploadMs": 7.7,
+      "physMs": 5.55,
+      "draws": 6,
+      "triangles": 56310,
+      "instances": 0,
+      "counts": {
+        "Wall": 604,
+        "Feed": 2794,
+        "Crystal": 0,
+        "Mesh": 0,
+        "Replicator": 4487,
+        "Heater": 0
+      }
+    },
+    {
+      "exp": "avalanche",
+      "quality": "High",
+      "buffer": [
+        780,
+        1688
+      ],
+      "medianMs": 1200,
+      "syncedMs": 1257,
+      "phases": {
+        "pre": 113,
+        "upload": 4,
+        "cache": 0.4,
+        "micro": 58.6,
+        "surface": 1016.9,
+        "shell": 0.5,
+        "particles": 0.2,
+        "post": 63.4
+      },
+      "cpuMs": 1272.3,
+      "uploadMs": 6.1,
+      "physMs": 1.48,
+      "draws": 13,
+      "triangles": 259284,
+      "instances": 381,
+      "counts": {
+        "Wall": 904,
+        "Feed": 2543,
+        "Crystal": 0,
+        "Mesh": 144,
+        "Replicator": 0,
+        "Heater": 0
+      }
+    },
+    {
+      "exp": "avalanche",
+      "quality": "Low",
+      "buffer": [
+        390,
+        844
+      ],
+      "medianMs": 300,
+      "syncedMs": 306.6,
+      "phases": {
+        "pre": 26.8,
+        "upload": 5,
+        "cache": 0.2,
+        "micro": 13.7,
+        "surface": 250.5,
+        "shell": 0.3,
+        "particles": 0.1,
+        "post": 10
+      },
+      "cpuMs": 302.9,
+      "uploadMs": 9.6,
+      "physMs": 1.55,
+      "draws": 5,
+      "triangles": 69012,
+      "instances": 381,
+      "counts": {
+        "Wall": 904,
+        "Feed": 2543,
+        "Crystal": 0,
+        "Mesh": 144,
+        "Replicator": 0,
+        "Heater": 0
+      }
+    },
+    {
+      "exp": "selection-pressure",
+      "quality": "High",
+      "buffer": [
+        780,
+        1688
+      ],
+      "medianMs": 1783,
+      "syncedMs": 2067,
+      "phases": {
+        "pre": 162.3,
+        "upload": 9.6,
+        "cache": 390.1,
+        "micro": 0.4,
+        "surface": 1199.4,
+        "shell": 204.9,
+        "particles": 41.8,
+        "post": 58.5
+      },
+      "cpuMs": 1805.1,
+      "uploadMs": 15.6,
+      "physMs": 5.17,
+      "draws": 15,
+      "triangles": 445818,
+      "instances": 0,
+      "counts": {
+        "Wall": 604,
+        "Feed": 3163,
+        "Crystal": 0,
+        "Mesh": 0,
+        "Replicator": 4395,
+        "Heater": 450
+      }
+    },
+    {
+      "exp": "selection-pressure",
+      "quality": "Low",
+      "buffer": [
+        390,
+        844
+      ],
+      "medianMs": 417,
+      "syncedMs": 481.6,
+      "phases": {
+        "pre": 40.8,
+        "upload": 8.9,
+        "cache": 89.8,
+        "micro": 0.4,
+        "surface": 319,
+        "shell": 0.4,
+        "particles": 12.7,
+        "post": 9.6
+      },
+      "cpuMs": 425.5,
+      "uploadMs": 10.3,
+      "physMs": 4.99,
+      "draws": 6,
+      "triangles": 56280,
+      "instances": 0,
+      "counts": {
+        "Wall": 604,
+        "Feed": 3161,
+        "Crystal": 0,
+        "Mesh": 0,
+        "Replicator": 4397,
+        "Heater": 450
+      }
+    }
+  ]
+}
