@@ -55,7 +55,7 @@ figure is higher (1.5–6.6 ms with the soak running alongside, `scripts/v6-dynp
 | C13 | v1 to v5 preserved | PASS | gh-pages root and v2/ to v5/ unchanged; branches `main`, `release/v1.0.0`, `v2` to `v5` unchanged |
 | C14 | In-app benchmark works and leaves the session as it was | PASS | `scripts/v6-bench-check.mjs` 5/5 (`artifacts/v6/bench-check.json`, `bench-sheet.png`) |
 | C15 | 60 FPS normal / 30 FPS minimum on iPhone 16e | **OWNER-REPORTED: "55-60 fps mostly"** | Dec 18 2026 06:50 UTC, owner on iPhone 16e; per-scene benchmark text and settled quality not provided |
-| C16 | Physical iPhone 16e acceptance | **OPEN** | frame rate reported (C15); checklist items 1 to 5, 7 and 8 not yet reported |
+| C16 | Physical iPhone 16e acceptance | **PASSED (owner-reported)** | Dec 18 2026 06:52 UTC, owner: "All passed" (items 1 to 8; frame rate in C15) |
 
 ## Test runs
 | Run | Result | Record |
