@@ -1,0 +1,162 @@
+{
+ "label": "f",
+ "note": "Chromium + SwiftShader, DPR 3, 390x844, sim playing from tick 300. Per round: 2 warm-up frames then 4 profiled frames (GPU-synced phases) for each path, alternating. Medians over rounds. Not device numbers.",
+ "rows": [
+  {
+   "exp": "crystal-garden",
+   "q": 2,
+   "v6": 1741,
+   "v7": 1809,
+   "change": 3.9,
+   "v6phases": {
+    "pre": 449.3,
+    "upload": 6.5,
+    "cache": 259.8,
+    "surface": 943.3,
+    "micro": 0.4,
+    "particles": 2.8,
+    "post": 47.4
+   },
+   "v7phases": {
+    "pre": 468.5,
+    "upload": 6.8,
+    "cache": 268.8,
+    "micro": 0.5,
+    "surface": 943.6,
+    "shell": 0.4,
+    "particles": 2.5,
+    "post": 44.9
+   }
+  },
+  {
+   "exp": "healing-bridge",
+   "q": 2,
+   "v6": 2508,
+   "v7": 2043,
+   "change": -18.5,
+   "v6phases": {
+    "pre": 612.4,
+    "upload": 4.5,
+    "cache": 271.2,
+    "surface": 955.9,
+    "micro": 496.1,
+    "particles": 0.3,
+    "post": 48.1
+   },
+   "v7phases": {
+    "pre": 689.4,
+    "upload": 4.5,
+    "cache": 67,
+    "micro": 483.6,
+    "surface": 799.5,
+    "shell": 0.3,
+    "particles": 0.1,
+    "post": 44.6
+   }
+  },
+  {
+   "exp": "fire-lattice",
+   "q": 2,
+   "v6": 3218,
+   "v7": 2702,
+   "change": -16,
+   "v6phases": {
+    "pre": 823.9,
+    "upload": 5.1,
+    "cache": 334.6,
+    "surface": 1036,
+    "micro": 904.7,
+    "particles": 0.4,
+    "post": 57.7
+   },
+   "v7phases": {
+    "pre": 803.8,
+    "upload": 5.6,
+    "cache": 56.8,
+    "micro": 921.5,
+    "surface": 949.9,
+    "shell": 0.3,
+    "particles": 0.1,
+    "post": 55.6
+   }
+  },
+  {
+   "exp": "replicator-soup",
+   "q": 2,
+   "v6": 2045,
+   "v7": 2114,
+   "change": 3.4,
+   "v6phases": {
+    "pre": 631.3,
+    "upload": 6.6,
+    "cache": 271.3,
+    "surface": 921.2,
+    "micro": 154.4,
+    "particles": 33.4,
+    "post": 42.7
+   },
+   "v7phases": {
+    "pre": 520.8,
+    "upload": 6.5,
+    "cache": 322.2,
+    "micro": 0.4,
+    "surface": 1005.6,
+    "shell": 170.8,
+    "particles": 35,
+    "post": 49.4
+   }
+  },
+  {
+   "exp": "avalanche",
+   "q": 2,
+   "v6": 1742,
+   "v7": 1320,
+   "change": -24.2,
+   "v6phases": {
+    "pre": 517.1,
+    "upload": 4.7,
+    "cache": 255.8,
+    "surface": 870.2,
+    "micro": 66.2,
+    "particles": 0.4,
+    "post": 45.4
+   },
+   "v7phases": {
+    "pre": 364.7,
+    "upload": 3.9,
+    "cache": 0.3,
+    "micro": 77.2,
+    "surface": 826.7,
+    "shell": 0.3,
+    "particles": 0.1,
+    "post": 48
+   }
+  },
+  {
+   "exp": "selection-pressure",
+   "q": 2,
+   "v6": 2085,
+   "v7": 2060,
+   "change": -1.2,
+   "v6phases": {
+    "pre": 605.1,
+    "upload": 6.9,
+    "cache": 285.2,
+    "surface": 957.2,
+    "micro": 155.8,
+    "particles": 33.2,
+    "post": 44.6
+   },
+   "v7phases": {
+    "pre": 539.7,
+    "upload": 7.5,
+    "cache": 293.4,
+    "micro": 0.5,
+    "surface": 995.1,
+    "shell": 157.8,
+    "particles": 35.5,
+    "post": 45.9
+   }
+  }
+ ]
+}

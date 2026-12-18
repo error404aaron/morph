@@ -1,0 +1,84 @@
+{
+ "label": "f6",
+ "note": "Chromium + SwiftShader, DPR 3, 390x844, sim playing from tick 300. Per round: 2 warm-up frames then 4 profiled frames (GPU-synced phases) for each path, alternating. Medians over rounds. Not device numbers.",
+ "rows": [
+  {
+   "exp": "crystal-garden",
+   "q": 2,
+   "v6": 1888,
+   "v7": 1780,
+   "change": -5.7,
+   "v6phases": {
+    "pre": 490.9,
+    "upload": 7,
+    "cache": 281,
+    "surface": 993.6,
+    "micro": 0.3,
+    "particles": 2.9,
+    "post": 50.1
+   },
+   "v7phases": {
+    "pre": 464.2,
+    "upload": 6.7,
+    "cache": 261.8,
+    "micro": 0.4,
+    "surface": 991.2,
+    "shell": 0.3,
+    "particles": 2.6,
+    "post": 45.8
+   }
+  },
+  {
+   "exp": "replicator-soup",
+   "q": 2,
+   "v6": 2056,
+   "v7": 1904,
+   "change": -7.4,
+   "v6phases": {
+    "pre": 527.7,
+    "upload": 6.1,
+    "cache": 262.6,
+    "surface": 918.6,
+    "micro": 157.9,
+    "particles": 34.8,
+    "post": 43
+   },
+   "v7phases": {
+    "pre": 495.6,
+    "upload": 6.9,
+    "cache": 269.3,
+    "micro": 0.4,
+    "surface": 888.5,
+    "shell": 153.2,
+    "particles": 34.9,
+    "post": 43.4
+   }
+  },
+  {
+   "exp": "selection-pressure",
+   "q": 2,
+   "v6": 2112,
+   "v7": 2032,
+   "change": -3.8,
+   "v6phases": {
+    "pre": 529.3,
+    "upload": 6.4,
+    "cache": 270.5,
+    "surface": 971.6,
+    "micro": 159.5,
+    "particles": 35.9,
+    "post": 44
+   },
+   "v7phases": {
+    "pre": 545.2,
+    "upload": 6.9,
+    "cache": 269.4,
+    "micro": 0.3,
+    "surface": 951.8,
+    "shell": 155.9,
+    "particles": 35,
+    "post": 44.8
+   }
+  }
+ ]
+}

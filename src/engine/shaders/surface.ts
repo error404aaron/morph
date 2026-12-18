@@ -597,18 +597,11 @@ void main() {
   }
 
   float heatS = F.b;
-#ifdef V7
-  // v7: fully covered points (mw = 1) show only the material (mix(plate, m, 1) = m), so the plate is not shaded there
-  vec3 plate = vec3(0.0);
-  if (mw < 1.0) {
-    plate = plateColor(gp, V, sh, ao);
-    plate += vec3(1.0, 0.38, 0.1) * fieldLin(g, 3.2).b * 0.3;
-  }
-#else
+  // (v7 tried skipping the plate where mw = 1; mix(plate, m, 1) is not bit-exact m on every GPU, so the plate
+  // is always shaded to keep the image identical to v6)
   float glowL = fieldLin(g, 3.2).b;
   vec3 plate = plateColor(gp, V, sh, ao);
   plate += vec3(1.0, 0.38, 0.1) * glowL * 0.3;
-#endif
   vec3 col = plate;
 
   if (mw > 0.0) {
@@ -634,11 +627,7 @@ void main() {
     if (wRepl > 0.05) m += alb * energy * 0.6 * wRepl * (0.6 + 0.4 * sin(u_time * 4.0 + g.y * 0.4));
 #endif
     m += blackbody(heatS) * smoothstep(0.05, 0.9, heatS) * 0.35;
-#ifdef V7
-    col = mw >= 1.0 ? m : mix(plate, m, mw);
-#else
     col = mix(plate, m, mw);
-#endif
   }
   o = vec4(finishCol(col, g, F), 1.0);
 }`;
