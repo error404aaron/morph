@@ -1,0 +1,122 @@
+[
+ {
+  "name": "before: /morph/, /morph/v7/ and /morph/v7-debug/ installed",
+  "pass": true,
+  "v": [
+   "morph-main-7bf7dd611064",
+   "morph-v7-a8a3eb627fc6",
+   "morph-v7dbg-06046570502b"
+  ]
+ },
+ {
+  "name": "F1 /morph/v7-fix/ opens v7.0.1-rc.1 on the v7 engine, no overlay, under its own worker",
+  "pass": true,
+  "v": {
+   "path": "/morph/v7-fix/",
+   "engine": "v7",
+   "overlay": false,
+   "ver": "v7.0.1-rc.1",
+   "ctl": "/morph/v7-fix/sw.js"
+  }
+ },
+ {
+  "name": "F2 four separate cache families and registrations; the other three caches untouched",
+  "pass": true,
+  "v": {
+   "k": [
+    "morph-main-7bf7dd611064",
+    "morph-v7-a8a3eb627fc6",
+    "morph-v7dbg-06046570502b",
+    "morph-v7fix-991cb825081b"
+   ],
+   "r": [
+    "/morph/",
+    "/morph/v7-debug/",
+    "/morph/v7-fix/",
+    "/morph/v7/"
+   ]
+  }
+ },
+ {
+  "name": "F3 /morph/v7/ still v7.0.0-rc.1",
+  "pass": true,
+  "v": {
+   "path": "/morph/v7/",
+   "engine": "v7",
+   "overlay": false,
+   "ver": "v7.0.0-rc.1",
+   "ctl": "/morph/v7/sw.js"
+  }
+ },
+ {
+  "name": "F4 /morph/v7-debug/ still the debug build",
+  "pass": true,
+  "v": {
+   "path": "/morph/v7-debug/",
+   "engine": "v7",
+   "overlay": true,
+   "ver": "v7.0.0-rc.1+debug",
+   "ctl": "/morph/v7-debug/sw.js"
+  }
+ },
+ {
+  "name": "F5 /morph/ still v6 production",
+  "pass": true,
+  "v": {
+   "path": "/morph/",
+   "engine": "v6",
+   "overlay": false,
+   "ver": "v6.0.0-rc.1",
+   "ctl": "/morph/sw.js"
+  }
+ },
+ {
+  "name": "F6 /morph/v7-fix/ opens offline",
+  "pass": true,
+  "v": {
+   "path": "/morph/v7-fix/",
+   "engine": "v7",
+   "overlay": false,
+   "ver": "v7.0.1-rc.1",
+   "ctl": "/morph/v7-fix/sw.js"
+  }
+ },
+ {
+  "name": "F7 /morph/v7/ opens offline",
+  "pass": true,
+  "v": {
+   "path": "/morph/v7/",
+   "engine": "v7",
+   "overlay": false,
+   "ver": "v7.0.0-rc.1",
+   "ctl": "/morph/v7/sw.js"
+  }
+ },
+ {
+  "name": "F8 /morph/v7-debug/ opens offline",
+  "pass": true,
+  "v": {
+   "path": "/morph/v7-debug/",
+   "engine": "v7",
+   "overlay": true,
+   "ver": "v7.0.0-rc.1+debug",
+   "ctl": "/morph/v7-debug/sw.js"
+  }
+ },
+ {
+  "name": "F9 /morph/ opens offline",
+  "pass": true,
+  "v": {
+   "path": "/morph/",
+   "engine": "v6",
+   "overlay": false,
+   "ver": "v6.0.0-rc.1",
+   "ctl": "/morph/sw.js"
+  }
+ },
+ {
+  "name": "F10 no page errors",
+  "pass": true,
+  "v": 0
+ }
+]
