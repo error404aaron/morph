@@ -52,7 +52,7 @@ resource handling. Neither project was modified.
 | C10 | Extended workload | PASS | 12-minute soak, 40 segments, every hash matches |
 | C11 | Separate preview at /morph/v5/ without touching /morph/, v2, v3 or v4 | PASS (emulation) | `scripts/v5-coexist.mjs` 12/12; `scripts/v5-coexist-webkit.mjs` 9/9 |
 | C12 | v1 to v4 preserved | PASS | gh-pages root, v2/, v3/, v4/ unchanged; branches `main`, `release/v1.0.0`, `v2`, `v3`, `v4` unchanged |
-| C13 | 60 FPS normal / 30 FPS minimum on iPhone 16e | **NOT MEASURED** | needs the device; see Performance |
+| C13 | 60 FPS normal / 30 FPS minimum on iPhone 16e | **OWNER-REPORTED: average 55 to 60 FPS** | Dec 18 2026, owner on iPhone 16e; scenes and settled quality not stated; see Performance |
 | C14 | Physical iPhone 16e acceptance | **PENDING (owner's step)** | checklist below |
 
 ## Test runs
@@ -123,7 +123,11 @@ E2E performance checks (adaptive quality settles at Low on both software GPUs): 
 simulation at 7.5 to 30 ticks/s, the same FPS v4 recorded; WebKit (Mesa) 4.0 to 5.2 FPS at Low.
 
 ### Device (iPhone 16e)
-**Not measured.** A phone GPU is built for exactly this work (texture fetches, PBR, instancing) and is typically
+**Owner-reported, Dec 18 2026 04:51 UTC: "FPS is average 55 to 60".** This is the owner's own reading on his
+iPhone 16e, not a measurement taken by this project; the scenes and the settled quality level were not stated, and
+checklist items 1 to 5 and 7 have not been reported yet. It meets the 30 FPS minimum and sits just under the 60 FPS target.
+
+Pre-device estimate, kept for the record: A phone GPU is built for exactly this work (texture fetches, PBR, instancing) and is typically
 hundreds of times faster than SwiftShader here, which would put Medium and High well inside 16.7 ms, but **that is
 an estimate, not a measurement**. If the phone cannot hold 30 FPS under load, the adaptive controller steps down
 to Low (no membrane, 1 vertex per cell, no detail) and Menu > Graphics still offers v3, v2 and Classic.
@@ -144,7 +148,7 @@ Checks with the live gh-pages files (b64dfc7) served as GitHub Pages would, plus
   /morph/v4/ v4; v5 and v1 reopen with the server stopped; caches stay separate.
 
 ## Known limitations
-- Device frame rate is unmeasured (C13). This is the main open risk, as it was for v4.
+- Device frame rate is owner-reported at an average of 55 to 60 FPS (C13); which scenes and quality level it covers is not yet known.
 - At Medium the membrane shell costs 11 to 19% in organic scenes on the software GPU.
 - Crystal edges still show a slight sawtooth at the silhouette (also in v4); vent slat highlights are bright;
   organic cell walls are fairly prominent at macro zoom.
