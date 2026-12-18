@@ -51,14 +51,14 @@ while (Date.now() - t0 < MIN * 60000) {
     const w = window.__morphReplayLog(a.engine.base, a.engine.log, a.engine.world.tick);
     window.gc?.(); window.gc?.(); // measure live memory, not garbage awaiting collection
     const d = a.debug();
-    const res = { tick: d.tick, live: a.engine.hash(), replay: window.__morphHash(w), renderer: d.render.renderer, quality: d.render.quality, particles: d.render.particles ?? ((d.render.shards ?? 0) + (d.render.sparks ?? 0)),
+    const res = { tick: d.tick, live: a.engine.hash(), replay: window.__morphHash(w), renderer: d.render.renderer, engine: d.render.engine, quality: d.render.quality, mode: d.render.mode ?? d.render.qualityMode, scale: d.render.qualityScale, hold: d.render.thermalHold, particles: d.render.particles ?? ((d.render.shards ?? 0) + (d.render.sparks ?? 0)),
       heapMB: performance.memory ? +(performance.memory.usedJSHeapSize / 1048576).toFixed(1) : null };
     a.playing = true; a.speedIdx = 2;
     return res;
   });
   segments.push({ id, seed: 1 + i, ...r, ok: r.live === r.replay });
   samples.push({ tMin: +((Date.now() - t0) / 60000).toFixed(2), heapMB: r.heapMB });
-  console.log(`seg ${i} ${id} tick ${r.tick} ${r.live === r.replay ? 'hash ok' : 'HASH MISMATCH'} heap ${r.heapMB} MB ${r.renderer}/${r.quality} particles ${r.particles}`);
+  console.log(`seg ${i} ${id} tick ${r.tick} ${r.live === r.replay ? 'hash ok' : 'HASH MISMATCH'} heap ${r.heapMB} MB ${r.renderer}/${r.engine ?? ''}/${r.quality}${r.scale ? ' x' + r.scale : ''}${r.hold ? ' hold' : ''} particles ${r.particles}`);
   i++;
 }
 const heaps = samples.map((s) => s.heapMB).filter((x) => x != null);
@@ -72,7 +72,9 @@ const result = {
   heapMB: { min: Math.min(...heaps), max: Math.max(...heaps), firstHalfAvg: +avg(firstHalf).toFixed(1), secondHalfAvg: +avg(secondHalf).toFixed(1) },
   errors, segmentsDetail: segments, samples,
 };
-result.pass = result.allHashesMatch && result.rendererAlwaysGL && errors.length === 0 && result.maxParticles <= PCAP && result.heapMB.secondHalfAvg < result.heapMB.firstHalfAvg * 1.5 + 5;
+if (process.env.ENGINE) result.enginePathAlways = segments.every((s) => s.engine === process.env.ENGINE);
+result.qualitySeen = [...new Set(segments.map((s) => `${s.quality}${s.scale ? ' x' + s.scale : ''}${s.hold ? ' hold' : ''}`))];
+result.pass = (result.enginePathAlways ?? true) && result.allHashesMatch && result.rendererAlwaysGL && errors.length === 0 && result.maxParticles <= PCAP && result.heapMB.secondHalfAvg < result.heapMB.firstHalfAvg * 1.5 + 5;
 mkdirSync(OUTDIR, { recursive: true });
 writeFileSync(`${OUTDIR}/soak.json`, JSON.stringify(result, null, 2));
 console.log(JSON.stringify({ ...result, segmentsDetail: undefined, samples: undefined }, null, 1));

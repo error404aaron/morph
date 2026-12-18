@@ -9,8 +9,30 @@
       "imageChannelsDiffer": 0,
       "imageOver2": 0,
       "imageMaxDiff": 0,
-      "channels": 5266560,
-      "quality": "High"
+      "channels": 1316640,
+      "quality": "Low"
+    },
+    {
+      "exp": "crystal-garden",
+      "cacheTexelsDiffer": 0,
+      "cacheMaxDiff": 0,
+      "cacheShare": 0.997,
+      "imageChannelsDiffer": 0,
+      "imageOver2": 0,
+      "imageMaxDiff": 0,
+      "channels": 3369600,
+      "quality": "Medium"
+    },
+    {
+      "exp": "crystal-garden",
+      "cacheTexelsDiffer": 0,
+      "cacheMaxDiff": 0,
+      "cacheShare": 0.996,
+      "imageChannelsDiffer": 0,
+      "imageOver2": 0,
+      "imageMaxDiff": 0,
+      "channels": 11849760,
+      "quality": "Ultra"
     },
     {
       "exp": "healing-bridge",
@@ -20,8 +42,30 @@
       "imageChannelsDiffer": 0,
       "imageOver2": 0,
       "imageMaxDiff": 0,
-      "channels": 5266560,
-      "quality": "High"
+      "channels": 1316640,
+      "quality": "Low"
+    },
+    {
+      "exp": "healing-bridge",
+      "cacheTexelsDiffer": 0,
+      "cacheMaxDiff": 0,
+      "cacheShare": 0.712,
+      "imageChannelsDiffer": 0,
+      "imageOver2": 0,
+      "imageMaxDiff": 0,
+      "channels": 3369600,
+      "quality": "Medium"
+    },
+    {
+      "exp": "healing-bridge",
+      "cacheTexelsDiffer": 0,
+      "cacheMaxDiff": 0,
+      "cacheShare": 0.712,
+      "imageChannelsDiffer": 0,
+      "imageOver2": 0,
+      "imageMaxDiff": 0,
+      "channels": 11849760,
+      "quality": "Ultra"
     },
     {
       "exp": "fire-lattice",
@@ -31,8 +75,30 @@
       "imageChannelsDiffer": 0,
       "imageOver2": 0,
       "imageMaxDiff": 0,
-      "channels": 5266560,
-      "quality": "High"
+      "channels": 1316640,
+      "quality": "Low"
+    },
+    {
+      "exp": "fire-lattice",
+      "cacheTexelsDiffer": 0,
+      "cacheMaxDiff": 0,
+      "cacheShare": 0.783,
+      "imageChannelsDiffer": 0,
+      "imageOver2": 0,
+      "imageMaxDiff": 0,
+      "channels": 3369600,
+      "quality": "Medium"
+    },
+    {
+      "exp": "fire-lattice",
+      "cacheTexelsDiffer": 0,
+      "cacheMaxDiff": 0,
+      "cacheShare": 0.783,
+      "imageChannelsDiffer": 0,
+      "imageOver2": 0,
+      "imageMaxDiff": 0,
+      "channels": 11849760,
+      "quality": "Ultra"
     },
     {
       "exp": "replicator-soup",
@@ -42,8 +108,30 @@
       "imageChannelsDiffer": 0,
       "imageOver2": 0,
       "imageMaxDiff": 0,
-      "channels": 5266560,
-      "quality": "High"
+      "channels": 1316640,
+      "quality": "Low"
+    },
+    {
+      "exp": "replicator-soup",
+      "cacheTexelsDiffer": 0,
+      "cacheMaxDiff": 0,
+      "cacheShare": 1,
+      "imageChannelsDiffer": 0,
+      "imageOver2": 0,
+      "imageMaxDiff": 0,
+      "channels": 3369600,
+      "quality": "Medium"
+    },
+    {
+      "exp": "replicator-soup",
+      "cacheTexelsDiffer": 0,
+      "cacheMaxDiff": 0,
+      "cacheShare": 1,
+      "imageChannelsDiffer": 0,
+      "imageOver2": 0,
+      "imageMaxDiff": 0,
+      "channels": 11849760,
+      "quality": "Ultra"
     },
     {
       "exp": "avalanche",
@@ -53,19 +141,63 @@
       "imageChannelsDiffer": 0,
       "imageOver2": 0,
       "imageMaxDiff": 0,
-      "channels": 5266560,
-      "quality": "High"
+      "channels": 1316640,
+      "quality": "Low"
+    },
+    {
+      "exp": "avalanche",
+      "cacheTexelsDiffer": 0,
+      "cacheMaxDiff": 0,
+      "cacheShare": 0.696,
+      "imageChannelsDiffer": 0,
+      "imageOver2": 0,
+      "imageMaxDiff": 0,
+      "channels": 3369600,
+      "quality": "Medium"
+    },
+    {
+      "exp": "avalanche",
+      "cacheTexelsDiffer": 0,
+      "cacheMaxDiff": 0,
+      "cacheShare": 0.703,
+      "imageChannelsDiffer": 0,
+      "imageOver2": 0,
+      "imageMaxDiff": 0,
+      "channels": 11849760,
+      "quality": "Ultra"
     },
     {
       "exp": "selection-pressure",
       "cacheTexelsDiffer": 0,
       "cacheMaxDiff": 0,
-      "cacheShare": 0.987,
+      "cacheShare": 0.986,
       "imageChannelsDiffer": 0,
       "imageOver2": 0,
       "imageMaxDiff": 0,
-      "channels": 5266560,
-      "quality": "High"
+      "channels": 1316640,
+      "quality": "Low"
+    },
+    {
+      "exp": "selection-pressure",
+      "cacheTexelsDiffer": 0,
+      "cacheMaxDiff": 0,
+      "cacheShare": 0.999,
+      "imageChannelsDiffer": 0,
+      "imageOver2": 0,
+      "imageMaxDiff": 0,
+      "channels": 3369600,
+      "quality": "Medium"
+    },
+    {
+      "exp": "selection-pressure",
+      "cacheTexelsDiffer": 0,
+      "cacheMaxDiff": 0,
+      "cacheShare": 0.999,
+      "imageChannelsDiffer": 0,
+      "imageOver2": 0,
+      "imageMaxDiff": 0,
+      "channels": 11849760,
+      "quality": "Ultra"
     }
   ]
 }

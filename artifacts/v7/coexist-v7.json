@@ -1,0 +1,135 @@
+[
+  {
+    "name": "A1 live /morph/ (v6) installs (the phone that already runs MORPH)",
+    "pass": true,
+    "v": {
+      "app": "v6",
+      "tick": 36,
+      "path": "/morph/",
+      "registrations": [
+        "/morph/"
+      ]
+    }
+  },
+  {
+    "name": "A2 that device also runs the v6 preview at /morph/v6/",
+    "pass": true,
+    "v": {
+      "app": "v6",
+      "tick": 35,
+      "path": "/morph/v6/",
+      "registrations": [
+        "/morph/",
+        "/morph/v6/"
+      ]
+    }
+  },
+  {
+    "name": "A3 /morph/v7/ on that device starts v7 (no blank page)",
+    "pass": true,
+    "v": {
+      "app": "v7",
+      "tick": 28,
+      "path": "/morph/v7/",
+      "registrations": [
+        "/morph/",
+        "/morph/v6/",
+        "/morph/v7/"
+      ],
+      "ms": 14353
+    }
+  },
+  {
+    "name": "A4 a second visit to /morph/v7/ goes straight to v7",
+    "pass": true,
+    "v": {
+      "app": "v7",
+      "tick": 36,
+      "path": "/morph/v7/"
+    }
+  },
+  {
+    "name": "A5 /morph/ and /morph/v6/ are still v6 on that device",
+    "pass": true,
+    "v": {
+      "root": {
+        "app": "v6",
+        "tick": 32,
+        "path": "/morph/"
+      },
+      "v6": {
+        "app": "v6",
+        "tick": 36,
+        "path": "/morph/v6/"
+      }
+    }
+  },
+  {
+    "name": "A6 all three reopen offline on that device",
+    "pass": true,
+    "v": {
+      "v7": {
+        "app": "v7",
+        "tick": 34,
+        "path": "/morph/v7/"
+      },
+      "v6": {
+        "app": "v6",
+        "tick": 35,
+        "path": "/morph/v6/"
+      },
+      "root": {
+        "app": "v6",
+        "tick": 35,
+        "path": "/morph/"
+      }
+    }
+  },
+  {
+    "name": "A7 caches stay separate (root morph-main-, v6 preview morph-v6-, v7 morph-v7-)",
+    "pass": true,
+    "v": [
+      "morph-main-7bf7dd611064",
+      "morph-v6-7bf7dd611064",
+      "morph-v7-95254a3f0678"
+    ]
+  },
+  {
+    "name": "A8 preferences are separate: v7 keys are morph.v7.*, v6 keys untouched",
+    "pass": true,
+    "v": []
+  },
+  {
+    "name": "B1 fresh profile: /morph/v7/ starts v7 directly with a worker scoped to /morph/v7/",
+    "pass": true,
+    "v": {
+      "app": "v7",
+      "tick": 36,
+      "path": "/morph/v7/",
+      "registrations": [
+        "/morph/v7/"
+      ],
+      "caches": [
+        "morph-v7-95254a3f0678"
+      ]
+    }
+  },
+  {
+    "name": "B2 fresh profile: v7 reopens offline",
+    "pass": true,
+    "v": {
+      "app": "v7",
+      "tick": 40,
+      "path": "/morph/v7/"
+    }
+  },
+  {
+    "name": "B3 fresh profile: /morph/ still serves v6 from the network",
+    "pass": true,
+    "v": {
+      "app": "v6",
+      "tick": 34,
+      "path": "/morph/"
+    }
+  }
+]

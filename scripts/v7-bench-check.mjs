@@ -27,7 +27,7 @@ const results = [];
 const check = (name, ok, info) => { results.push({ name, ok: !!ok, info }); console.log(ok ? 'PASS' : 'FAIL', name, info ?? ''); };
 // the person's session: a different experiment, paused, quality Auto, dynamics on
 const before = await page.evaluate(() => { const m = window.__morph; m.loadExperiment('avalanche', 7); for (let i = 0; i < 120; i++) m.engine.tick(); m.playing = false; m.syncControls(); const d = m.debug(); return { exp: d.experiment, tick: d.tick, hash: d.hash, mode: m.quality.mode, dyn: d.render.dynamics, v7: d.render.v7 }; });
-const text = await page.evaluate(() => window.__morph.runBenchmark({ settle: 600, measure: 2500, scenes: ['healing-bridge', 'fire-lattice'] }));
+const text = await page.evaluate(() => window.__morph.runBenchmark({ settle: 3000, measure: 9000, scenes: ['healing-bridge', 'fire-lattice'] }));
 const after = await page.evaluate(() => { const m = window.__morph; const d = m.debug(); return { exp: d.experiment, tick: d.tick, hash: d.hash, mode: m.quality.mode, dyn: d.render.dynamics, v7: d.render.v7, playing: m.playing }; });
 check('benchmark returns v6 High, v7 High and v7 Auto per scene', /Healing Bridge/.test(text) && /Fire Lattice/.test(text) && /Average fps: v6 High [0-9.]+, v7 High [0-9.]+, v7 Auto [0-9.]+/.test(text) && /(Low|Medium|High|Ultra)( [0-9]+%)?\s*$/m.test(text), text);
 check('results sheet is open with the same text', await page.evaluate(() => document.getElementById('bench-sheet').classList.contains('open') && document.getElementById('bench-out').textContent.length > 100));

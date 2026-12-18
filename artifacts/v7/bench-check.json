@@ -1,0 +1,30 @@
+{
+ "results": [
+  {
+   "name": "benchmark returns v6 High, v7 High and v7 Auto per scene",
+   "ok": true,
+   "info": "MORPH v7.0.0-rc.1 benchmark 2026-12-18 19:01 UTC\nDevice: (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/141.0.7390.0 Safari/537.36\nScreen 390x844 @2x, sim 1x, 9 s per run\nScene               v6 High fps (p95 ms) | v7 High fps (p95 ms) | v7 Auto fps, settles at\nSelf-Healing Bridge   4.0 (250.0)       |   4.0 (250.0)       |   5.2  High 80%\nFire Lattice          4.0 (250.0)       |   4.8 (250.0)       |   4.0  High 90%\nAverage fps: v6 High 4.0, v7 High 4.4, v7 Auto 4.6"
+  },
+  {
+   "name": "results sheet is open with the same text",
+   "ok": true
+  },
+  {
+   "name": "session restored (experiment, tick, hash, paused, quality mode, dynamics, v7 path)",
+   "ok": true,
+   "info": "{\"before\":{\"exp\":\"avalanche\",\"tick\":120,\"hash\":\"9b739854\",\"mode\":\"auto\",\"dyn\":true,\"v7\":true},\"after\":{\"exp\":\"avalanche\",\"tick\":120,\"hash\":\"9b739854\",\"mode\":\"auto\",\"dyn\":true,\"v7\":true,\"playing\":false}}"
+  },
+  {
+   "name": "Matter dynamics switch turns dynamics off and on and remembers it",
+   "ok": true,
+   "info": "{\"a\":\"true\",\"c\":\"false\",\"d1\":false,\"d2\":true,\"pref\":\"1\"}"
+  },
+  {
+   "name": "no page errors",
+   "ok": true,
+   "info": ""
+  }
+ ],
+ "text": "MORPH v7.0.0-rc.1 benchmark 2026-12-18 19:01 UTC\nDevice: (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/141.0.7390.0 Safari/537.36\nScreen 390x844 @2x, sim 1x, 9 s per run\nScene               v6 High fps (p95 ms) | v7 High fps (p95 ms) | v7 Auto fps, settles at\nSelf-Healing Bridge   4.0 (250.0)       |   4.0 (250.0)       |   5.2  High 80%\nFire Lattice          4.0 (250.0)       |   4.8 (250.0)       |   4.0  High 90%\nAverage fps: v6 High 4.0, v7 High 4.4, v7 Auto 4.6",
+ "errors": []
+}

@@ -866,10 +866,13 @@ class App {
     const total = scenes.length * RUNS.length;
     let k = 0;
     try {
-      for (const ex of scenes) {
+      for (const [si, ex] of scenes.entries()) {
         const row: Row = { id: ex.id, name: ex.name, fps: [], p95: [], work: [], settled: '' };
         rows.push(row);
-        for (const run of RUNS) {
+        // alternate which path goes first, so a phone warming up during the run does not favour either one
+        const order = si % 2 === 0 ? [0, 1, 2] : [1, 0, 2];
+        for (const ri of order) {
+          const run = RUNS[ri];
           if (bench.stop) break;
           k++;
           $('#bench-msg').textContent = `${k}/${total} · ${ex.name} · ${run.label}`;
@@ -891,9 +894,9 @@ class App {
           bench.rec = bench.work = null;
           const sum = rec.reduce((a, b) => a + b, 0);
           const sorted = rec.slice().sort((a, b) => a - b);
-          row.fps.push(rec.length ? (rec.length * 1000) / sum : 0);
-          row.p95.push(sorted[Math.floor(sorted.length * 0.95)] ?? 0);
-          row.work.push(work.length ? work.reduce((a, b) => a + b, 0) / work.length : 0);
+          row.fps[ri] = rec.length ? (rec.length * 1000) / sum : 0;
+          row.p95[ri] = sorted[Math.floor(sorted.length * 0.95)] ?? 0;
+          row.work[ri] = work.length ? work.reduce((a, b) => a + b, 0) / work.length : 0;
           if (run.auto) row.settled = `${ENGINE_LEVELS[this.quality.level].name}${this.quality.scale < 1 ? ` ${Math.round(this.quality.scale * 100)}%` : ''}`;
         }
       }
@@ -918,7 +921,7 @@ class App {
       `Screen ${screen.width}x${screen.height} @${devicePixelRatio}x, sim 1x, ${measure / 1000} s per run`,
       'Scene               v6 High fps (p95 ms) | v7 High fps (p95 ms) | v7 Auto fps, settles at',
     ];
-    const done = rows.filter((x) => x.fps.length === RUNS.length);
+    const done = rows.filter((x) => RUNS.every((_, i) => x.fps[i] !== undefined));
     for (const x of rows) lines.push(`${x.name.padEnd(19)} ${f1(x.fps[0])} (${f1(x.p95[0])})       | ${f1(x.fps[1])} (${f1(x.p95[1])})       | ${f1(x.fps[2])}  ${x.settled}`);
     if (done.length) {
       const avg = (i: number) => done.reduce((a, x) => a + x.fps[i], 0) / done.length;
