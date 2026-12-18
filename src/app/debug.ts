@@ -1,0 +1,372 @@
+/**
+ * MORPH v7 debug mode (debug build only, MORPH_DEBUG=1). One overlay that reads the same fields in emulation and on a
+ * phone: frame rate and frame intervals, Auto quality state, per-phase timings, cache and upload work, and switches
+ * that turn each v7 saving off. Two tests explain a low frame rate: the cap test (the browser's own frame rate with
+ * MORPH doing nothing) and the isolate test (the same scene with the v6 path, the full v7 path and v7 with one saving
+ * off at a time). Copy puts everything in one text block to paste back.
+ */
+import { GpuTimer, ENGINE_LEVELS } from '../engine/renderer';
+import { EXPERIMENTS } from '../sim/experiments';
+
+declare const __APP_VERSION__: string;
+
+// Loose views of the app and renderer internals the overlay reads (debug only).
+type R = {
+  v7: boolean;
+  off7: Set<string>;
+  why7: Record<string, number>;
+  profile: boolean;
+  phases: Record<string, number>;
+  gpuT: GpuTimer | null;
+  dbgUpBytes: number;
+  cacheShare: number;
+  canvas: HTMLCanvasElement;
+  gl: WebGL2RenderingContext;
+  hdr: boolean;
+  tilesX: number;
+  tilesY: number;
+  view: { dpr: number; cssW: number; cssH: number; camera: { reset(i: boolean): void } };
+  snap(): void;
+  stats(): Record<string, unknown>;
+  kind: string;
+};
+type Q = { mode: 'auto' | number; level: number; scale: number; thermal: boolean; changes: unknown[]; setMode(m: 'auto' | number, now: number): void };
+type A = {
+  renderer: R;
+  quality: Q;
+  engine: { experimentId: string; world: { tick: number }; tick(): void; constructor: new (id: string, seed: number) => A['engine'] };
+  playing: boolean;
+  speedIdx: number;
+  acc: number;
+  dbgIdle: boolean;
+  dbgFrame: ((dt: number, w: number) => void) | null;
+  bench: unknown;
+  syncMenu(): void;
+  syncControls(): void;
+  frameTimes: number[];
+  stepMs: number;
+  drawMs: number;
+};
+
+/** v7 savings that can be switched off one at a time (each keeps v6's image; only cost changes). */
+const PARTS: [string, string][] = [
+  ['shader', 'shader early-outs'],
+  ['order', 'draw order'],
+  ['cull', 'back-face culling'],
+  ['shellrows', 'shell rows only'],
+  ['tiles', 'tiled cache'],
+  ['uploads', 'upload skipping'],
+];
+
+const pct = (a: number[], q: number) => {
+  if (!a.length) return 0;
+  const s = a.slice().sort((x, y) => x - y);
+  return s[Math.min(s.length - 1, Math.floor(s.length * q))];
+};
+const f1 = (v: number) => (Number.isFinite(v) ? v.toFixed(1) : 'n/a');
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+export function installDebug(app0: unknown): void {
+  const app = app0 as A;
+  const st = {
+    timing: 'off' as 'off' | 'gpu' | 'split',
+    busy: '',
+    cap: '' as string,
+    iso: [] as string[],
+    isoMeta: '',
+    win: [] as number[], // frame intervals, last ~2 s
+    work: [] as number[], // JS work per frame (sim + draw submit)
+    rec: null as null | { dt: number[]; work: number[] },
+    stop: false,
+    last: 0,
+    idleFrames: 0,
+    sec: { n: 0, sum: 0, max: 0, work: 0 },
+    minFps: Infinity,
+    minAt: '',
+    hitches: 0, // frames over 25 ms since the overlay started (or was reset)
+    frames: 0,
+    dips: [] as string[],
+    t0: performance.now(),
+  };
+  // one line of context for a dip: where the app was and what Auto was doing around it
+  const ctx = () => {
+    const q = app.quality, rr = app.renderer;
+    const ex = EXPERIMENTS.find((e) => e.id === app.engine.experimentId)?.name ?? app.engine.experimentId;
+    const now = performance.now();
+    const near = (q.changes as { at: number; from: number; to: number; scale?: number }[]).filter((c) => Math.abs(now - c.at) < 2500);
+    return `${ex} · ${rr.kind === 'engine' ? (rr.v7 ? 'v7' : 'v6') : rr.kind} · ${q.mode === 'auto' ? 'Auto' : 'fixed'} ${ENGINE_LEVELS[q.level].name}${q.scale < 1 ? ` ${Math.round(q.scale * 100)}%` : ''}${q.thermal ? ' · hold ON' : ''}${near.length ? ` · Auto changed ${near.map((c) => `${ENGINE_LEVELS[c.from].name[0]}>${ENGINE_LEVELS[c.to].name[0]}${c.scale !== undefined && c.scale < 1 ? `${Math.round(c.scale * 100)}%` : ''}`).join(',')}` : ''}${st.busy ? ` · during ${st.busy}` : ''}`;
+  };
+  app.dbgFrame = (_dt, w) => {
+    // raw interval (the app clamps its own at 250 ms; a very slow emulator needs the real figure)
+    const now = performance.now();
+    const dt = st.last ? now - st.last : 16.7;
+    st.last = now;
+    if (app.dbgIdle) { st.idleFrames++; idleTick.textContent = String(st.idleFrames); }
+    st.frames++;
+    if (dt > 25) st.hitches++;
+    const sc = st.sec;
+    sc.n++; sc.sum += dt; sc.max = Math.max(sc.max, dt); sc.work += w;
+    if (sc.sum >= 1000) {
+      const fps = (sc.n * 1000) / sc.sum;
+      if (!app.dbgIdle && dt < 1000) {
+        const t = ((now - st.t0) / 1000).toFixed(0);
+        if (fps < st.minFps) { st.minFps = fps; st.minAt = `${t}s · ${ctx()}`; }
+        if (fps < 54) {
+          st.dips.push(`${t}s  ${f1(fps)} fps · longest frame ${f1(sc.max)} ms · js ${f1(sc.work / sc.n)} ms/frame · ${ctx()}`);
+          if (st.dips.length > 25) st.dips.shift();
+        }
+      }
+      st.sec = { n: 0, sum: 0, max: 0, work: 0 };
+    }
+    st.win.push(dt);
+    if (st.win.length > 120) st.win.shift();
+    if (w > 0) { st.work.push(w); if (st.work.length > 120) st.work.shift(); }
+    if (st.rec) { st.rec.dt.push(dt); if (w > 0) st.rec.work.push(w); }
+  };
+
+  const css = document.createElement('style');
+  css.textContent = `
+#dbg{position:fixed;left:calc(4px + env(safe-area-inset-left,0px));top:calc(56px + env(safe-area-inset-top,0px));z-index:60;
+ width:min(360px,calc(100vw - 8px));max-height:calc(100vh - 140px);overflow:auto;background:rgba(5,8,16,.86);color:#d8e0ff;
+ font:11px/1.35 ui-monospace,Menlo,monospace;border:1px solid rgba(160,180,255,.25);border-radius:8px;padding:6px;-webkit-user-select:text;user-select:text}
+#dbg.min{width:auto;max-height:none;overflow:visible}
+#dbg.min .b{display:none}
+#dbg button{font:11px ui-monospace,Menlo,monospace;color:#e8ecff;background:#1b2238;border:1px solid #3a4670;border-radius:5px;padding:4px 6px;margin:2px 2px 2px 0}
+#dbg button.on{background:#4b3a8f;border-color:#9a6bff}
+#dbg button.off{background:#5a2330;border-color:#ff6b6b}
+#dbg pre{margin:4px 0;white-space:pre-wrap}
+#dbg .h{color:#6fe0ff}
+#dbg textarea{width:100%;height:120px;font:10px ui-monospace,Menlo,monospace;background:#0b0f1c;color:#d8e0ff}`;
+  document.head.appendChild(css);
+  const el = document.createElement('div');
+  el.id = 'dbg';
+  el.innerHTML = `<div><button data-a="min">DEBUG</button><span class="b"><button data-a="copy">Copy readings</button><button data-a="cap">Cap test</button><button data-a="iso">Isolate test</button><button data-a="stop">Stop</button><button data-a="reset">Reset lows</button></span></div>
+<div class="b"><div>Engine <button data-e="v6">v6</button><button data-e="v7">v7</button> · Quality <button data-q="auto">Auto</button><button data-q="0">L</button><button data-q="1">M</button><button data-q="2">H</button><button data-q="3">U</button></div>
+<div>Timings <button data-t="off">off</button><button data-t="gpu">GPU</button><button data-t="split">split</button></div>
+<div>v7 parts ${PARTS.map(([k, n]) => `<button data-p="${k}">${n}</button>`).join('')}</div>
+<pre id="dbg-live"></pre><pre id="dbg-tests"></pre><textarea id="dbg-out" hidden readonly></textarea></div>`;
+  document.body.appendChild(el);
+  // a counter that changes every idle frame, so the page keeps producing frames during the cap test
+  const idleTick = document.createElement('span');
+  idleTick.style.cssText = 'position:fixed;right:0;bottom:0;font-size:1px;opacity:.01;pointer-events:none';
+  document.body.appendChild(idleTick);
+  // keep taps on the overlay from reaching the canvas
+  for (const ev of ['pointerdown', 'touchstart', 'mousedown']) el.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
+
+  const r = () => app.renderer;
+  const isEngine = () => r().kind === 'engine';
+  const gpuName = (() => {
+    try {
+      const gl = r().gl;
+      const ext = gl.getExtension('WEBGL_debug_renderer_info');
+      return String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+    } catch {
+      return 'unknown';
+    }
+  })();
+  const timerAvail = (() => {
+    try { return !!r().gl.getExtension('EXT_disjoint_timer_query_webgl2'); } catch { return false; }
+  })();
+
+  const setTiming = (t: 'off' | 'gpu' | 'split') => {
+    const rr = r();
+    st.timing = t;
+    rr.profile = t === 'split';
+    rr.phases = {};
+    rr.gpuT = t === 'gpu' ? GpuTimer.create(rr.gl) : null;
+    if (t === 'gpu' && !rr.gpuT) st.timing = 'off';
+  };
+
+  const live = (): string[] => {
+    const rr = r();
+    const q = app.quality;
+    const win = st.win;
+    const avg = win.length ? win.reduce((a, b) => a + b, 0) / win.length : 0;
+    const L: string[] = [];
+    L.push(`fps ${f1(avg ? 1000 / avg : 0)} · interval avg ${f1(avg)} p50 ${f1(pct(win, 0.5))} p90 ${f1(pct(win, 0.9))} max ${f1(Math.max(0, ...win))} ms`);
+    const p10 = pct(win, 0.1), p50 = pct(win, 0.5);
+    if (win.length > 60 && p50 > 30.5 && p50 < 36 && p10 > 28) L.push('!! frame intervals locked near 33 ms: looks like a 30 fps cap (Low Power Mode?). Run the cap test.');
+    L.push(`lowest 1 s ${Number.isFinite(st.minFps) ? f1(st.minFps) : 'n/a'} fps · seconds under 54 fps ${st.dips.length} · frames over 25 ms ${st.hitches}/${st.frames} · since ${((performance.now() - st.t0) / 1000).toFixed(0)} s`);
+    L.push(`js per frame ${f1(st.work.length ? st.work.reduce((a, b) => a + b, 0) / st.work.length : 0)} ms (sim ${f1(app.stepMs)}, draw submit ${f1(app.drawMs)})`);
+    if (!isEngine()) { L.push(`renderer ${rr.kind} (debug readings need the MORPH Engine)`); return L; }
+    const s = rr.stats() as Record<string, number | string | boolean | number[]>;
+    L.push(`path ${rr.v7 ? 'v7' : 'v6'} · ${q.mode === 'auto' ? 'Auto' : 'fixed'} ${ENGINE_LEVELS[q.level].name}${q.scale < 1 ? ` ${Math.round(q.scale * 100)}%` : ''}${q.thermal ? ' · sustained-load hold ON' : ''}`);
+    L.push(`buffer ${(s.buffer as number[]).join('x')} · css ${rr.view.cssW}x${rr.view.cssH} @${rr.view.dpr} · hdr ${rr.hdr}`);
+    const tiles = rr.tilesX * rr.tilesY;
+    const w = rr.why7;
+    L.push(`cache ${rr.v7 ? (w.full ? 'full redraw' : `${w.tiles}/${tiles} tiles`) : 'full redraw (v6)'} · share ${f1(rr.cacheShare * 100)}%`);
+    L.push(`upload ${f1(rr.dbgUpBytes / 1024)} KB/frame · textures skipped ${s.uploadsSkipped} · cpu upload ${f1(s.uploadMs as number)} ms`);
+    L.push(`draws ${s.draws} · tris ${s.triangles} · instances ${s.instances} · particles ${Number(s.shards) + Number(s.sparks)}`);
+    L.push(`renderer cpu ${f1(s.cpuMs as number)} ms · dynamics cpu ${f1(s.physMs as number)} ms`);
+    const off = PARTS.filter(([k]) => rr.off7.has(k)).map(([, n]) => n);
+    if (rr.v7 && off.length) L.push(`v7 parts OFF: ${off.join(', ')}`);
+    if (st.timing === 'gpu' && rr.gpuT) {
+      const g = rr.gpuT;
+      L.push(g.frames ? `GPU ms/frame (timer queries) total ${f1(g.total)}${g.disjoint ? ` · disjoint ${g.disjoint}` : ''}` : 'GPU timer queries: waiting for results');
+      L.push('  ' + Object.entries(g.ms).filter(([k]) => k !== 'pre').map(([k, v]) => `${k} ${f1(v)}`).join(' · '));
+    } else if (st.timing === 'split') {
+      L.push('split ms/frame (CPU+GPU wall time; waits for the GPU after each phase, so the frame is slower):');
+      L.push('  ' + Object.entries(rr.phases).filter(([k]) => k !== 'pre').map(([k, v]) => `${k} ${f1(v)}`).join(' · '));
+    } else L.push(`per-phase timings off (GPU timer queries ${timerAvail ? 'available' : 'not available here'})`);
+    const ch = (q.changes as { at: number; from: number; to: number; p90: number; scale?: number; thermal?: boolean }[]).slice(-4);
+    if (ch.length) L.push('auto changes: ' + ch.map((c) => `${(c.at / 1000).toFixed(0)}s ${ENGINE_LEVELS[c.from].name[0]}>${ENGINE_LEVELS[c.to].name[0]}${c.scale !== undefined && c.scale < 1 ? `${Math.round(c.scale * 100)}%` : ''} p90 ${c.p90}${c.thermal ? ' hold' : ''}`).join(', '));
+    return L;
+  };
+
+  const header = (): string[] => {
+    const ex = EXPERIMENTS.find((e) => e.id === app.engine.experimentId);
+    return [
+      `MORPH v${__APP_VERSION__} debug readings ${new Date().toISOString().slice(0, 19).replace('T', ' ')} UTC`,
+      `device ${navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 120)}`,
+      `screen ${screen.width}x${screen.height} @${devicePixelRatio}x · gpu ${gpuName} · timer queries ${timerAvail ? 'yes' : 'no'}`,
+      `scene ${ex?.name ?? app.engine.experimentId} · tick ${app.engine.world.tick} · ${app.playing ? 'playing' : 'paused'}`,
+    ];
+  };
+
+  const dump = () => [...header(), ...live(), '', `lowest 1 s: ${Number.isFinite(st.minFps) ? `${f1(st.minFps)} fps at ${st.minAt}` : 'n/a'}`, ...(st.dips.length ? ['seconds under 54 fps (last 25):', ...st.dips] : ['no second under 54 fps']), ...(st.cap ? ['', st.cap] : []), ...(st.iso.length ? ['', st.isoMeta, ...st.iso] : [])].join('\n');
+
+  const sync = () => {
+    const rr = r();
+    el.querySelectorAll<HTMLButtonElement>('[data-e]').forEach((b) => b.classList.toggle('on', isEngine() && (b.dataset.e === 'v7') === rr.v7));
+    el.querySelectorAll<HTMLButtonElement>('[data-q]').forEach((b) => b.classList.toggle('on', String(app.quality.mode) === b.dataset.q));
+    el.querySelectorAll<HTMLButtonElement>('[data-t]').forEach((b) => b.classList.toggle('on', st.timing === b.dataset.t));
+    el.querySelectorAll<HTMLButtonElement>('[data-p]').forEach((b) => b.classList.toggle('off', rr.off7?.has(b.dataset.p!)));
+  };
+
+  // ---- tests
+  const restartScene = () => {
+    const E = app.engine.constructor;
+    app.engine = new E(app.engine.experimentId, 1);
+    for (let i = 0; i < 300; i++) app.engine.tick();
+    r().snap();
+    r().view.camera.reset(true);
+    app.acc = 0;
+    app.playing = true;
+  };
+  const measure = async (settle: number, ms: number) => {
+    await sleep(settle);
+    st.rec = { dt: [], work: [] };
+    r().gpuT?.resetWindow();
+    await sleep(ms);
+    const g = r().gpuT;
+    const gpu = g && g.winN ? g.winSum / g.winN : NaN;
+    const rec = st.rec;
+    st.rec = null;
+    const dt = rec.dt.slice(1);
+    const sum = dt.reduce((a, b) => a + b, 0);
+    return { fps: dt.length ? (dt.length * 1000) / sum : 0, p50: pct(dt, 0.5), p90: pct(dt, 0.9), work: rec.work.length ? rec.work.reduce((a, b) => a + b, 0) / rec.work.length : 0, gpu };
+  };
+
+  const capTest = async (o: { ms?: number } = {}) => {
+    if (st.busy) return;
+    st.busy = 'cap test';
+    st.stop = false;
+    try {
+      app.dbgIdle = true;
+      const m = await measure(500, o.ms ?? 3000);
+      app.dbgIdle = false;
+      const hz = m.fps;
+      const verdict = !(hz > 0) ? 'no frames came in (the page may have been in the background), so run it again' : hz < 40 ? 'the browser itself is limited to about 30 frames a second (Low Power Mode or a 30 Hz limit), so no engine change can go higher' : hz < 70 ? 'the browser runs at the display rate (about 60), so any lower figure comes from MORPH' : 'the browser runs above 60 Hz';
+      st.cap = `Cap test (MORPH paused, nothing drawn): ${f1(hz)} frames/s, interval p50 ${f1(m.p50)} ms → ${verdict}`;
+    } finally {
+      app.dbgIdle = false;
+      st.busy = '';
+    }
+  };
+
+  const isoTest = async (o: { settle?: number; ms?: number } = {}) => {
+    const SET = o.settle ?? 1500, MS = o.ms ?? 4000;
+    if (st.busy || !isEngine()) return;
+    st.busy = 'isolate test';
+    st.stop = false;
+    const rr = r();
+    const saved = { v7: rr.v7, off: [...rr.off7], mode: app.quality.mode, level: app.quality.level, engine: app.engine, playing: app.playing, speedIdx: app.speedIdx };
+    const lvl = app.quality.mode === 'auto' ? 2 : (app.quality.mode as number);
+    const runs: { label: string; v7: boolean; off: string[] }[] = [
+      { label: 'v6 path', v7: false, off: [] },
+      { label: 'v7 full', v7: true, off: [] },
+      ...PARTS.map(([k, n]) => ({ label: `v7 without ${n}`, v7: true, off: [k] })),
+      { label: 'v6 path again', v7: false, off: [] },
+    ];
+    st.iso = [];
+    st.isoMeta = `Isolate test: ${EXPERIMENTS.find((e) => e.id === app.engine.experimentId)?.name ?? ''}, fixed ${ENGINE_LEVELS[lvl].name}, ${SET / 1000} s settle + ${MS / 1000} s measured each, timings ${st.timing}`;
+    (app as { bench: unknown }).bench = { rec: null, work: null, stop: false }; // holds autosave
+    try {
+      app.quality.setMode(lvl, performance.now());
+      app.syncMenu();
+      for (const [i, run] of runs.entries()) {
+        if (st.stop) { st.iso.push('(stopped)'); break; }
+        st.busy = `isolate ${i + 1}/${runs.length}: ${run.label}`;
+        rr.v7 = run.v7;
+        rr.off7.clear();
+        run.off.forEach((k) => rr.off7.add(k));
+        restartScene();
+        const m = await measure(SET, MS);
+        st.iso.push(`${run.label.padEnd(30)} fps ${f1(m.fps).padStart(5)} · p50 ${f1(m.p50).padStart(5)} p90 ${f1(m.p90).padStart(5)} ms · js ${f1(m.work).padStart(5)} ms${Number.isFinite(m.gpu) ? ` · gpu ${f1(m.gpu)} ms` : ''}`);
+      }
+    } finally {
+      rr.v7 = saved.v7;
+      rr.off7.clear();
+      saved.off.forEach((k) => rr.off7.add(k));
+      app.engine = saved.engine as A['engine'];
+      app.playing = saved.playing;
+      app.speedIdx = saved.speedIdx;
+      app.quality.setMode(saved.mode, performance.now());
+      if (saved.mode === 'auto') app.quality.level = saved.level;
+      rr.snap();
+      rr.view.camera.reset(true);
+      app.acc = 0;
+      (app as { bench: unknown }).bench = null;
+      app.syncMenu();
+      app.syncControls();
+      st.busy = '';
+    }
+  };
+
+  const copy = async () => {
+    const text = dump();
+    const out = el.querySelector<HTMLTextAreaElement>('#dbg-out')!;
+    out.value = text;
+    out.hidden = false;
+    try {
+      await navigator.clipboard.writeText(text);
+      out.dataset.msg = 'copied';
+    } catch {
+      out.select();
+      out.dataset.msg = 'select and copy';
+    }
+  };
+
+  el.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest('button');
+    if (!b) return;
+    const d = b.dataset;
+    const rr = r();
+    if (d.a === 'min') el.classList.toggle('min');
+    else if (d.a === 'copy') void copy();
+    else if (d.a === 'cap') void capTest();
+    else if (d.a === 'iso') void isoTest();
+    else if (d.a === 'stop') st.stop = true;
+    else if (d.a === 'reset') { st.minFps = Infinity; st.minAt = ''; st.dips = []; st.hitches = 0; st.frames = 0; st.t0 = performance.now(); }
+    else if (st.busy) return;
+    else if (d.e && isEngine()) rr.v7 = d.e === 'v7';
+    else if (d.q) { app.quality.setMode(d.q === 'auto' ? 'auto' : Number(d.q), performance.now()); app.syncMenu(); }
+    else if (d.t && isEngine()) setTiming(d.t as 'off' | 'gpu' | 'split');
+    else if (d.p && isEngine()) { if (rr.off7.has(d.p)) rr.off7.delete(d.p); else rr.off7.add(d.p); }
+    sync();
+  });
+
+  const liveEl = el.querySelector('#dbg-live')!;
+  const testEl = el.querySelector('#dbg-tests')!;
+  setInterval(() => {
+    if (el.classList.contains('min')) return;
+    liveEl.textContent = live().join('\n');
+    const out = el.querySelector<HTMLTextAreaElement>('#dbg-out')!;
+    testEl.textContent = [st.busy ? `running: ${st.busy}…` : '', st.cap, st.iso.length ? st.isoMeta : '', ...st.iso, out.hidden ? '' : `readings ${out.dataset.msg ?? ''} (below)`].filter(Boolean).join('\n');
+    sync();
+  }, 250);
+  sync();
+
+  // automation hook for the emulation runs (same fields as the overlay)
+  (window as unknown as { __morphDbg: unknown }).__morphDbg = { capTest, isoTest, dump, setTiming, busy: () => st.busy };
+}

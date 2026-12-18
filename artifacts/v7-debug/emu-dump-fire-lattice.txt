@@ -1,0 +1,47 @@
+MORPH v7.0.0-rc.1+debug debug readings 2026-12-18 20:29:45 UTC
+device (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/141.0.7390.0 Safari/537.36
+screen 390x844 @2x · gpu ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver) · timer queries yes
+scene Fire Lattice · tick 671 · playing
+fps 0.8 · interval avg 1221.0 p50 22.7 p90 2746.0 max 5208.7 ms
+lowest 1 s 27.5 fps · seconds under 54 fps 1 · frames over 25 ms 88/552 · since 206 s
+js per frame 210.2 ms (sim 15.7, draw submit 33.6)
+path v7 · Auto Low
+buffer 780x1688 · css 390x844 @2 · hdr true
+cache full redraw · share 72.1%
+upload 1081.4 KB/frame · textures skipped 0 · cpu upload 55.8 ms
+draws 14 · tris 551916 · instances 9187 · particles 0
+renderer cpu 77.3 ms · dynamics cpu 13.4 ms
+GPU ms/frame (timer queries) total 2619.1
+  upload 0.7 · cache 182.8 · micro 1157.1 · surface 1210.1 · shell 31.4 · particles 0.0 · post 66.7 · tail 0.0
+auto changes: 29s H>M p90 250, 39s M>L p90 250, 46s L>L90% p90 250, 50s L>L80% p90 250
+
+lowest 1 s: 27.5 fps at 61s · Fire Lattice · v6 · fixed High · during isolate 1/9: v6 path
+seconds under 54 fps (last 25):
+61s  27.5 fps · longest frame 470.5 ms · js 1.8 ms/frame · Fire Lattice · v6 · fixed High · during isolate 1/9: v6 path
+
+Cap test (MORPH paused, nothing drawn): 45.7 frames/s, interval p50 16.7 ms → the browser runs at the display rate (about 60), so any lower figure comes from MORPH
+
+Isolate test: Fire Lattice, fixed High, 4 s settle + 12 s measured each, timings gpu
+v6 path                        fps   0.4 · p50 2688.1 p90 2780.0 ms · js  82.2 ms · gpu 2683.3 ms
+v7 full                        fps   0.5 · p50 2571.8 p90 2711.6 ms · js  47.4 ms · gpu 2604.8 ms
+v7 without shader early-outs   fps   0.4 · p50 2292.3 p90 2790.6 ms · js  37.4 ms · gpu 2344.7 ms
+v7 without draw order          fps   0.5 · p50 2402.6 p90 2495.2 ms · js  12.9 ms · gpu 2433.5 ms
+v7 without back-face culling   fps   0.4 · p50 2316.0 p90 2541.5 ms · js  35.3 ms · gpu 2321.8 ms
+v7 without shell rows only     fps   0.4 · p50 2254.1 p90 2490.3 ms · js  32.8 ms · gpu 2251.8 ms
+v7 without tiled cache         fps   0.4 · p50 2340.0 p90 2746.0 ms · js  33.0 ms · gpu 2367.7 ms
+v7 without upload skipping     fps   0.4 · p50 2815.9 p90 3073.9 ms · js  51.3 ms · gpu 2733.5 ms
+v6 path again                  fps   0.4 · p50 2819.8 p90 3188.2 ms · js  53.0 ms · gpu 2647.3 ms
+
+split timings sample:
+fps 0.6 · interval avg 1538.5 p50 1288.0 p90 4647.7 max 6152.6 ms
+lowest 1 s n/a fps · seconds under 54 fps 0 · frames over 25 ms 25/32 · since 50 s
+js per frame 558.8 ms (sim 12.5, draw submit 385.4)
+path v7 · Auto Low 80%
+buffer 312x675 · css 390x844 @2 · hdr true
+cache 18/108 tiles · share 55.9%
+upload 795.4 KB/frame · textures skipped 3 · cpu upload 4.0 ms
+draws 7 · tris 386028 · instances 9187 · particles 0
+renderer cpu 4.3 ms · dynamics cpu 4.5 ms
+GPU ms/frame (timer queries) total 743.1
+  upload 1.9 · cache 74.2 · micro 389.6 · surface 269.2 · shell 0.0 · particles 0.0 · post 8.3 · tail 0.0
+auto changes: 29s H>M p90 250, 39s M>L p90 250, 46s L>L90% p90 250, 50s L>L80% p90 250

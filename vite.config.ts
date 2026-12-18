@@ -63,7 +63,7 @@ function v1Bridge(): Plugin {
 
 export default defineConfig({
   base: './',
-  define: { __APP_VERSION__: JSON.stringify(pkg.version) },
+  define: { __APP_VERSION__: JSON.stringify(pkg.version + (process.env.MORPH_DEBUG === '1' ? '+debug' : '')), __MORPH_DEBUG__: JSON.stringify(process.env.MORPH_DEBUG === '1') },
   build: { target: 'es2020', sourcemap: false, assetsInlineLimit: 0 },
   plugins: [v1Bridge(), serviceWorker()],
 });

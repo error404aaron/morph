@@ -1,0 +1,46 @@
+{
+ "results": [
+  {
+   "name": "overlay is shown with live readings",
+   "ok": true,
+   "info": "fps 0.6 · interval avg 1628.5 p50 1413.2 p90 4990.9 max 4990.9 ms\nlowest 1 s n/a fps · seconds under 54 fps 0 · frames over 25 ms 8/10 · since 17 s\njs per frame 742.4 ms (sim 8.5, draw submit 554.4)\npath v7 · Auto High 80%\nbuffer 624x1350 · css 390x844 @2 · hdr true\ncache 18/108 tiles · share 73.9%\nupload 795.4 KB/frame · textures skipped 3 · cpu upload 7.8 ms\ndraws 15 · tris 551916 · instances 9187 · particles 0\nrenderer cpu 25.0 ms · dynamics cpu 14.6 ms\nper-phase timings off (GPU timer queries available)\nauto changes: 5s H>H90% p90 250, 15s H>H80% p90 250"
+  },
+  {
+   "name": "switching off tiled cache and upload skipping takes effect",
+   "ok": true,
+   "info": "{\"full\":1,\"skipped\":0,\"kb\":1081.43359375,\"off\":[\"tiles\",\"uploads\"]}"
+  },
+  {
+   "name": "switching them back on restores v7",
+   "ok": true
+  },
+  {
+   "name": "engine switch to v6 path",
+   "ok": true
+  },
+  {
+   "name": "per-phase timings shown (GPU timer queries)",
+   "ok": true,
+   "info": "GPU ms/frame (timer queries) total 743.1 |   upload 1.9 · cache 74.2 · micro 389.6 · surface 269.2 · shell 0.0 · particles 0.0 · post 8.3 · tail 0.0 | auto changes: 29s H>M p90 250, 39s M>L p90 250, 46s L>L90% p90 250, 50s L>L80% p90 250"
+  },
+  {
+   "name": "readings include cap test with frames, lowest second, dip log and isolate test (9 runs)",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "name": "Copy readings fills the box",
+   "ok": true
+  },
+  {
+   "name": "session state back to v7, no switches left off",
+   "ok": true
+  },
+  {
+   "name": "no page errors",
+   "ok": true,
+   "info": ""
+  }
+ ],
+ "errors": []
+}

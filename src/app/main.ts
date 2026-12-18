@@ -98,6 +98,9 @@ class App {
   stepMs = 0;
   drawMs = 0;
   frameTimes: number[] = [];
+  /** Debug build: skip sim and drawing (to measure the browser's own frame rate), and a per-frame observer. */
+  dbgIdle = false;
+  dbgFrame: ((dt: number, workMs: number) => void) | null = null;
   /** v6 in-app benchmark state: while set, frame intervals are recorded and autosave is held. */
   private bench: { rec: number[] | null; work: number[] | null; stop: boolean } | null = null;
   private acc = 0;
@@ -789,6 +792,11 @@ class App {
     this.frameTimes.push(dt);
     if (this.bench?.rec) this.bench.rec.push(dt);
     if (this.frameTimes.length > 240) this.frameTimes.shift();
+    if (this.dbgIdle) {
+      this.dbgFrame?.(dt, 0);
+      requestAnimationFrame(this.frame);
+      return;
+    }
     const t0 = performance.now();
     if (this.replay) {
       this.advanceReplay(Math.max(1, SPEEDS[this.speedIdx] * 4));
@@ -816,6 +824,7 @@ class App {
     this.stepMs = this.stepMs * 0.9 + (t1 - t0) * 0.1;
     this.drawMs = this.drawMs * 0.9 + (t2 - t1) * 0.1;
     if (this.bench?.work) this.bench.work.push(t2 - t0);
+    this.dbgFrame?.(dt, t2 - t0);
     this.fps = this.fps * 0.95 + (1000 / Math.max(dt, 1)) * 0.05;
     if ((this.engine.world.tick & 15) === 0 || !this.playing) {
       $('#st-a').textContent = `tick ${this.engine.world.tick}`;
@@ -961,6 +970,7 @@ class App {
 }
 
 declare const __APP_VERSION__: string;
+declare const __MORPH_DEBUG__: boolean;
 
 async function boot(): Promise<void> {
   const app = new App(document.getElementById('app')!);
@@ -969,6 +979,7 @@ async function boot(): Promise<void> {
   if (resumed) app.toast(`Resumed ${getExperiment(app.engine.experimentId).name} at tick ${app.engine.world.tick}`);
   else app.toast(getExperiment(app.engine.experimentId).hint, '', 3600);
   app.start();
+  if (__MORPH_DEBUG__) void import('./debug').then((m) => m.installDebug(app));
   try {
     sessionStorage.removeItem('morph.v7.bridge'); // v7 started: a bridge retry counter is no longer needed
   } catch {}
