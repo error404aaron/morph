@@ -74,6 +74,8 @@ export class EngineRenderer implements WorldRenderer {
   private vs: VisualState;
   private occ: Uint8Array;
   private levelApplied = -1;
+  /** v7.0.1: cache density (cells per texel side) the current surface cache was built for. */
+  private cachePer = -1;
   private time = 0;
   private touch = { x: 0, y: 0, s: 0, on: false };
   private shards: Pool;
@@ -463,7 +465,12 @@ export class EngineRenderer implements WorldRenderer {
         }
       }
     }
-    this.buildCache(q.cache);
+    // v7.0.1: the surface cache lives in grid space (its size depends on the level's cache density, never on the
+    // render resolution), so a resolution-only step inside a level keeps it and its tiles instead of rebuilding it and
+    // redrawing every texel on the step frame. Any other change (level, context restore, cache on/off) rebuilds it.
+    const keep = this.v7 && this.cache !== null && this.cachePer === q.cache && this.useCache === (this.hdr && this.cacheEnabled);
+    if (!keep) this.buildCache(q.cache);
+    this.cachePer = q.cache;
     this.shards.cap = Math.min(this.shards.capacity, q.shards);
     this.sparks.cap = Math.min(this.sparks.capacity, q.sparks);
   }
