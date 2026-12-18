@@ -53,7 +53,7 @@ resource handling. Neither project was modified.
 | C11 | Separate preview at /morph/v5/ without touching /morph/, v2, v3 or v4 | PASS (emulation) | `scripts/v5-coexist.mjs` 12/12; `scripts/v5-coexist-webkit.mjs` 9/9 |
 | C12 | v1 to v4 preserved | PASS | gh-pages root, v2/, v3/, v4/ unchanged; branches `main`, `release/v1.0.0`, `v2`, `v3`, `v4` unchanged |
 | C13 | 60 FPS normal / 30 FPS minimum on iPhone 16e | **OWNER-REPORTED: average 55 to 60 FPS** | Dec 18 2026, owner on iPhone 16e; scenes and settled quality not stated; see Performance |
-| C14 | Physical iPhone 16e acceptance | **PENDING (owner's step)** | checklist below |
+| C14 | Physical iPhone 16e acceptance | **PASSED (owner-reported)** | Dec 18 2026 04:53 UTC, owner: "All passed" (items 1 to 7) |
 
 ## Test runs
 | Run | Result | Record |
@@ -124,8 +124,8 @@ simulation at 7.5 to 30 ticks/s, the same FPS v4 recorded; WebKit (Mesa) 4.0 to 
 
 ### Device (iPhone 16e)
 **Owner-reported, Dec 18 2026 04:51 UTC: "FPS is average 55 to 60".** This is the owner's own reading on his
-iPhone 16e, not a measurement taken by this project; the scenes and the settled quality level were not stated, and
-checklist items 1 to 5 and 7 have not been reported yet. It meets the 30 FPS minimum and sits just under the 60 FPS target.
+iPhone 16e, not a measurement taken by this project; the scenes and the settled quality level were not stated, and the
+owner reported the full checklist (items 1 to 7) "All passed" at 04:53 UTC. It meets the 30 FPS minimum and sits just under the 60 FPS target.
 
 Pre-device estimate, kept for the record: A phone GPU is built for exactly this work (texture fetches, PBR, instancing) and is typically
 hundreds of times faster than SwiftShader here, which would put Medium and High well inside 16.7 ms, but **that is
