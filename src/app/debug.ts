@@ -39,7 +39,7 @@ type A = {
   speedIdx: number;
   acc: number;
   dbgIdle: boolean;
-  dbgFrame: ((dt: number, w: number) => void) | null;
+  dbgFrame: ((dt: number, w: number, rafTs?: number, startTs?: number, ticks?: number) => void) | null;
   bench: unknown;
   syncMenu(): void;
   syncControls(): void;
@@ -65,6 +65,149 @@ const pct = (a: number[], q: number) => {
 };
 const f1 = (v: number) => (Number.isFinite(v) ? v.toFixed(1) : 'n/a');
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/**
+ * Frame pacing record (debug only): the last 60 s of frames in fixed rings (no per-frame allocation), percentiles,
+ * missed display deadlines, CPU-side headroom, dip episodes with a likely cause, and a per-minute trend for sustained
+ * (thermal) load. JS work = sim ticks + draw submission measured on the CPU; it does not include GPU execution or
+ * Safari's compositing, so a long frame with short JS work points to the GPU or to the browser's scheduling.
+ */
+const RING = 3600;
+class Pacing {
+  dt = new Float32Array(RING);
+  work = new Float32Array(RING);
+  lat = new Float32Array(RING); // callback start minus the frame's rAF timestamp (main thread busy before MORPH ran)
+  ticks = new Uint8Array(RING);
+  at = new Float64Array(RING);
+  i = 0;
+  n = 0;
+  period = 1000 / 60; // display frame period, re-estimated from the fastest steady intervals
+  ep: null | { t0: number; t1: number; missed: number; worst: number; js: number; late: number; dbl: number; auto: number; other: number; ctx: string } = null;
+  eps: { t0: number; dur: number; missed: number; worst: number; cause: string; ctx: string }[] = [];
+  epCount = 0;
+  epMs = 0;
+  epMax = 0;
+  missed = 0; // frames that missed a display deadline
+  vsyncs = 0; // display refreshes skipped in total
+  frames = 0;
+  cause = { js: 0, late: 0, dbl: 0, auto: 0, other: 0 };
+  minutes: { m: number; n: number; sum: number; missed: number; d: number[]; lvl: string }[] = [];
+  minuteD = new Float32Array(4096);
+  t0 = performance.now();
+  ctx: () => string = () => '';
+  autoNear: () => boolean = () => false;
+  reset(): void {
+    this.i = 0; this.n = 0; this.ep = null; this.eps = []; this.epCount = 0; this.epMs = 0; this.epMax = 0;
+    this.missed = 0; this.vsyncs = 0; this.frames = 0; this.cause = { js: 0, late: 0, dbl: 0, auto: 0, other: 0 };
+    this.minutes = []; this.t0 = performance.now();
+  }
+  frame(now: number, dt: number, work: number, lat: number, ticks: number): void {
+    const k = this.i;
+    this.dt[k] = dt; this.work[k] = work; this.lat[k] = lat; this.ticks[k] = Math.min(255, ticks); this.at[k] = now;
+    this.i = (k + 1) % RING;
+    if (this.n < RING) this.n++;
+    this.frames++;
+    // period: 10th percentile of recent intervals snapped to 60 or 120 Hz (ProMotion phones), every 2 s
+    if (this.frames % 120 === 0 && this.n > 120) {
+      const p10 = this.pct(this.dt, 0.1, 240);
+      this.period = p10 < 11 ? 1000 / 120 : 1000 / 60;
+    }
+    const P = this.period;
+    const late = dt > P * 1.5;
+    if (late) {
+      this.missed++;
+      this.vsyncs += Math.max(1, Math.round(dt / P) - 1);
+      // likeliest cause of this long frame, from what the CPU can see
+      const c = work > P * 0.85 ? 'js' : lat > 4 ? 'late' : ticks >= 2 && work > P * 0.5 ? 'dbl' : this.autoNear() ? 'auto' : 'other';
+      this.cause[c as keyof Pacing['cause']]++;
+      if (!this.ep || now - this.ep.t1 > 500) {
+        this.closeEp(now);
+        this.ep = { t0: now - dt, t1: now, missed: 0, worst: 0, js: 0, late: 0, dbl: 0, auto: 0, other: 0, ctx: this.ctx() };
+      }
+      const e = this.ep;
+      e.t1 = now; e.missed++; e.worst = Math.max(e.worst, dt); e[c as 'js']++;
+    } else if (this.ep && now - this.ep.t1 > 500) this.closeEp(now);
+    // per-minute trend
+    const m = Math.floor((now - this.t0) / 60000);
+    let b = this.minutes[this.minutes.length - 1];
+    if (!b || b.m !== m) {
+      if (b) b.d = [this.pctOf(this.minuteD, b.n, 0.95), this.pctOf(this.minuteD, b.n, 0.99)];
+      b = { m, n: 0, sum: 0, missed: 0, d: [], lvl: '' };
+      this.minutes.push(b);
+      if (this.minutes.length > 30) this.minutes.shift();
+    }
+    if (b.n < this.minuteD.length) this.minuteD[b.n] = dt;
+    b.n++; b.sum += dt; if (late) b.missed++;
+    if (b.n % 120 === 1) b.lvl = this.ctx().split(' · ').slice(1, 3).join(' ');
+  }
+  private closeEp(now: number): void {
+    const e = this.ep;
+    if (!e) return;
+    this.ep = null;
+    const dur = e.t1 - e.t0;
+    this.epCount++; this.epMs += dur; this.epMax = Math.max(this.epMax, dur);
+    const top = (['js', 'late', 'dbl', 'auto', 'other'] as const).filter((k) => e[k] > 0).sort((a, b) => e[b] - e[a]);
+    this.eps.push({ t0: e.t0, dur, missed: e.missed, worst: e.worst, cause: top.map((k) => `${CAUSE[k]} ${e[k]}`).join(', '), ctx: e.ctx });
+    if (this.eps.length > 15) this.eps.shift();
+    void now;
+  }
+  /** percentile q over the last `last` frames (or all recorded) of a ring */
+  pct(a: Float32Array, q: number, last = this.n): number {
+    const m = Math.min(last, this.n);
+    if (!m) return 0;
+    const tmp = Pacing.scratch.subarray(0, m);
+    for (let j = 0; j < m; j++) tmp[j] = a[(this.i - 1 - j + RING) % RING];
+    tmp.sort();
+    return tmp[Math.min(m - 1, Math.floor(m * q))];
+  }
+  pctOf(a: Float32Array, n: number, q: number): number {
+    const m = Math.min(n, a.length);
+    if (!m) return 0;
+    const tmp = Pacing.scratch.subarray(0, m);
+    tmp.set(a.subarray(0, m));
+    tmp.sort();
+    return tmp[Math.min(m - 1, Math.floor(m * q))];
+  }
+  static scratch = new Float32Array(RING);
+  lines(gpuMs: number): string[] {
+    const P = this.period, n = this.n;
+    if (n < 10) return ['pacing: collecting frames…'];
+    const secs = ((performance.now() - this.t0) / 1000);
+    const L: string[] = [];
+    L.push(`pacing (last ${Math.min(n, RING)} frames, display ${Math.round(1000 / P)} Hz, deadline ${f1(P)} ms):`);
+    L.push(`  frame interval p50 ${f1(this.pct(this.dt, 0.5))} · p95 ${f1(this.pct(this.dt, 0.95))} · p99 ${f1(this.pct(this.dt, 0.99))} · max ${f1(this.pct(this.dt, 1))} ms`);
+    L.push(`  js work (CPU) p50 ${f1(this.pct(this.work, 0.5))} · p95 ${f1(this.pct(this.work, 0.95))} · p99 ${f1(this.pct(this.work, 0.99))} ms · late start p95 ${f1(this.pct(this.lat, 0.95))} ms`);
+    const t = [0, 0, 0, 0];
+    for (let j = 0; j < Math.min(n, RING); j++) t[Math.min(3, this.ticks[j])]++;
+    const tot = Math.min(n, RING);
+    L.push(`  sim ticks per frame: 0 ${Math.round((t[0] / tot) * 100)}% · 1 ${Math.round((t[1] / tot) * 100)}% · 2 ${Math.round((t[2] / tot) * 100)}% · 3+ ${Math.round((t[3] / tot) * 100)}%`);
+    L.push(`  missed deadlines ${this.missed}/${this.frames} frames (${f1((this.missed / Math.max(1, this.frames)) * 100)}%) · refreshes skipped ${this.vsyncs} · since ${secs.toFixed(0)} s`);
+    const hc = P - this.pct(this.work, 0.95);
+    L.push(Number.isFinite(gpuMs) && gpuMs > 0
+      ? `  headroom at p95: CPU ${f1(hc)} ms · GPU ${f1(P - gpuMs)} ms (GPU from timer queries, average)`
+      : `  headroom at p95: CPU ${f1(hc)} ms (CPU-side only: GPU time is not visible here, so real headroom is this or less)`);
+    const c = this.cause;
+    L.push(`  dips (episodes of missed deadlines, 0.5 s apart): ${this.epCount} · ${f1(this.epCount / Math.max(1 / 60, secs / 60))}/min · avg ${f1(this.epCount ? this.epMs / this.epCount : 0)} ms · longest ${f1(this.epMax)} ms`);
+    L.push(`  long-frame causes: js ${c.js} · late start ${c.late} · 2+ sim ticks ${c.dbl} · Auto change ${c.auto} · not visible to CPU ${c.other}`);
+    return L;
+  }
+  dump(): string[] {
+    const L: string[] = [];
+    if (this.eps.length) {
+      L.push('dip episodes (last 15): start · length · missed frames · worst frame · causes · where');
+      for (const e of this.eps) L.push(`  ${((e.t0 - this.t0) / 1000).toFixed(1)}s · ${f1(e.dur)} ms · ${e.missed} · ${f1(e.worst)} ms · ${e.cause} · ${e.ctx}`);
+    } else L.push('no dip episodes');
+    if (this.minutes.length) {
+      L.push('per minute (sustained load): minute · fps · p95 · p99 · missed · quality');
+      const last = this.minutes[this.minutes.length - 1];
+      if (last.n) last.d = [this.pctOf(this.minuteD, last.n, 0.95), this.pctOf(this.minuteD, last.n, 0.99)];
+      for (const b of this.minutes) L.push(`  ${b.m} · ${f1(b.n ? (b.n * 1000) / b.sum : 0)} · ${f1(b.d[0] ?? 0)} · ${f1(b.d[1] ?? 0)} · ${b.missed} · ${b.lvl}`);
+    }
+    return L;
+  }
+}
+const CAUSE = { js: 'js', late: 'late start', dbl: '2+ ticks', auto: 'Auto change', other: 'not visible to CPU' } as const;
+const pace = new Pacing();
 
 export function installDebug(app0: unknown): void {
   const app = app0 as A;
@@ -96,11 +239,17 @@ export function installDebug(app0: unknown): void {
     const near = (q.changes as { at: number; from: number; to: number; scale?: number }[]).filter((c) => Math.abs(now - c.at) < 2500);
     return `${ex} · ${rr.kind === 'engine' ? (rr.v7 ? 'v7' : 'v6') : rr.kind} · ${q.mode === 'auto' ? 'Auto' : 'fixed'} ${ENGINE_LEVELS[q.level].name}${q.scale < 1 ? ` ${Math.round(q.scale * 100)}%` : ''}${q.thermal ? ' · hold ON' : ''}${near.length ? ` · Auto changed ${near.map((c) => `${ENGINE_LEVELS[c.from].name[0]}>${ENGINE_LEVELS[c.to].name[0]}${c.scale !== undefined && c.scale < 1 ? `${Math.round(c.scale * 100)}%` : ''}`).join(',')}` : ''}${st.busy ? ` · during ${st.busy}` : ''}`;
   };
-  app.dbgFrame = (_dt, w) => {
+  pace.ctx = ctx;
+  pace.autoNear = () => {
+    const now = performance.now();
+    return (app.quality.changes as { at: number }[]).some((c) => now - c.at < 600 && now - c.at > -50);
+  };
+  app.dbgFrame = (_dt, w, rafTs, startTs, ticks) => {
     // raw interval (the app clamps its own at 250 ms; a very slow emulator needs the real figure)
     const now = performance.now();
     const dt = st.last ? now - st.last : 16.7;
     st.last = now;
+    if (!app.dbgIdle && dt < 10000 && document.visibilityState === 'visible') pace.frame(now, dt, w, rafTs !== undefined && startTs !== undefined ? Math.max(0, startTs - rafTs) : 0, ticks ?? 0);
     if (app.dbgIdle) { st.idleFrames++; idleTick.textContent = String(st.idleFrames); }
     st.frames++;
     if (dt > 25) st.hitches++;
@@ -188,6 +337,8 @@ export function installDebug(app0: unknown): void {
     if (win.length > 60 && p50 > 30.5 && p50 < 36 && p10 > 28) L.push('!! frame intervals locked near 33 ms: looks like a 30 fps cap (Low Power Mode?). Run the cap test.');
     L.push(`lowest 1 s ${Number.isFinite(st.minFps) ? f1(st.minFps) : 'n/a'} fps · seconds under 54 fps ${st.dips.length} · frames over 25 ms ${st.hitches}/${st.frames} · since ${((performance.now() - st.t0) / 1000).toFixed(0)} s`);
     L.push(`js per frame ${f1(st.work.length ? st.work.reduce((a, b) => a + b, 0) / st.work.length : 0)} ms (sim ${f1(app.stepMs)}, draw submit ${f1(app.drawMs)})`);
+    const g0 = r().gpuT;
+    L.push(...pace.lines(st.timing === 'gpu' && g0 && g0.frames ? g0.total : NaN));
     if (!isEngine()) { L.push(`renderer ${rr.kind} (debug readings need the MORPH Engine)`); return L; }
     const s = rr.stats() as Record<string, number | string | boolean | number[]>;
     L.push(`path ${rr.v7 ? 'v7' : 'v6'} · ${q.mode === 'auto' ? 'Auto' : 'fixed'} ${ENGINE_LEVELS[q.level].name}${q.scale < 1 ? ` ${Math.round(q.scale * 100)}%` : ''}${q.thermal ? ' · sustained-load hold ON' : ''}`);
@@ -205,9 +356,9 @@ export function installDebug(app0: unknown): void {
       L.push(g.frames ? `GPU ms/frame (timer queries) total ${f1(g.total)}${g.disjoint ? ` · disjoint ${g.disjoint}` : ''}` : 'GPU timer queries: waiting for results');
       L.push('  ' + Object.entries(g.ms).filter(([k]) => k !== 'pre').map(([k, v]) => `${k} ${f1(v)}`).join(' · '));
     } else if (st.timing === 'split') {
-      L.push('split ms/frame (CPU+GPU wall time; waits for the GPU after each phase, so the frame is slower):');
+      L.push('split ms/frame (CPU-side wall time incl. waiting for the GPU after each phase; the wait itself slows the frame, so use for shares, not absolute cost):');
       L.push('  ' + Object.entries(rr.phases).filter(([k]) => k !== 'pre').map(([k, v]) => `${k} ${f1(v)}`).join(' · '));
-    } else L.push(`per-phase timings off (GPU timer queries ${timerAvail ? 'available' : 'not available here'})`);
+    } else L.push(`per-phase timings off (GPU timer queries ${timerAvail ? 'available' : 'not available here: GPU cost can only be estimated with split timings'})`);
     const ch = (q.changes as { at: number; from: number; to: number; p90: number; scale?: number; thermal?: boolean }[]).slice(-4);
     if (ch.length) L.push('auto changes: ' + ch.map((c) => `${(c.at / 1000).toFixed(0)}s ${ENGINE_LEVELS[c.from].name[0]}>${ENGINE_LEVELS[c.to].name[0]}${c.scale !== undefined && c.scale < 1 ? `${Math.round(c.scale * 100)}%` : ''} p90 ${c.p90}${c.thermal ? ' hold' : ''}`).join(', '));
     return L;
@@ -220,10 +371,11 @@ export function installDebug(app0: unknown): void {
       `device ${navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 120)}`,
       `screen ${screen.width}x${screen.height} @${devicePixelRatio}x · gpu ${gpuName} · timer queries ${timerAvail ? 'yes' : 'no'}`,
       `scene ${ex?.name ?? app.engine.experimentId} · tick ${app.engine.world.tick} · ${app.playing ? 'playing' : 'paused'}`,
+      timerAvail ? 'GPU cost: timer queries available (choose Timings GPU)' : 'GPU cost: no timer queries on this browser; all ms figures are CPU-side (JS) unless marked split',
     ];
   };
 
-  const dump = () => [...header(), ...live(), '', `lowest 1 s: ${Number.isFinite(st.minFps) ? `${f1(st.minFps)} fps at ${st.minAt}` : 'n/a'}`, ...(st.dips.length ? ['seconds under 54 fps (last 25):', ...st.dips] : ['no second under 54 fps']), ...(st.cap ? ['', st.cap] : []), ...(st.iso.length ? ['', st.isoMeta, ...st.iso] : [])].join('\n');
+  const dump = () => [...header(), ...live(), '', `lowest 1 s: ${Number.isFinite(st.minFps) ? `${f1(st.minFps)} fps at ${st.minAt}` : 'n/a'}`, ...(st.dips.length ? ['seconds under 54 fps (last 25):', ...st.dips] : ['no second under 54 fps']), '', ...pace.dump(), ...(st.cap ? ['', st.cap] : []), ...(st.iso.length ? ['', st.isoMeta, ...st.iso] : [])].join('\n');
 
   const sync = () => {
     const rr = r();
@@ -254,7 +406,8 @@ export function installDebug(app0: unknown): void {
     st.rec = null;
     const dt = rec.dt.slice(1);
     const sum = dt.reduce((a, b) => a + b, 0);
-    return { fps: dt.length ? (dt.length * 1000) / sum : 0, p50: pct(dt, 0.5), p90: pct(dt, 0.9), work: rec.work.length ? rec.work.reduce((a, b) => a + b, 0) / rec.work.length : 0, gpu };
+    const missed = dt.filter((v) => v > pace.period * 1.5).length;
+    return { fps: dt.length ? (dt.length * 1000) / sum : 0, p50: pct(dt, 0.5), p90: pct(dt, 0.9), p95: pct(dt, 0.95), p99: pct(dt, 0.99), missed, n: dt.length, work: rec.work.length ? rec.work.reduce((a, b) => a + b, 0) / rec.work.length : 0, w95: pct(rec.work, 0.95), gpu };
   };
 
   const capTest = async (o: { ms?: number } = {}) => {
@@ -302,7 +455,7 @@ export function installDebug(app0: unknown): void {
         run.off.forEach((k) => rr.off7.add(k));
         restartScene();
         const m = await measure(SET, MS);
-        st.iso.push(`${run.label.padEnd(30)} fps ${f1(m.fps).padStart(5)} · p50 ${f1(m.p50).padStart(5)} p90 ${f1(m.p90).padStart(5)} ms · js ${f1(m.work).padStart(5)} ms${Number.isFinite(m.gpu) ? ` · gpu ${f1(m.gpu)} ms` : ''}`);
+        st.iso.push(`${run.label.padEnd(30)} fps ${f1(m.fps).padStart(5)} · p50 ${f1(m.p50).padStart(5)} p95 ${f1(m.p95).padStart(5)} p99 ${f1(m.p99).padStart(5)} ms · missed ${m.missed}/${m.n} · js avg ${f1(m.work)} p95 ${f1(m.w95)} ms${Number.isFinite(m.gpu) ? ` · gpu ${f1(m.gpu)} ms` : ''}`);
       }
     } finally {
       rr.v7 = saved.v7;
@@ -347,7 +500,7 @@ export function installDebug(app0: unknown): void {
     else if (d.a === 'cap') void capTest();
     else if (d.a === 'iso') void isoTest();
     else if (d.a === 'stop') st.stop = true;
-    else if (d.a === 'reset') { st.minFps = Infinity; st.minAt = ''; st.dips = []; st.hitches = 0; st.frames = 0; st.t0 = performance.now(); }
+    else if (d.a === 'reset') { pace.reset(); st.minFps = Infinity; st.minAt = ''; st.dips = []; st.hitches = 0; st.frames = 0; st.t0 = performance.now(); }
     else if (st.busy) return;
     else if (d.e && isEngine()) rr.v7 = d.e === 'v7';
     else if (d.q) { app.quality.setMode(d.q === 'auto' ? 'auto' : Number(d.q), performance.now()); app.syncMenu(); }

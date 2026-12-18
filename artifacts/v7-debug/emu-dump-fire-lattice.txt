@@ -1,47 +1,86 @@
-MORPH v7.0.0-rc.1+debug debug readings 2026-12-18 20:29:45 UTC
+MORPH v7.0.0-rc.1+debug debug readings 2026-12-18 21:00:54 UTC
 device (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/141.0.7390.0 Safari/537.36
 screen 390x844 @2x · gpu ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver) · timer queries yes
-scene Fire Lattice · tick 671 · playing
-fps 0.8 · interval avg 1221.0 p50 22.7 p90 2746.0 max 5208.7 ms
-lowest 1 s 27.5 fps · seconds under 54 fps 1 · frames over 25 ms 88/552 · since 206 s
-js per frame 210.2 ms (sim 15.7, draw submit 33.6)
-path v7 · Auto Low
+scene Fire Lattice · tick 591 · playing
+GPU cost: timer queries available (choose Timings GPU)
+fps 0.8 · interval avg 1212.8 p50 2143.4 p90 2593.0 max 2951.2 ms
+lowest 1 s 52.6 fps · seconds under 54 fps 1 · frames over 25 ms 84/160 · since 206 s
+js per frame 256.7 ms (sim 10.6, draw submit 28.4)
+pacing (last 93 frames, display 60 Hz, deadline 16.7 ms):
+  frame interval p50 2282.6 · p95 3325.8 · p99 9028.8 · max 9028.8 ms
+  js work (CPU) p50 27.6 · p95 3001.5 · p99 6988.0 ms · late start p95 23.2 ms
+  sim ticks per frame: 0 2% · 1 8% · 2 2% · 3+ 88%
+  missed deadlines 79/93 frames (84.9%) · refreshes skipped 11556 · since 206 s
+  headroom at p95: CPU -2984.8 ms · GPU -2347.3 ms (GPU from timer queries, average)
+  dips (episodes of missed deadlines, 0.5 s apart): 75 · 21.9/min · avg 2549.0 ms · longest 9028.8 ms
+  long-frame causes: js 58 · late start 21 · 2+ sim ticks 0 · Auto change 0 · not visible to CPU 0
+path v7 · Auto Medium
 buffer 780x1688 · css 390x844 @2 · hdr true
-cache full redraw · share 72.1%
-upload 1081.4 KB/frame · textures skipped 0 · cpu upload 55.8 ms
+cache full redraw · share 74.8%
+upload 1081.4 KB/frame · textures skipped 0 · cpu upload 28.3 ms
 draws 14 · tris 551916 · instances 9187 · particles 0
-renderer cpu 77.3 ms · dynamics cpu 13.4 ms
-GPU ms/frame (timer queries) total 2619.1
-  upload 0.7 · cache 182.8 · micro 1157.1 · surface 1210.1 · shell 31.4 · particles 0.0 · post 66.7 · tail 0.0
-auto changes: 29s H>M p90 250, 39s M>L p90 250, 46s L>L90% p90 250, 50s L>L80% p90 250
+renderer cpu 52.9 ms · dynamics cpu 7.8 ms
+GPU ms/frame (timer queries) total 2364.0
+  upload 0.7 · cache 174.7 · micro 1027.4 · surface 1103.0 · shell 24.8 · particles 0.0 · post 57.7 · tail 0.0
+auto changes: 5s H>H90% p90 250, 22s H>H80% p90 250, 36s H>M p90 250, 47s M>M90% p90 250
 
-lowest 1 s: 27.5 fps at 61s · Fire Lattice · v6 · fixed High · during isolate 1/9: v6 path
+lowest 1 s: 52.6 fps at 60s · Fire Lattice · v6 · fixed High · during isolate 1/9: v6 path
 seconds under 54 fps (last 25):
-61s  27.5 fps · longest frame 470.5 ms · js 1.8 ms/frame · Fire Lattice · v6 · fixed High · during isolate 1/9: v6 path
+60s  52.6 fps · longest frame 168.8 ms · js 0.5 ms/frame · Fire Lattice · v6 · fixed High · during isolate 1/9: v6 path
 
-Cap test (MORPH paused, nothing drawn): 45.7 frames/s, interval p50 16.7 ms → the browser runs at the display rate (about 60), so any lower figure comes from MORPH
+dip episodes (last 15): start · length · missed frames · worst frame · causes · where
+  166.1s · 2215.0 ms · 1 · 2215.0 ms · js 1 · Fire Lattice · v7 · fixed High · during isolate 7/9: v7 without tiled cache
+  168.3s · 2277.4 ms · 1 · 2277.4 ms · late start 1 · Fire Lattice · v7 · fixed High · during isolate 7/9: v7 without tiled cache
+  170.6s · 2555.4 ms · 1 · 2555.4 ms · js 1 · Fire Lattice · v7 · fixed High · during isolate 7/9: v7 without tiled cache
+  173.1s · 2570.2 ms · 1 · 2570.2 ms · late start 1 · Fire Lattice · v7 · fixed High · during isolate 8/9: v7 without upload skipping
+  175.7s · 2546.7 ms · 1 · 2546.7 ms · late start 1 · Fire Lattice · v7 · fixed High · during isolate 8/9: v7 without upload skipping
+  178.2s · 2642.6 ms · 1 · 2642.6 ms · js 1 · Fire Lattice · v7 · fixed High · during isolate 8/9: v7 without upload skipping
+  180.9s · 2416.0 ms · 1 · 2416.0 ms · js 1 · Fire Lattice · v7 · fixed High · during isolate 8/9: v7 without upload skipping
+  183.3s · 2529.7 ms · 1 · 2529.7 ms · js 1 · Fire Lattice · v7 · fixed High · during isolate 8/9: v7 without upload skipping
+  185.8s · 2606.4 ms · 1 · 2606.4 ms · js 1 · Fire Lattice · v7 · fixed High · during isolate 8/9: v7 without upload skipping
+  188.4s · 2547.9 ms · 1 · 2547.9 ms · js 1 · Fire Lattice · v6 · fixed High · during isolate 9/9: v6 path again
+  191.0s · 2315.8 ms · 1 · 2315.8 ms · js 1 · Fire Lattice · v6 · fixed High · during isolate 9/9: v6 path again
+  193.3s · 2284.3 ms · 1 · 2284.3 ms · js 1 · Fire Lattice · v6 · fixed High · during isolate 9/9: v6 path again
+  195.6s · 2173.9 ms · 1 · 2173.9 ms · late start 1 · Fire Lattice · v6 · fixed High · during isolate 9/9: v6 path again
+  197.7s · 2188.2 ms · 1 · 2188.2 ms · late start 1 · Fire Lattice · v6 · fixed High · during isolate 9/9: v6 path again
+  199.9s · 2241.9 ms · 1 · 2241.9 ms · js 1 · Fire Lattice · v6 · fixed High · during isolate 9/9: v6 path again
+per minute (sustained load): minute · fps · p95 · p99 · missed · quality
+  0 · 0.5 · 6718.4 · 9028.8 · 17 · v7 Auto High
+  1 · 0.5 · 2935.7 · 2951.2 · 26 · v6 fixed High
+  2 · 0.4 · 2570.2 · 2811.0 · 25 · v7 fixed High
+  3 · 0.4 · 2708.0 · 2708.0 · 11 · v7 fixed High
+
+Cap test (MORPH paused, nothing drawn): 9.2 frames/s, interval p50 16.7 ms → the browser itself is limited to about 30 frames a second (Low Power Mode or a 30 Hz limit), so no engine change can go higher
 
 Isolate test: Fire Lattice, fixed High, 4 s settle + 12 s measured each, timings gpu
-v6 path                        fps   0.4 · p50 2688.1 p90 2780.0 ms · js  82.2 ms · gpu 2683.3 ms
-v7 full                        fps   0.5 · p50 2571.8 p90 2711.6 ms · js  47.4 ms · gpu 2604.8 ms
-v7 without shader early-outs   fps   0.4 · p50 2292.3 p90 2790.6 ms · js  37.4 ms · gpu 2344.7 ms
-v7 without draw order          fps   0.5 · p50 2402.6 p90 2495.2 ms · js  12.9 ms · gpu 2433.5 ms
-v7 without back-face culling   fps   0.4 · p50 2316.0 p90 2541.5 ms · js  35.3 ms · gpu 2321.8 ms
-v7 without shell rows only     fps   0.4 · p50 2254.1 p90 2490.3 ms · js  32.8 ms · gpu 2251.8 ms
-v7 without tiled cache         fps   0.4 · p50 2340.0 p90 2746.0 ms · js  33.0 ms · gpu 2367.7 ms
-v7 without upload skipping     fps   0.4 · p50 2815.9 p90 3073.9 ms · js  51.3 ms · gpu 2733.5 ms
-v6 path again                  fps   0.4 · p50 2819.8 p90 3188.2 ms · js  53.0 ms · gpu 2647.3 ms
+v6 path                        fps   0.4 · p50 2651.2 p95 2935.7 p99 2935.7 ms · missed 3/3 · js avg 51.6 p95 102.6 ms · gpu 2661.3 ms
+v7 full                        fps   0.4 · p50 2587.4 p95 2636.0 p99 2636.0 ms · missed 4/4 · js avg 37.4 p95 71.4 ms · gpu 2558.6 ms
+v7 without shader early-outs   fps   0.4 · p50 2386.9 p95 2712.7 p99 2712.7 ms · missed 4/4 · js avg 39.8 p95 73.0 ms · gpu 2381.0 ms
+v7 without draw order          fps   0.4 · p50 2335.5 p95 2408.4 p99 2408.4 ms · missed 4/4 · js avg 36.8 p95 64.5 ms · gpu 2281.3 ms
+v7 without back-face culling   fps   0.4 · p50 2267.2 p95 2535.6 p99 2535.6 ms · missed 4/4 · js avg 32.8 p95 50.3 ms · gpu 2274.2 ms
+v7 without shell rows only     fps   0.4 · p50 2305.0 p95 2496.0 p99 2496.0 ms · missed 5/5 · js avg 39.4 p95 67.7 ms · gpu 2278.5 ms
+v7 without tiled cache         fps   0.4 · p50 2277.4 p95 2555.4 p99 2555.4 ms · missed 5/5 · js avg 28.5 p95 48.9 ms · gpu 2269.6 ms
+v7 without upload skipping     fps   0.4 · p50 2606.4 p95 2642.6 p99 2642.6 ms · missed 4/4 · js avg 38.7 p95 78.6 ms · gpu 2523.1 ms
+v6 path again                  fps   0.4 · p50 2241.9 p95 2708.0 p99 2708.0 ms · missed 4/4 · js avg 37.3 p95 83.2 ms · gpu 2293.0 ms
 
 split timings sample:
-fps 0.6 · interval avg 1538.5 p50 1288.0 p90 4647.7 max 6152.6 ms
-lowest 1 s n/a fps · seconds under 54 fps 0 · frames over 25 ms 25/32 · since 50 s
-js per frame 558.8 ms (sim 12.5, draw submit 385.4)
-path v7 · Auto Low 80%
-buffer 312x675 · css 390x844 @2 · hdr true
-cache 18/108 tiles · share 55.9%
-upload 795.4 KB/frame · textures skipped 3 · cpu upload 4.0 ms
-draws 7 · tris 386028 · instances 9187 · particles 0
-renderer cpu 4.3 ms · dynamics cpu 4.5 ms
-GPU ms/frame (timer queries) total 743.1
-  upload 1.9 · cache 74.2 · micro 389.6 · surface 269.2 · shell 0.0 · particles 0.0 · post 8.3 · tail 0.0
-auto changes: 29s H>M p90 250, 39s M>L p90 250, 46s L>L90% p90 250, 50s L>L80% p90 250
+fps 0.5 · interval avg 1977.1 p50 2046.1 p90 5192.3 max 9028.8 ms
+lowest 1 s n/a fps · seconds under 54 fps 0 · frames over 25 ms 17/25 · since 50 s
+js per frame 862.8 ms (sim 12.0, draw submit 927.2)
+pacing (last 25 frames, display 60 Hz, deadline 16.7 ms):
+  frame interval p50 2046.1 · p95 6718.4 · p99 9028.8 · max 9028.8 ms
+  js work (CPU) p50 22.2 · p95 4288.1 · p99 6988.0 ms · late start p95 29.1 ms
+  sim ticks per frame: 0 4% · 1 8% · 2 4% · 3+ 84%
+  missed deadlines 17/25 frames (68.0%) · refreshes skipped 2942 · since 50 s
+  headroom at p95: CPU -4271.4 ms · GPU -1904.2 ms (GPU from timer queries, average)
+  dips (episodes of missed deadlines, 0.5 s apart): 14 · 16.9/min · avg 3150.4 ms · longest 9028.8 ms
+  long-frame causes: js 15 · late start 2 · 2+ sim ticks 0 · Auto change 0 · not visible to CPU 0
+path v7 · Auto Medium 90%
+buffer 562x1215 · css 390x844 @2 · hdr true
+cache 18/108 tiles · share 55.5%
+upload 795.4 KB/frame · textures skipped 3 · cpu upload 4.5 ms
+draws 16 · tris 551920 · instances 9187 · particles 2
+renderer cpu 4.9 ms · dynamics cpu 6.0 ms
+GPU ms/frame (timer queries) total 1920.8
+  upload 0.8 · cache 208.7 · micro 802.4 · surface 854.3 · shell 0.0 · particles 0.1 · post 54.6 · tail 0.0
+auto changes: 5s H>H90% p90 250, 22s H>H80% p90 250, 36s H>M p90 250, 47s M>M90% p90 250

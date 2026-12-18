@@ -3,7 +3,7 @@
   {
    "name": "overlay is shown with live readings",
    "ok": true,
-   "info": "fps 0.6 · interval avg 1628.5 p50 1413.2 p90 4990.9 max 4990.9 ms\nlowest 1 s n/a fps · seconds under 54 fps 0 · frames over 25 ms 8/10 · since 17 s\njs per frame 742.4 ms (sim 8.5, draw submit 554.4)\npath v7 · Auto High 80%\nbuffer 624x1350 · css 390x844 @2 · hdr true\ncache 18/108 tiles · share 73.9%\nupload 795.4 KB/frame · textures skipped 3 · cpu upload 7.8 ms\ndraws 15 · tris 551916 · instances 9187 · particles 0\nrenderer cpu 25.0 ms · dynamics cpu 14.6 ms\nper-phase timings off (GPU timer queries available)\nauto changes: 5s H>H90% p90 250, 15s H>H80% p90 250"
+   "info": "fps 0.8 · interval avg 1225.0 p50 1787.8 p90 3325.8 max 3325.8 ms\nlowest 1 s n/a fps · seconds under 54 fps 0 · frames over 25 ms 5/6 · since 10 s\njs per frame 558.1 ms (sim 6.0, draw submit 324.5)\npacing: collecting frames…\npath v7 · Auto High 90%\nbuffer 702x1519 · css 390x844 @2 · hdr true\ncache 18/108 tiles · share 84.9%\nupload 795.4 KB/frame · textures skipped 3 · cpu upload 96.4 ms\ndraws 15 · tris 551916 · instances 9187 · particles 0\nrenderer cpu 96.7 ms · dynamics cpu 17.6 ms\nper-phase timings off (GPU timer queries available)\nauto changes: 5s H>H90% p90 250"
   },
   {
    "name": "switching off tiled cache and upload skipping takes effect",
@@ -21,12 +21,17 @@
   {
    "name": "per-phase timings shown (GPU timer queries)",
    "ok": true,
-   "info": "GPU ms/frame (timer queries) total 743.1 |   upload 1.9 · cache 74.2 · micro 389.6 · surface 269.2 · shell 0.0 · particles 0.0 · post 8.3 · tail 0.0 | auto changes: 29s H>M p90 250, 39s M>L p90 250, 46s L>L90% p90 250, 50s L>L80% p90 250"
+   "info": "GPU ms/frame (timer queries) total 1920.8 |   upload 0.8 · cache 208.7 · micro 802.4 · surface 854.3 · shell 0.0 · particles 0.1 · post 54.6 · tail 0.0 | auto changes: 5s H>H90% p90 250, 22s H>H80% p90 250, 36s H>M p90 250, 47s M>M90% p90 250"
   },
   {
    "name": "readings include cap test with frames, lowest second, dip log and isolate test (9 runs)",
    "ok": true,
    "info": ""
+  },
+  {
+   "name": "pacing readings: p50/p95/p99, missed deadlines, headroom, dip episodes, per-minute trend, isolate p95/p99",
+   "ok": true,
+   "info": "pacing (last 93 frames, display 60 Hz, deadline 16.7 ms): |   frame interval p50 2282.6 · p95 3325.8 · p99 9028.8 · max 9028.8 ms |   js work (CPU) p50 27.6 · p95 3001.5 · p99 6988.0 ms · late start p95 23.2 ms |   sim ticks per frame: 0 2% · 1 8% · 2 2% · 3+ 88% |   missed deadlines 79/93 frames (84.9%) · refreshes skipped 11556 · since 206 s |   headroom at p95: CPU -2984.8 ms · GPU -2347.3 ms (GPU from timer queries, average) |   dips (episodes of missed deadlines, 0.5 s apart): 75 · 21.9/min · avg 2549.0 ms · longest 9028.8 ms | dip episodes (last 15): start · length · missed frames · worst frame · causes · where | per minute (sustained load): minute · fps · p95 · p99 · missed · quality | v6 path                        fps   0.4 · p50 2651.2 p95 2935.7 p99 2935.7 ms · missed 3/3 · js avg 51.6 p95 102.6 ms · gpu 2661.3 ms | v7 full                        fps   0.4 · p50 2587.4 p95 2636.0 p99 2636.0 ms · missed 4/4 · js avg 37.4 p95 71.4 ms · gpu 2558.6 ms | v7 without shader early-outs   fps   0.4 · p50 2386.9 p95 2712.7 p99 2712.7 ms · missed 4/4 · js avg 39.8 p95 73.0 ms · gpu 2381.0 ms"
   },
   {
    "name": "Copy readings fills the box",

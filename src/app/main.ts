@@ -100,7 +100,7 @@ class App {
   frameTimes: number[] = [];
   /** Debug build: skip sim and drawing (to measure the browser's own frame rate), and a per-frame observer. */
   dbgIdle = false;
-  dbgFrame: ((dt: number, workMs: number) => void) | null = null;
+  dbgFrame: ((dt: number, workMs: number, rafTs?: number, startTs?: number, ticks?: number) => void) | null = null;
   /** v6 in-app benchmark state: while set, frame intervals are recorded and autosave is held. */
   private bench: { rec: number[] | null; work: number[] | null; stop: boolean } | null = null;
   private acc = 0;
@@ -798,11 +798,11 @@ class App {
       return;
     }
     const t0 = performance.now();
+    let n = 0;
     if (this.replay) {
       this.advanceReplay(Math.max(1, SPEEDS[this.speedIdx] * 4));
     } else if (this.playing) {
       this.acc += dt * SPEEDS[this.speedIdx];
-      let n = 0;
       while (this.acc >= TICK_MS && n < MAX_STEPS_PER_FRAME) {
         this.engine.tick();
         this.acc -= TICK_MS;
@@ -824,7 +824,7 @@ class App {
     this.stepMs = this.stepMs * 0.9 + (t1 - t0) * 0.1;
     this.drawMs = this.drawMs * 0.9 + (t2 - t1) * 0.1;
     if (this.bench?.work) this.bench.work.push(t2 - t0);
-    this.dbgFrame?.(dt, t2 - t0);
+    this.dbgFrame?.(dt, t2 - t0, now, t0, n);
     this.fps = this.fps * 0.95 + (1000 / Math.max(dt, 1)) * 0.05;
     if ((this.engine.world.tick & 15) === 0 || !this.playing) {
       $('#st-a').textContent = `tick ${this.engine.world.tick}`;

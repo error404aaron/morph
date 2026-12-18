@@ -60,6 +60,7 @@ check('readings include cap test with frames, lowest second, dip log and isolate
 // copy button puts the same text in the box (clipboard may be refused headless; the box is the fallback)
 await page.evaluate(() => document.querySelector('#dbg [data-a="copy"]').click());
 await frames(2);
+check('pacing readings: p50/p95/p99, missed deadlines, headroom, dip episodes, per-minute trend, isolate p95/p99', /frame interval p50 [0-9.]+ · p95 [0-9.]+ · p99 [0-9.]+/.test(dump) && /missed deadlines \d+\/\d+/.test(dump) && /headroom at p95: CPU/.test(dump) && /dips \(episodes/.test(dump) && /sim ticks per frame/.test(dump) && /(dip episodes \(last 15\)|no dip episodes)/.test(dump) && /per minute \(sustained load\)/.test(dump) && /v7 full .* p95 .* p99 .* missed \d+\/\d+/.test(dump), dump.split('\n').filter((l) => /pacing|p95|missed|headroom|dips|ticks per|per minute/.test(l)).slice(0, 12).join(' | '));
 check('Copy readings fills the box', await page.evaluate(() => { const o = document.getElementById('dbg-out'); return !o.hidden && /debug readings/.test(o.value) && /Isolate test/.test(o.value); }));
 check('session state back to v7, no switches left off', await page.evaluate(() => window.__morph.renderer.v7 === true && window.__morph.renderer.off7.size === 0 && window.__morph.quality.mode === 'auto'));
 check('no page errors', errors.length === 0, errors.join('; '));

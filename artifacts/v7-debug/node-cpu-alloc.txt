@@ -1,0 +1,6 @@
+crystal-garden       tick p50 1.36 p99 2.18 · adapter p50 6.48 p99 9.38 · dynamics p50 1.67 p99 2.51 ms · alloc n/a (heapUsed delta 4.5 KB/frame)
+healing-bridge       tick p50 1.50 p99 2.39 · adapter p50 6.56 p99 8.26 · dynamics p50 1.00 p99 1.64 ms · alloc n/a (heapUsed delta 2.6 KB/frame)
+fire-lattice         tick p50 2.11 p99 3.12 · adapter p50 5.93 p99 8.03 · dynamics p50 1.19 p99 1.99 ms · alloc n/a (heapUsed delta -2.1 KB/frame)
+replicator-soup      tick p50 3.29 p99 4.30 · adapter p50 7.14 p99 9.43 · dynamics p50 2.31 p99 3.04 ms · alloc n/a (heapUsed delta 5.2 KB/frame)
+avalanche            tick p50 1.44 p99 1.81 · adapter p50 7.06 p99 8.32 · dynamics p50 0.98 p99 1.28 ms · alloc n/a (heapUsed delta -5.7 KB/frame)
+selection-pressure   tick p50 3.08 p99 4.26 · adapter p50 7.16 p99 8.99 · dynamics p50 2.70 p99 3.52 ms · alloc n/a (heapUsed delta -8.5 KB/frame)
