@@ -948,6 +948,7 @@ export class EngineRenderer implements WorldRenderer {
       this.why7.tiles = 0;
       if (!this.v7 || cacheAll) {
         this.b2aCarry.fill(0); // a full pass refreshes every tile, including any held back by B2a
+        this.why7.b2a = 0;
         // v7.0.2 (B1): the full pass rewrites every texel of both targets, so start it with a clear: a tile-based GPU
         // then skips loading the old contents from memory. Pixels are unchanged (the quad overwrites them all).
         if (b1) gl.clear(gl.COLOR_BUFFER_BIT);

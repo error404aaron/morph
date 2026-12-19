@@ -1,0 +1,71 @@
+{
+  "note": "SwiftShader. cache: incremental vs full recompute on a frozen frame (max abs difference over both targets). image: v7 path vs v6 path, 8-bit presented frame, particles off (they are random).",
+  "rows": [
+    {
+      "exp": "crystal-garden",
+      "cacheTexelsDiffer": 133556,
+      "cacheMaxDiff": 0.99951171875,
+      "cacheShare": 0.966,
+      "imageChannelsDiffer": 0,
+      "imageOver2": 0,
+      "imageMaxDiff": 0,
+      "channels": 5266560,
+      "quality": "High"
+    },
+    {
+      "exp": "healing-bridge",
+      "cacheTexelsDiffer": 7888,
+      "cacheMaxDiff": 0.03125,
+      "cacheShare": 0.719,
+      "imageChannelsDiffer": 0,
+      "imageOver2": 0,
+      "imageMaxDiff": 0,
+      "channels": 5266560,
+      "quality": "High"
+    },
+    {
+      "exp": "fire-lattice",
+      "cacheTexelsDiffer": 19920,
+      "cacheMaxDiff": 0.01611328125,
+      "cacheShare": 0.78,
+      "imageChannelsDiffer": 0,
+      "imageOver2": 0,
+      "imageMaxDiff": 0,
+      "channels": 5266560,
+      "quality": "High"
+    },
+    {
+      "exp": "replicator-soup",
+      "cacheTexelsDiffer": 108150,
+      "cacheMaxDiff": 1,
+      "cacheShare": 0.988,
+      "imageChannelsDiffer": 0,
+      "imageOver2": 0,
+      "imageMaxDiff": 0,
+      "channels": 5266560,
+      "quality": "High"
+    },
+    {
+      "exp": "avalanche",
+      "cacheTexelsDiffer": 1417,
+      "cacheMaxDiff": 0.05810546875,
+      "cacheShare": 0.713,
+      "imageChannelsDiffer": 0,
+      "imageOver2": 0,
+      "imageMaxDiff": 0,
+      "channels": 5266560,
+      "quality": "High"
+    },
+    {
+      "exp": "selection-pressure",
+      "cacheTexelsDiffer": 68862,
+      "cacheMaxDiff": 1,
+      "cacheShare": 0.985,
+      "imageChannelsDiffer": 0,
+      "imageOver2": 0,
+      "imageMaxDiff": 0,
+      "channels": 5266560,
+      "quality": "High"
+    }
+  ]
+}
