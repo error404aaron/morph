@@ -1,0 +1,119 @@
+{
+  "note": "SwiftShader. Fix A: cache kept across resolution-only Auto steps vs full recompute on a frozen frame (max abs difference over both cache targets), after a step to 90% and after the step back to 100%.",
+  "rows": [
+    {
+      "exp": "crystal-garden",
+      "step to 90%": {
+        "cacheTexelsDiffer": 0,
+        "cacheMaxDiff": 0,
+        "haveCache": true,
+        "buffer": "702x1519",
+        "bufferBefore": "780x1688",
+        "stepFrameFullRedraw": false
+      },
+      "step back to 100%": {
+        "cacheTexelsDiffer": 0,
+        "cacheMaxDiff": 0,
+        "haveCache": true,
+        "buffer": "780x1688",
+        "bufferBefore": "702x1519",
+        "stepFrameFullRedraw": false
+      }
+    },
+    {
+      "exp": "healing-bridge",
+      "step to 90%": {
+        "cacheTexelsDiffer": 0,
+        "cacheMaxDiff": 0,
+        "haveCache": true,
+        "buffer": "702x1519",
+        "bufferBefore": "780x1688",
+        "stepFrameFullRedraw": false
+      },
+      "step back to 100%": {
+        "cacheTexelsDiffer": 0,
+        "cacheMaxDiff": 0,
+        "haveCache": true,
+        "buffer": "780x1688",
+        "bufferBefore": "702x1519",
+        "stepFrameFullRedraw": false
+      }
+    },
+    {
+      "exp": "fire-lattice",
+      "step to 90%": {
+        "cacheTexelsDiffer": 0,
+        "cacheMaxDiff": 0,
+        "haveCache": true,
+        "buffer": "702x1519",
+        "bufferBefore": "780x1688",
+        "stepFrameFullRedraw": false
+      },
+      "step back to 100%": {
+        "cacheTexelsDiffer": 0,
+        "cacheMaxDiff": 0,
+        "haveCache": true,
+        "buffer": "780x1688",
+        "bufferBefore": "702x1519",
+        "stepFrameFullRedraw": false
+      }
+    },
+    {
+      "exp": "replicator-soup",
+      "step to 90%": {
+        "cacheTexelsDiffer": 0,
+        "cacheMaxDiff": 0,
+        "haveCache": true,
+        "buffer": "702x1519",
+        "bufferBefore": "780x1688",
+        "stepFrameFullRedraw": false
+      },
+      "step back to 100%": {
+        "cacheTexelsDiffer": 0,
+        "cacheMaxDiff": 0,
+        "haveCache": true,
+        "buffer": "780x1688",
+        "bufferBefore": "702x1519",
+        "stepFrameFullRedraw": false
+      }
+    },
+    {
+      "exp": "avalanche",
+      "step to 90%": {
+        "cacheTexelsDiffer": 0,
+        "cacheMaxDiff": 0,
+        "haveCache": true,
+        "buffer": "702x1519",
+        "bufferBefore": "780x1688",
+        "stepFrameFullRedraw": false
+      },
+      "step back to 100%": {
+        "cacheTexelsDiffer": 0,
+        "cacheMaxDiff": 0,
+        "haveCache": true,
+        "buffer": "780x1688",
+        "bufferBefore": "702x1519",
+        "stepFrameFullRedraw": false
+      }
+    },
+    {
+      "exp": "selection-pressure",
+      "step to 90%": {
+        "cacheTexelsDiffer": 0,
+        "cacheMaxDiff": 0,
+        "haveCache": true,
+        "buffer": "702x1519",
+        "bufferBefore": "780x1688",
+        "stepFrameFullRedraw": false
+      },
+      "step back to 100%": {
+        "cacheTexelsDiffer": 0,
+        "cacheMaxDiff": 0,
+        "haveCache": true,
+        "buffer": "780x1688",
+        "bufferBefore": "702x1519",
+        "stepFrameFullRedraw": false
+      }
+    }
+  ]
+}

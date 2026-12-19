@@ -59,6 +59,6 @@ for (const exp of (process.env.EXPS || 'crystal-garden,healing-bridge,fire-latti
   out.rows.push(row);
   console.log(JSON.stringify(row));
 }
-mkdirSync('artifacts/v7-fix', { recursive: true });
-writeFileSync('artifacts/v7-fix/step-parity.json', JSON.stringify(out, null, 2));
+mkdirSync(process.env.OUTDIR || 'artifacts/v7-fix', { recursive: true });
+writeFileSync((process.env.OUTDIR || 'artifacts/v7-fix') + '/step-parity.json', JSON.stringify(out, null, 2));
 await browser.close(); srv.close();
