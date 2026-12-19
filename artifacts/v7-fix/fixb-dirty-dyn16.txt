@@ -1,0 +1,6 @@
+crystal-garden      cache share avg/p95: tile16 100/100% · tile8 100/100% · tile4 100/100% · exact reach 100/100% | changed cells/frame 20340 (field 12151, cls 11930, dyn 16878, phys 615, membrane 0)
+healing-bridge      cache share avg/p95: tile16 22/28% · tile8 16/20% · tile4 14/18% · exact reach 10/13% | changed cells/frame 14 (field 14, cls 13, dyn 0, phys 0, membrane 0)
+fire-lattice        cache share avg/p95: tile16 8/17% · tile8 6/11% · tile4 5/8% · exact reach 4/6% | changed cells/frame 4 (field 0, cls 0, dyn 0, phys 4, membrane 0)
+replicator-soup     cache share avg/p95: tile16 100/100% · tile8 100/100% · tile4 100/100% · exact reach 100/100% | changed cells/frame 21183 (field 12156, cls 11931, dyn 19031, phys 7967, membrane 7026)
+avalanche           cache share avg/p95: tile16 0/0% · tile8 0/0% · tile4 0/0% · exact reach 0/0% | changed cells/frame 0 (field 0, cls 0, dyn 0, phys 0, membrane 0)
+selection-pressure  cache share avg/p95: tile16 100/100% · tile8 100/100% · tile4 100/100% · exact reach 100/100% | changed cells/frame 20906 (field 13022, cls 12779, dyn 17556, phys 10652, membrane 7203)
