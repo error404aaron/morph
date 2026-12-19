@@ -1,0 +1,204 @@
+{
+ "note": "Isolated probe (nothing else running). T0 = today, T1 = v7 candidate promoted to root (local rehearsal copy only).",
+ "runs": [
+  {
+   "run": 0,
+   "at0": {
+    "ver": "v6.0.0-rc.1",
+    "tick": 46,
+    "ctl": "yes",
+    "active": "/morph/sw.js:activated",
+    "waiting": null,
+    "installing": null,
+    "caches": [
+     "morph-main-7bf7dd611064"
+    ]
+   },
+   "firstOpen": {
+    "runningAfterS": 12.117,
+    "samples": [
+     {
+      "s": "7.3",
+      "ver": "",
+      "tick": 0,
+      "ctl": "yes",
+      "active": "/morph/sw.js:activated",
+      "waiting": null,
+      "installing": null,
+      "caches": [
+       "morph-main-7bf7dd611064"
+      ]
+     },
+     {
+      "s": "12.1",
+      "ver": "",
+      "tick": 31,
+      "ctl": "yes",
+      "active": "/morph/sw.js:activated",
+      "waiting": null,
+      "installing": null,
+      "caches": [
+       "morph-main-7bf7dd611064"
+      ]
+     },
+     {
+      "s": "17.2",
+      "ver": "v6.0.0-rc.1",
+      "tick": 106,
+      "ctl": "yes",
+      "active": "/morph/sw.js:activated",
+      "waiting": null,
+      "installing": null,
+      "caches": [
+       "morph-main-7bf7dd611064"
+      ]
+     },
+     {
+      "s": "19.2",
+      "ver": "v6.0.0-rc.1",
+      "tick": 136,
+      "ctl": "yes",
+      "active": "/morph/sw.js:activated",
+      "waiting": null,
+      "installing": null,
+      "caches": [
+       "morph-main-7bf7dd611064"
+      ]
+     },
+     {
+      "s": "23.6",
+      "ver": "v6.0.0-rc.1",
+      "tick": 226,
+      "ctl": "yes",
+      "active": "/morph/sw.js:activated",
+      "waiting": null,
+      "installing": null,
+      "caches": [
+       "morph-main-8943ffb492a4"
+      ]
+     },
+     {
+      "s": "26.0",
+      "ver": "v6.0.0-rc.1",
+      "tick": 326,
+      "ctl": "yes",
+      "active": "/morph/sw.js:activated",
+      "waiting": null,
+      "installing": null,
+      "caches": [
+       "morph-main-8943ffb492a4"
+      ]
+     },
+     {
+      "s": "28.1",
+      "ver": "v6.0.0-rc.1",
+      "tick": 386,
+      "ctl": "yes",
+      "active": "/morph/sw.js:activated",
+      "waiting": null,
+      "installing": null,
+      "caches": [
+       "morph-main-8943ffb492a4"
+      ]
+     }
+    ]
+   },
+   "secondOpen": {
+    "s": 11.944,
+    "ver": "v7.0.4-exp.2",
+    "tick": 257,
+    "ctl": "yes",
+    "active": "/morph/sw.js:activated",
+    "waiting": null,
+    "installing": null,
+    "caches": [
+     "morph-main-8943ffb492a4"
+    ]
+   },
+   "requests": [
+    {
+     "s": "20.2",
+     "p": "/morph/sw.js",
+     "status": 200
+    },
+    {
+     "s": "20.2",
+     "p": "/morph/",
+     "status": 200
+    },
+    {
+     "s": "20.2",
+     "p": "/morph/index.html",
+     "status": 200
+    },
+    {
+     "s": "20.2",
+     "p": "/morph/assets/debug-DRZClS95.js",
+     "status": 200
+    },
+    {
+     "s": "20.2",
+     "p": "/morph/assets/index-BAtJz5el.css",
+     "status": 200
+    },
+    {
+     "s": "20.2",
+     "p": "/morph/assets/index-BDC1DP_u.js",
+     "status": 200
+    },
+    {
+     "s": "20.2",
+     "p": "/morph/icons/apple-touch-icon.png",
+     "status": 200
+    },
+    {
+     "s": "20.2",
+     "p": "/morph/icons/icon-192.png",
+     "status": 200
+    },
+    {
+     "s": "20.2",
+     "p": "/morph/icons/icon-512.png",
+     "status": 200
+    },
+    {
+     "s": "20.3",
+     "p": "/morph/icons/icon-maskable-512.png",
+     "status": 200
+    },
+    {
+     "s": "20.3",
+     "p": "/morph/manifest.webmanifest",
+     "status": 200
+    }
+   ],
+   "events": [
+    {
+     "s": "-9.7",
+     "kind": "navigated",
+     "v": "http://127.0.0.1:4197/morph/"
+    },
+    {
+     "s": "0.0",
+     "kind": "open",
+     "v": "first open after promotion"
+    },
+    {
+     "s": "5.1",
+     "kind": "navigated",
+     "v": "http://127.0.0.1:4197/morph/"
+    },
+    {
+     "s": "28.1",
+     "kind": "open",
+     "v": "second open"
+    },
+    {
+     "s": "30.8",
+     "kind": "navigated",
+     "v": "http://127.0.0.1:4197/morph/"
+    }
+   ]
+  }
+ ]
+}

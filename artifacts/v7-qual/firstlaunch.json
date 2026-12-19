@@ -1,0 +1,620 @@
+{
+ "note": "Isolated probe (nothing else running). T0 = today, T1 = v7 candidate promoted to root (local rehearsal copy only).",
+ "runs": [
+  {
+   "run": 0,
+   "at0": {
+    "ver": "",
+    "tick": 16,
+    "ctl": "yes",
+    "active": "/morph/sw.js:activated",
+    "waiting": null,
+    "installing": null,
+    "caches": [
+     "morph-main-7bf7dd611064"
+    ]
+   },
+   "firstOpen": {
+    "runningAfterS": 2.251,
+    "samples": [
+     {
+      "s": "0.2",
+      "ver": "",
+      "tick": 1,
+      "ctl": "yes",
+      "active": "/morph/sw.js:activated",
+      "waiting": null,
+      "installing": null,
+      "caches": [
+       "morph-main-7bf7dd611064"
+      ]
+     },
+     {
+      "s": "2.3",
+      "ver": "",
+      "tick": 30,
+      "ctl": "yes",
+      "active": "/morph/sw.js:activating",
+      "waiting": null,
+      "installing": null,
+      "caches": [
+       "morph-main-7bf7dd611064",
+       "morph-main-8943ffb492a4"
+      ]
+     },
+     {
+      "s": "4.7",
+      "ver": "v6.0.0-rc.1",
+      "tick": 60,
+      "ctl": "yes",
+      "active": "/morph/sw.js:activated",
+      "waiting": null,
+      "installing": null,
+      "caches": [
+       "morph-main-8943ffb492a4"
+      ]
+     },
+     {
+      "s": "6.8",
+      "ver": "v6.0.0-rc.1",
+      "tick": 63,
+      "ctl": "yes",
+      "active": "/morph/sw.js:activated",
+      "waiting": null,
+      "installing": null,
+      "caches": [
+       "morph-main-8943ffb492a4"
+      ]
+     },
+     {
+      "s": "8.8",
+      "ver": "v6.0.0-rc.1",
+      "tick": 93,
+      "ctl": "yes",
+      "active": "/morph/sw.js:activated",
+      "waiting": null,
+      "installing": null,
+      "caches": [
+       "morph-main-8943ffb492a4"
+      ]
+     },
+     {
+      "s": "11.5",
+      "ver": "v6.0.0-rc.1",
+      "tick": 123,
+      "ctl": "yes",
+      "active": "/morph/sw.js:activated",
+      "waiting": null,
+      "installing": null,
+      "caches": [
+       "morph-main-8943ffb492a4"
+      ]
+     },
+     {
+      "s": "13.5",
+      "ver": "v6.0.0-rc.1",
+      "tick": 140,
+      "ctl": "yes",
+      "active": "/morph/sw.js:activated",
+      "waiting": null,
+      "installing": null,
+      "caches": [
+       "morph-main-8943ffb492a4"
+      ]
+     }
+    ]
+   },
+   "secondOpen": {
+    "s": 8.496,
+    "ver": "v7.0.4-exp.2",
+    "tick": 56,
+    "ctl": "yes",
+    "active": "/morph/sw.js:activated",
+    "waiting": null,
+    "installing": null,
+    "caches": [
+     "morph-main-8943ffb492a4"
+    ]
+   },
+   "requests": [
+    {
+     "s": "2.0",
+     "p": "/morph/sw.js",
+     "status": 200
+    },
+    {
+     "s": "2.0",
+     "p": "/morph/",
+     "status": 200
+    },
+    {
+     "s": "2.0",
+     "p": "/morph/index.html",
+     "status": 200
+    },
+    {
+     "s": "2.0",
+     "p": "/morph/assets/debug-DRZClS95.js",
+     "status": 200
+    },
+    {
+     "s": "2.1",
+     "p": "/morph/assets/index-BAtJz5el.css",
+     "status": 200
+    },
+    {
+     "s": "2.1",
+     "p": "/morph/assets/index-BDC1DP_u.js",
+     "status": 200
+    },
+    {
+     "s": "2.1",
+     "p": "/morph/icons/apple-touch-icon.png",
+     "status": 200
+    },
+    {
+     "s": "2.1",
+     "p": "/morph/icons/icon-192.png",
+     "status": 200
+    },
+    {
+     "s": "2.1",
+     "p": "/morph/icons/icon-512.png",
+     "status": 200
+    },
+    {
+     "s": "2.1",
+     "p": "/morph/icons/icon-maskable-512.png",
+     "status": 200
+    },
+    {
+     "s": "2.1",
+     "p": "/morph/manifest.webmanifest",
+     "status": 200
+    }
+   ],
+   "events": [
+    {
+     "s": "-5.3",
+     "kind": "navigated",
+     "v": "http://127.0.0.1:4197/morph/"
+    },
+    {
+     "s": "-0.0",
+     "kind": "navigated",
+     "v": "about:blank"
+    },
+    {
+     "s": "0.0",
+     "kind": "open",
+     "v": "first open after promotion"
+    },
+    {
+     "s": "0.0",
+     "kind": "navigated",
+     "v": "http://127.0.0.1:4197/morph/"
+    },
+    {
+     "s": "13.5",
+     "kind": "open",
+     "v": "second open"
+    },
+    {
+     "s": "17.3",
+     "kind": "navigated",
+     "v": "http://127.0.0.1:4197/morph/"
+    }
+   ]
+  },
+  {
+   "run": 1,
+   "at0": {
+    "ver": "",
+    "tick": 16,
+    "ctl": "yes",
+    "active": "/morph/sw.js:activated",
+    "waiting": null,
+    "installing": null,
+    "caches": [
+     "morph-main-7bf7dd611064"
+    ]
+   },
+   "firstOpen": {
+    "runningAfterS": 2.085,
+    "samples": [
+     {
+      "s": "0.1",
+      "ver": "",
+      "tick": 0,
+      "ctl": "yes",
+      "active": "/morph/sw.js:activated",
+      "waiting": null,
+      "installing": null,
+      "caches": [
+       "morph-main-7bf7dd611064"
+      ]
+     },
+     {
+      "s": "2.1",
+      "ver": "",
+      "tick": 46,
+      "ctl": "yes",
+      "active": "/morph/sw.js:activated",
+      "waiting": null,
+      "installing": null,
+      "caches": [
+       "morph-main-7bf7dd611064"
+      ]
+     },
+     {
+      "s": "4.1",
+      "ver": "",
+      "tick": 46,
+      "ctl": "yes",
+      "active": "/morph/sw.js:activating",
+      "waiting": null,
+      "installing": null,
+      "caches": [
+       "morph-main-7bf7dd611064",
+       "morph-main-8943ffb492a4"
+      ]
+     },
+     {
+      "s": "6.1",
+      "ver": "",
+      "tick": 67,
+      "ctl": "yes",
+      "active": "/morph/sw.js:activated",
+      "waiting": null,
+      "installing": null,
+      "caches": [
+       "morph-main-8943ffb492a4"
+      ]
+     },
+     {
+      "s": "8.1",
+      "ver": "",
+      "tick": 97,
+      "ctl": "yes",
+      "active": "/morph/sw.js:activated",
+      "waiting": null,
+      "installing": null,
+      "caches": [
+       "morph-main-8943ffb492a4"
+      ]
+     },
+     {
+      "s": "12.8",
+      "ver": "v6.0.0-rc.1",
+      "tick": 127,
+      "ctl": "yes",
+      "active": "/morph/sw.js:activated",
+      "waiting": null,
+      "installing": null,
+      "caches": [
+       "morph-main-8943ffb492a4"
+      ]
+     },
+     {
+      "s": "14.8",
+      "ver": "v6.0.0-rc.1",
+      "tick": 143,
+      "ctl": "yes",
+      "active": "/morph/sw.js:activated",
+      "waiting": null,
+      "installing": null,
+      "caches": [
+       "morph-main-8943ffb492a4"
+      ]
+     }
+    ]
+   },
+   "secondOpen": {
+    "s": 13.477,
+    "ver": "v7.0.4-exp.2",
+    "tick": 55,
+    "ctl": "yes",
+    "active": "/morph/sw.js:activated",
+    "waiting": null,
+    "installing": null,
+    "caches": [
+     "morph-main-8943ffb492a4"
+    ]
+   },
+   "requests": [
+    {
+     "s": "3.0",
+     "p": "/morph/sw.js",
+     "status": 200
+    },
+    {
+     "s": "3.0",
+     "p": "/morph/",
+     "status": 200
+    },
+    {
+     "s": "3.0",
+     "p": "/morph/index.html",
+     "status": 200
+    },
+    {
+     "s": "3.1",
+     "p": "/morph/assets/debug-DRZClS95.js",
+     "status": 200
+    },
+    {
+     "s": "3.1",
+     "p": "/morph/assets/index-BAtJz5el.css",
+     "status": 200
+    },
+    {
+     "s": "3.1",
+     "p": "/morph/assets/index-BDC1DP_u.js",
+     "status": 200
+    },
+    {
+     "s": "3.1",
+     "p": "/morph/icons/apple-touch-icon.png",
+     "status": 200
+    },
+    {
+     "s": "3.1",
+     "p": "/morph/icons/icon-192.png",
+     "status": 200
+    },
+    {
+     "s": "3.1",
+     "p": "/morph/icons/icon-512.png",
+     "status": 200
+    },
+    {
+     "s": "3.1",
+     "p": "/morph/icons/icon-maskable-512.png",
+     "status": 200
+    },
+    {
+     "s": "3.1",
+     "p": "/morph/manifest.webmanifest",
+     "status": 200
+    }
+   ],
+   "events": [
+    {
+     "s": "-5.6",
+     "kind": "navigated",
+     "v": "http://127.0.0.1:4197/morph/"
+    },
+    {
+     "s": "-0.0",
+     "kind": "navigated",
+     "v": "about:blank"
+    },
+    {
+     "s": "0.0",
+     "kind": "open",
+     "v": "first open after promotion"
+    },
+    {
+     "s": "0.0",
+     "kind": "navigated",
+     "v": "http://127.0.0.1:4197/morph/"
+    },
+    {
+     "s": "14.8",
+     "kind": "open",
+     "v": "second open"
+    },
+    {
+     "s": "23.6",
+     "kind": "navigated",
+     "v": "http://127.0.0.1:4197/morph/"
+    }
+   ]
+  },
+  {
+   "run": 2,
+   "at0": {
+    "ver": "",
+    "tick": 31,
+    "ctl": "yes",
+    "active": "/morph/sw.js:activated",
+    "waiting": null,
+    "installing": null,
+    "caches": [
+     "morph-main-7bf7dd611064"
+    ]
+   },
+   "firstOpen": {
+    "runningAfterS": 2.094,
+    "samples": [
+     {
+      "s": "0.1",
+      "ver": "",
+      "tick": 0,
+      "ctl": "yes",
+      "active": "/morph/sw.js:activated",
+      "waiting": null,
+      "installing": null,
+      "caches": [
+       "morph-main-7bf7dd611064"
+      ]
+     },
+     {
+      "s": "2.1",
+      "ver": "",
+      "tick": 37,
+      "ctl": "yes",
+      "active": "/morph/sw.js:activated",
+      "waiting": null,
+      "installing": null,
+      "caches": [
+       "morph-main-7bf7dd611064"
+      ]
+     },
+     {
+      "s": "4.1",
+      "ver": "",
+      "tick": 37,
+      "ctl": "yes",
+      "active": "/morph/sw.js:activating",
+      "waiting": null,
+      "installing": null,
+      "caches": [
+       "morph-main-7bf7dd611064",
+       "morph-main-8943ffb492a4"
+      ]
+     },
+     {
+      "s": "6.1",
+      "ver": "",
+      "tick": 52,
+      "ctl": "yes",
+      "active": "/morph/sw.js:activated",
+      "waiting": null,
+      "installing": null,
+      "caches": [
+       "morph-main-8943ffb492a4"
+      ]
+     },
+     {
+      "s": "10.8",
+      "ver": "v6.0.0-rc.1",
+      "tick": 97,
+      "ctl": "yes",
+      "active": "/morph/sw.js:activated",
+      "waiting": null,
+      "installing": null,
+      "caches": [
+       "morph-main-8943ffb492a4"
+      ]
+     },
+     {
+      "s": "12.8",
+      "ver": "v6.0.0-rc.1",
+      "tick": 113,
+      "ctl": "yes",
+      "active": "/morph/sw.js:activated",
+      "waiting": null,
+      "installing": null,
+      "caches": [
+       "morph-main-8943ffb492a4"
+      ]
+     },
+     {
+      "s": "14.8",
+      "ver": "v6.0.0-rc.1",
+      "tick": 143,
+      "ctl": "yes",
+      "active": "/morph/sw.js:activated",
+      "waiting": null,
+      "installing": null,
+      "caches": [
+       "morph-main-8943ffb492a4"
+      ]
+     }
+    ]
+   },
+   "secondOpen": {
+    "s": 12.36,
+    "ver": "v7.0.4-exp.2",
+    "tick": 53,
+    "ctl": "yes",
+    "active": "/morph/sw.js:activated",
+    "waiting": null,
+    "installing": null,
+    "caches": [
+     "morph-main-8943ffb492a4"
+    ]
+   },
+   "requests": [
+    {
+     "s": "3.0",
+     "p": "/morph/sw.js",
+     "status": 200
+    },
+    {
+     "s": "3.0",
+     "p": "/morph/",
+     "status": 200
+    },
+    {
+     "s": "3.0",
+     "p": "/morph/index.html",
+     "status": 200
+    },
+    {
+     "s": "3.0",
+     "p": "/morph/assets/debug-DRZClS95.js",
+     "status": 200
+    },
+    {
+     "s": "3.1",
+     "p": "/morph/assets/index-BAtJz5el.css",
+     "status": 200
+    },
+    {
+     "s": "3.1",
+     "p": "/morph/assets/index-BDC1DP_u.js",
+     "status": 200
+    },
+    {
+     "s": "3.1",
+     "p": "/morph/icons/apple-touch-icon.png",
+     "status": 200
+    },
+    {
+     "s": "3.1",
+     "p": "/morph/icons/icon-192.png",
+     "status": 200
+    },
+    {
+     "s": "3.1",
+     "p": "/morph/icons/icon-512.png",
+     "status": 200
+    },
+    {
+     "s": "3.1",
+     "p": "/morph/icons/icon-maskable-512.png",
+     "status": 200
+    },
+    {
+     "s": "3.1",
+     "p": "/morph/manifest.webmanifest",
+     "status": 200
+    }
+   ],
+   "events": [
+    {
+     "s": "-11.0",
+     "kind": "navigated",
+     "v": "http://127.0.0.1:4197/morph/"
+    },
+    {
+     "s": "-0.0",
+     "kind": "navigated",
+     "v": "about:blank"
+    },
+    {
+     "s": "0.0",
+     "kind": "open",
+     "v": "first open after promotion"
+    },
+    {
+     "s": "0.0",
+     "kind": "navigated",
+     "v": "http://127.0.0.1:4197/morph/"
+    },
+    {
+     "s": "14.8",
+     "kind": "open",
+     "v": "second open"
+    },
+    {
+     "s": "22.3",
+     "kind": "navigated",
+     "v": "http://127.0.0.1:4197/morph/"
+    }
+   ]
+  }
+ ]
+}
