@@ -95,11 +95,16 @@ export class EngineRenderer implements WorldRenderer {
   profile = false;
   phases: Record<string, number> = {};
   private syncPx = new Uint8Array(4);
+  /** Debug build: bytes sent to the GPU this frame (textures, instances), and GPU timer queries per phase. */
+  dbgUpBytes = 0;
+  dbgPhysUp = false;
+  gpuT: GpuTimer | null = null;
   /** Ablation switches for profiling: 'surface', 'micro', 'particles', 'bloom'. */
   skip = new Set<string>();
   /** 1x1 RGBA8 target read back to wait for the GPU (the HDR targets are float, which an RGBA8 read cannot read). */
   private syncFb: WebGLFramebuffer | null = null;
   private mark(name: string, t: number): number {
+    if (this.gpuT) this.gpuT.lap(name);
     if (!this.profile) return t;
     // readPixels blocks until the GPU has finished all queued work (gl.finish does not in Chromium). v7: read from a
     // dedicated RGBA8 target; reading RGBA8 from the float scene and cache targets was an error that did not wait, so
@@ -798,6 +803,9 @@ export class EngineRenderer implements WorldRenderer {
     const gl = this.gl;
     if (this.lost || gl.isContextLost()) return;
     const t0 = performance.now();
+    this.gpuT?.frameStart();
+    this.dbgUpBytes = 0;
+    this.dbgPhysUp = false;
     let tp = this.mark('pre', t0);
     this.applyQuality();
     const lvl = this.level;
@@ -823,6 +831,7 @@ export class EngineRenderer implements WorldRenderer {
         gl.bindTexture(gl.TEXTURE_2D, this.texFlow);
         gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.gw, this.gh, gl.RGBA, gl.UNSIGNED_BYTE, this.dyn6.flow);
         this.physZero = this.dyn6.idle;
+        this.dbgPhysUp = true;
       }
       this.physMs = this.physMs * 0.9 + (performance.now() - tq) * 0.1;
     }
@@ -848,6 +857,9 @@ export class EngineRenderer implements WorldRenderer {
       }
       if (!this.cacheValid || jumped) { cacheAll = true; cacheSome = true; }
       if (!this.texValid || jumped) { chg.field = chg.attr = chg.cls = chg.dyn = chg.occ = true; }
+      // debug switches: turn one v7 saving off (the diff still runs, so switching back is seamless)
+      if (this.off7.has('tiles')) { cacheAll = true; cacheSome = true; }
+      if (this.off7.has('uploads')) { chg.field = chg.attr = chg.cls = chg.dyn = chg.phys = chg.occ = true; }
     }
     gl.activeTexture(gl.TEXTURE0);
     let skipped = 0;
@@ -883,12 +895,24 @@ export class EngineRenderer implements WorldRenderer {
       } else skipped++;
     }
     this.uploadsSkipped = skipped;
+    {
+      const n = this.gw * this.gh;
+      let b = 0;
+      if (chg.field) b += n * (this.fieldHalf ? 16 : 4);
+      if (chg.attr) b += n * 4;
+      if (chg.cls) b += n * 4;
+      if (chg.dyn) b += n * 8;
+      if (nano && chg.occ) b += n;
+      if (this.dbgPhysUp) b += n * 8;
+      this.dbgUpBytes = b;
+    }
     if (this.v7) { this.keep7(nano); this.texValid = true; }
     let nInst = 0;
     if (nano) {
       nInst = this.packInstances(w);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.instBuf);
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.instU8, 0, nInst * 20);
+      this.dbgUpBytes += nInst * 20;
     }
     this.instCount = nInst;
     this.shards.step(sec, w.params.gx, w.params.gy, 14, 1.2);
@@ -1155,6 +1179,7 @@ export class EngineRenderer implements WorldRenderer {
     }
     gl.bindVertexArray(null);
     tp = this.mark('post', tp);
+    this.gpuT?.frameEnd();
     this.drawCalls = draws;
     this.tris = Math.round(tris);
     this.frameMs = performance.now() - t0;
@@ -1252,5 +1277,86 @@ export class EngineRenderer implements WorldRenderer {
     this.onLost = null;
     this.onRestored = null;
     this.gl.getExtension('WEBGL_lose_context')?.loseContext();
+  }
+}
+
+/**
+ * Debug build: GPU time per render phase with EXT_disjoint_timer_query_webgl2 (one TIME_ELAPSED query per phase,
+ * read back a few frames later). Returns null where the extension is missing (iOS Safari does not expose it).
+ */
+export class GpuTimer {
+  private ext: { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number };
+  private open: { name: string; q: WebGLQuery } | null = null;
+  private frame: { name: string; q: WebGLQuery }[] = [];
+  private pending: { name: string; q: WebGLQuery }[][] = [];
+  private free: WebGLQuery[] = [];
+  /** Smoothed GPU ms per phase, and per frame. */
+  ms: Record<string, number> = {};
+  total = 0;
+  frames = 0;
+  disjoint = 0;
+  /** Plain sum and count of whole-frame GPU times since the last window reset (for a measured window). */
+  winSum = 0;
+  winN = 0;
+  resetWindow(): void { this.winSum = 0; this.winN = 0; }
+  static create(gl: WebGL2RenderingContext): GpuTimer | null {
+    const ext = gl.getExtension('EXT_disjoint_timer_query_webgl2') as { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null;
+    return ext ? new GpuTimer(gl, ext) : null;
+  }
+  private constructor(private gl: WebGL2RenderingContext, ext: { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number }) {
+    this.ext = ext;
+  }
+  private q(): WebGLQuery { return this.free.pop() ?? this.gl.createQuery()!; }
+  frameStart(): void {
+    this.poll();
+    this.frame = [];
+    this.begin('pre');
+  }
+  private begin(name: string): void {
+    if (this.pending.length > 6) { this.open = null; return; } // results lagging: skip this frame
+    const q = this.q();
+    this.gl.beginQuery(this.ext.TIME_ELAPSED_EXT, q);
+    this.open = { name, q };
+  }
+  /** Ends the running phase (named by the mark that closes it) and starts the next one. */
+  lap(name: string): void {
+    if (!this.open) return;
+    this.gl.endQuery(this.ext.TIME_ELAPSED_EXT);
+    this.frame.push({ name, q: this.open.q });
+    this.begin('next');
+  }
+  frameEnd(): void {
+    if (this.open) {
+      this.gl.endQuery(this.ext.TIME_ELAPSED_EXT);
+      this.frame.push({ name: 'tail', q: this.open.q });
+      this.open = null;
+    }
+    if (this.frame.length) this.pending.push(this.frame);
+    this.frame = [];
+  }
+  private poll(): void {
+    const gl = this.gl;
+    while (this.pending.length) {
+      const f = this.pending[0];
+      if (!gl.getQueryParameter(f[f.length - 1].q, gl.QUERY_RESULT_AVAILABLE)) break;
+      this.pending.shift();
+      const dis = gl.getParameter(this.ext.GPU_DISJOINT_EXT) as boolean;
+      if (dis) this.disjoint++;
+      const sums: Record<string, number> = {};
+      let tot = 0;
+      for (const { name, q } of f) {
+        const ns = gl.getQueryParameter(q, gl.QUERY_RESULT) as number;
+        this.free.push(q);
+        if (dis) continue;
+        sums[name] = (sums[name] ?? 0) + ns / 1e6;
+        tot += ns / 1e6;
+      }
+      if (dis) continue;
+      for (const k of Object.keys(sums)) this.ms[k] = (this.ms[k] ?? sums[k]) * 0.9 + sums[k] * 0.1;
+      this.total = this.frames ? this.total * 0.9 + tot * 0.1 : tot;
+      this.frames++;
+      this.winSum += tot;
+      this.winN++;
+    }
   }
 }

@@ -1,0 +1,6 @@
+crystal-garden       adapter 6.71 ms = cell loop 1.77 + closeGaps 4.91 + deform 0.03
+healing-bridge       adapter 6.25 ms = cell loop 1.65 + closeGaps 4.56 + deform 0.03
+fire-lattice         adapter 5.59 ms = cell loop 1.65 + closeGaps 3.90 + deform 0.04
+replicator-soup      adapter 7.12 ms = cell loop 1.82 + closeGaps 5.25 + deform 0.05
+avalanche            adapter 6.20 ms = cell loop 1.55 + closeGaps 4.61 + deform 0.04
+selection-pressure   adapter 7.29 ms = cell loop 1.91 + closeGaps 5.33 + deform 0.05
