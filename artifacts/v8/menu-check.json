@@ -1,0 +1,89 @@
+{
+ "results": [
+  {
+   "name": "fresh start: all four v8 effects on at default strengths",
+   "ok": true,
+   "info": {
+    "fx": 15,
+    "s": [
+     1,
+     1,
+     1,
+     0.7
+    ],
+    "env": true
+   }
+  },
+  {
+   "name": "switching all four off gives fx8 = 0 (v7 shaders)",
+   "ok": true,
+   "info": {
+    "fx": 0,
+    "s": [
+     1,
+     1,
+     1,
+     0.7
+    ],
+    "env": true
+   }
+  },
+  {
+   "name": "sliders are disabled while their effect is off",
+   "ok": true
+  },
+  {
+   "name": "studio + plate on with sliders 130% and 40%",
+   "ok": true,
+   "info": {
+    "fx": 9,
+    "s": [
+     1.3,
+     1,
+     1,
+     0.4
+    ],
+    "env": true
+   }
+  },
+  {
+   "name": "labels show strength or off",
+   "ok": true,
+   "info": [
+    "130%",
+    "off",
+    "40%"
+   ]
+  },
+  {
+   "name": "settings persist across a reload",
+   "ok": true,
+   "info": {
+    "fx": 9,
+    "s": [
+     1.3,
+     1,
+     1,
+     0.4
+    ],
+    "env": true
+   }
+  },
+  {
+   "name": "context loss and restore with v8 effects on: engine back, studio cube rebuilt",
+   "ok": true,
+   "info": {
+    "lost": false,
+    "env": true,
+    "fx": 9,
+    "kind": "engine"
+   }
+  },
+  {
+   "name": "no page errors",
+   "ok": true,
+   "info": []
+  }
+ ],
+ "errors": []
+}

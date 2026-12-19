@@ -1,0 +1,34 @@
+# MORPH v8.0.0-exp.1 — qualification record (Dec 19 2026)
+
+Preview: https://error404aaron.github.io/morph/v8/ (own worker, cache family morph-v8-). /morph/ (v7.0.4-exp.2) unchanged.
+Labels: EMU emulation (SwiftShader / WebKitGTK, relative only) · OWNER-DEVICE iPhone 16e, owner-reported.
+
+## What v8.0.0-exp.1 is
+v7.0.4-exp.2 plus four rendering effects, each with a switch and a strength slider (Menu > v8 rendering):
+- Studio lighting (0-150%, default 100): HDR studio environment (key softbox, panelled overhead softbox, rim strip,
+  cyclorama, floor bounce) baked once into a 128 px RGBM cube with one mip per roughness; multiple-scattering energy
+  compensation; specular occlusion; lit backdrop.
+- Tone and colour (0-100%, default 100): Khronos PBR Neutral tone map with a gentle contrast curve, blended with v7's ACES.
+- Soft bloom (0-200%, default 100): smaller core, wider halo.
+- Mirror plate (0-100%, default 70): a clear lacquer on the plate with a sharp reflection of the studio.
+All four off compiles no v8 shader code: the image is v7's exactly. Settings persist (localStorage morph.v8.fx).
+Benchmark (Menu > Run) now reports v7 High, v8 High and v8 Auto per scene. ?debug overlay kept; it names the effects.
+Not included (Aaron picked "A plus C's plate"): crystal colour flashes, wet coat, haze/light shafts (kept in code, off).
+
+## Results (EMU)
+- Exactness: all effects off vs the v7 candidate build, frozen frames, 6 scenes x 4 levels: 24/24 identical image and
+  cache (scripts/v8-xbuild.mjs, artifacts/v8/xbuild.json).
+- Unit 65/65 (2 new: no v8 code when all off). Chromium e2e 31/31 and WebKit e2e 15/15 (effects on by default).
+- Menu check 8/8 (switches, sliders, persistence, context loss rebuilds the studio cube): artifacts/v8/menu-check.json.
+- Coexistence 13/13 with /morph/, /morph/v7-ebr/, /morph/v7/, /morph/v6/ installed, online and offline: artifacts/v8/coexist-v8.json.
+- Frame cost, frozen High frame, draw + readback median of 5 (noise about +-7%): v8 defaults vs v7 -3% to +6% across the six
+  scenes (artifacts/v8/preview1/shots.json). Prototype history: first analytic studio was +15-29%; baking it fixed that.
+- Frames: artifacts/v8/preview1 (v7 vs v8, six scenes); prototypes artifacts/v8/proto-r1.
+
+## iPhone 16e checklist (owner, normal Safari)
+1. Open /morph/v8/, wait for "Offline cache ready", reload once.
+2. Look: compare a few scenes with Menu > v8 rendering switched all off (that is v7) and all on.
+3. Sliders: move each; the change should show at once (studio strength takes a frame).
+4. Menu > Run > Benchmark: send the text (v7 High vs v8 High vs v8 Auto per scene).
+5. FPS bands (yours): 55-60 continue graphics, 45-54 minor optimisation, 30-44 engine optimisation, under 30 significant.
+6. Offline: airplane mode, reopen /morph/v8/ and /morph/.

@@ -1,0 +1,173 @@
+{
+  "note": "SwiftShader frozen frames. drawMs = CPU wall time of one draw incl. readback-free GPU sync via readFrame; relative only.",
+  "rows": [
+    {
+      "exp": "crystal-garden",
+      "name": "v7",
+      "fx": 0,
+      "strengths": [
+        1,
+        1,
+        1,
+        0.7
+      ],
+      "w": 780,
+      "h": 1688,
+      "medianDrawMs": 1274.9
+    },
+    {
+      "exp": "crystal-garden",
+      "name": "v8",
+      "fx": 15,
+      "strengths": [
+        1,
+        1,
+        1,
+        0.7
+      ],
+      "w": 780,
+      "h": 1688,
+      "medianDrawMs": 1236.5
+    },
+    {
+      "exp": "healing-bridge",
+      "name": "v7",
+      "fx": 0,
+      "strengths": [
+        1,
+        1,
+        1,
+        0.7
+      ],
+      "w": 780,
+      "h": 1688,
+      "medianDrawMs": 1651
+    },
+    {
+      "exp": "healing-bridge",
+      "name": "v8",
+      "fx": 15,
+      "strengths": [
+        1,
+        1,
+        1,
+        0.7
+      ],
+      "w": 780,
+      "h": 1688,
+      "medianDrawMs": 1687.8
+    },
+    {
+      "exp": "fire-lattice",
+      "name": "v7",
+      "fx": 0,
+      "strengths": [
+        1,
+        1,
+        1,
+        0.7
+      ],
+      "w": 780,
+      "h": 1688,
+      "medianDrawMs": 2030.6
+    },
+    {
+      "exp": "fire-lattice",
+      "name": "v8",
+      "fx": 15,
+      "strengths": [
+        1,
+        1,
+        1,
+        0.7
+      ],
+      "w": 780,
+      "h": 1688,
+      "medianDrawMs": 2156.1
+    },
+    {
+      "exp": "replicator-soup",
+      "name": "v7",
+      "fx": 0,
+      "strengths": [
+        1,
+        1,
+        1,
+        0.7
+      ],
+      "w": 780,
+      "h": 1688,
+      "medianDrawMs": 1553.1
+    },
+    {
+      "exp": "replicator-soup",
+      "name": "v8",
+      "fx": 15,
+      "strengths": [
+        1,
+        1,
+        1,
+        0.7
+      ],
+      "w": 780,
+      "h": 1688,
+      "medianDrawMs": 1594.8
+    },
+    {
+      "exp": "avalanche",
+      "name": "v7",
+      "fx": 0,
+      "strengths": [
+        1,
+        1,
+        1,
+        0.7
+      ],
+      "w": 780,
+      "h": 1688,
+      "medianDrawMs": 1147.7
+    },
+    {
+      "exp": "avalanche",
+      "name": "v8",
+      "fx": 15,
+      "strengths": [
+        1,
+        1,
+        1,
+        0.7
+      ],
+      "w": 780,
+      "h": 1688,
+      "medianDrawMs": 1135.4
+    },
+    {
+      "exp": "selection-pressure",
+      "name": "v7",
+      "fx": 0,
+      "strengths": [
+        1,
+        1,
+        1,
+        0.7
+      ],
+      "w": 780,
+      "h": 1688,
+      "medianDrawMs": 1662.6
+    },
+    {
+      "exp": "selection-pressure",
+      "name": "v8",
+      "fx": 15,
+      "strengths": [
+        1,
+        1,
+        1,
+        0.7
+      ],
+      "w": 780,
+      "h": 1688,
+      "medianDrawMs": 1690.3
+    }
+  ]
+}

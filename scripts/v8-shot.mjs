@@ -37,7 +37,7 @@ for (const exp of (process.env.EXPS || 'crystal-garden,healing-bridge,fire-latti
     const d = await page.evaluate(async ([fx, st]) => {
       const m = window.__morph, r = m.renderer, w = m.engine.world, now = 1000;
       r.skip.add('particles');
-      r.fx8 = fx; r.s8.set(st); r.time = 0;
+      r.fx8 = fx; r.s8?.set(st); r.time = 0;
       r.draw(w, now, 0); r.readFrame();
       const vsU = r.vs.update, phU = r.dyn6?.update;
       r.vs.update = () => false; if (r.dyn6) r.dyn6.update = () => {};
