@@ -1,12 +1,13 @@
 # MORPH v7 release manifest (frozen Dec 19 2026)
 
-Status: software qualification complete (EMU). Physical acceptance pending (owner, iPhone 16e). Production promotion HOLD.
+Status: physical acceptance passed (owner-reported, Dec 19 19:30 UTC). **Promoted to /morph/ on Dec 19 19:31 UTC (gh-pages da351fa).** Rollback: revert da351fa.
 Acceptance candidate (frozen by owner, Dec 19 18:20 UTC): **v7.0.4-exp.2** at /morph/v7-ebr/.
 
-## Live site (gh-pages 0254aee)
+## Live site (gh-pages da351fa)
 | Path | Build | Source | Cache family (service worker) | File tree hash* |
 |---|---|---|---|---|
-| /morph/ (production) | v6.0.0-rc.1 | v6 87f12d9 (code = origin/v6 20e1067) | morph-main-7bf7dd611064 | 8d7b393720fa15da |
+| /morph/ (production since Dec 19 19:31 UTC) | v7.0.4-exp.2 | release/v7.0.4-exp.2 253f831 | morph-main-8943ffb492a4 | (root rebuilt) |
+| previous production (rollback target) | v6.0.0-rc.1 | v6 87f12d9 (code = origin/v6 20e1067) | morph-main-7bf7dd611064 | 8d7b393720fa15da |
 | /morph/v7/ | v7.0.0-rc.1 (RC) | v7 ab5c1a8 | morph-v7-a8a3eb627fc6 | b654a24d0ac16c60 |
 | /morph/v7-debug/ | v7.0.0-rc.1+debug | v7-debug f2365b7 | morph-v7dbg-06046570502b | d0c7155e830c37f9 |
 | /morph/v7-fix/ | v7.0.1-rc.1 (Fix A) | v7-fix a5f489b | morph-v7fix-991cb825081b | 528cf5a4d6f0d2fc |

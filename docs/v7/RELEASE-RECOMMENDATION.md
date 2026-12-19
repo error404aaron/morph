@@ -17,7 +17,10 @@ Software qualification: unit 63/63 on six branches, v6 vs v7 image 24/24, replay
 ## Recommendation
 Promote v7.0.4-exp.2 to /morph/, subject to the owner's explicit yes.
 
-## Prepared change (not pushed)
+## Promotion (done)
+Owner said "Promote" Dec 19 19:31 UTC. gh-pages da351fa pushed as a fast-forward from 0254aee (no force), root files only. Live check (cloud browser): /morph/sw.js PREFIX morph-main-, VERSION 8943ffb492a4; /morph/ loads and resumes its save; /morph/v7-b2a/sw.js unchanged (morph-v7b2a-7681f7257b5c).
+
+## Prepared change
 - Build: 253f831 with MORPH_CACHE_PREFIX=morph-main- (worker VERSION 8943ffb492a4).
 - gh-pages local commit da351fa on top of 0254aee: root files only (index.html, assets/, sw.js changed); 0 files under any preview folder.
 - On push: devices show v6 on the first open (offline copy) and v7 on the next; saves carry over (rehearsed).
