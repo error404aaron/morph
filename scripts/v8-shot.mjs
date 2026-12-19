@@ -1,0 +1,58 @@
+// v8 look prototypes: identical frozen frames per experiment and look (SwiftShader, relative only).
+// Usage: node scripts/v8-shot.mjs <dist> <outdir> [looks=0,1,2,3] ; env EXPS, Q (quality index, default 2), TICKS
+import { chromium } from '@playwright/test';
+import sc from '@sparticuz/chromium';
+import { createServer } from 'node:http';
+import { readFileSync, existsSync, statSync, writeFileSync, mkdirSync } from 'node:fs';
+import { join, extname, resolve } from 'node:path';
+const DIR = resolve(process.argv[2]); const OUT = resolve(process.argv[3]); const LOOKS = (process.argv[4] || '0,1,2,3').split(',').map(Number);
+const PORT = Number(process.env.PORT || 4381);
+mkdirSync(OUT, { recursive: true });
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
+const srv = createServer((req, res) => {
+  let f = join(DIR, decodeURIComponent(new URL(req.url, 'http://x').pathname));
+  if (existsSync(f) && statSync(f).isDirectory()) f = join(f, 'index.html');
+  if (!f.startsWith(DIR) || !existsSync(f)) return res.writeHead(404).end();
+  res.writeHead(200, { 'content-type': TYPES[extname(f)] ?? 'application/octet-stream' }); res.end(readFileSync(f));
+});
+await new Promise((r) => srv.listen(PORT, '127.0.0.1', r));
+const browser = await chromium.launch({ executablePath: await sc.executablePath(), args: sc.args });
+const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
+const page = await ctx.newPage();
+page.on('pageerror', (e) => console.log('pageerror', e.message));
+page.on('console', (m) => { if (m.type() === 'error' || /shader|compile/i.test(m.text())) console.log('console', m.text().slice(0, 2000)); });
+await page.goto(`http://127.0.0.1:${PORT}/?renderer=engine`);
+await page.waitForFunction(() => window.__morph && window.__morph.debug().tick > 5, null, { timeout: 120000 });
+const frames = (n) => page.evaluate((n) => new Promise((res) => { let k = 0; const f = () => (++k < n ? requestAnimationFrame(f) : res()); requestAnimationFrame(f); }), n);
+const meta = { note: 'SwiftShader frozen frames. drawMs = CPU wall time of one draw incl. readback-free GPU sync via readFrame; relative only.', rows: [] };
+const TICKS = Number(process.env.TICKS || 600);
+for (const exp of (process.env.EXPS || 'crystal-garden,healing-bridge,fire-lattice,replicator-soup,avalanche,selection-pressure').split(',')) {
+  await page.evaluate(([exp, q, T]) => {
+    const m = window.__morph; m.loadExperiment(exp, 1); m.playing = false; for (let i = 0; i < T; i++) m.engine.tick();
+    m.syncControls(); m.setQuality(q); const r = m.renderer; r.v7 = true; r.off7.add('ebr'); r.snap?.(); r.view.camera.reset(true);
+  }, [exp, Number(process.env.Q || 2), TICKS]);
+  await frames(30);
+  for (const look of LOOKS) {
+    const d = await page.evaluate(async (look) => {
+      const m = window.__morph, r = m.renderer, w = m.engine.world, now = 1000;
+      r.skip.add('particles');
+      r.look8 = look; r.time = 0;
+      r.draw(w, now, 0); r.readFrame();
+      const vsU = r.vs.update, phU = r.dyn6?.update;
+      r.vs.update = () => false; if (r.dyn6) r.dyn6.update = () => {};
+      r.invalidate7?.(); r.draw(w, now, 0); r.readFrame();
+      const ts = [];
+      for (let k = 0; k < 5; k++) { const t0 = performance.now(); r.draw(w, now, 0); r.readFrame(); ts.push(performance.now() - t0); }
+      const px = r.readFrame();
+      r.vs.update = vsU; if (r.dyn6) r.dyn6.update = phU; r.skip.delete('particles');
+      ts.sort((a, b) => a - b);
+      let bin = ''; for (let i = 0; i < px.length; i += 0x8000) bin += String.fromCharCode.apply(null, px.subarray(i, i + 0x8000));
+      return { w: r.canvas.width, h: r.canvas.height, ms: ts[2], b64: btoa(bin) };
+    }, look);
+    writeFileSync(join(OUT, `${exp}-L${look}.rgba`), Buffer.from(d.b64, 'base64'));
+    meta.rows.push({ exp, look, w: d.w, h: d.h, medianDrawMs: +d.ms.toFixed(1) });
+    console.log(exp, 'look', look, d.w + 'x' + d.h, d.ms.toFixed(1), 'ms');
+  }
+}
+writeFileSync(join(OUT, 'shots.json'), JSON.stringify(meta, null, 2));
+await browser.close(); srv.close();

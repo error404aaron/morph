@@ -170,6 +170,9 @@ export class EngineRenderer implements WorldRenderer {
   private uploadsSkipped = 0;
   /** Test hook: v7 sub-features to turn off ('cull', 'order', 'shellrows') when bisecting image differences. */
   readonly off7 = new Set<string>();
+  /** v8 look: 0 = the v7 image exactly (no V8 define); 1..3 = v8 rendering prototypes A/B/C. */
+  look8 = 0;
+  private look8Built = 0;
   /** v7 diagnostics: cells whose cache inputs changed last frame, by cause, and whether the cache was redrawn whole. */
   readonly why7 = { field: 0, cls: 0, dyn: 0, phys: 0, occ: 0, shell: 0, touch: 0, full: 0, tiles: 0, b2a: 0, ebr: 0 };
   /** EBR: scene resolution used on busy frames, relative to the level's full resolution. */
@@ -364,11 +367,12 @@ export class EngineRenderer implements WorldRenderer {
     this.dynBuilt = dy;
     this.v7Built = this.v7;
     this.v7Shader = this.v7 && !this.off7.has('shader');
+    this.look8Built = this.look8;
     this.cacheValid = false;
     this.texValid = false;
     // v6 dynamics compile in with one define, so with them off the shaders are the v5 shaders exactly; the v7
     // performance path is one more define, so with it off the shaders are the v6 shaders exactly
-    const defs = (dy ? '#define DYN 1\n' : '') + (this.v7Shader ? '#define V7 1\n' : '');
+    const defs = (dy ? '#define DYN 1\n' : '') + (this.v7Shader ? '#define V7 1\n' : '') + (this.look8 > 0 ? `#define V8 ${this.look8}\n` : '');
     const D = (src: string) => (defs ? src.replace('precision highp sampler2D;\n', 'precision highp sampler2D;\n' + defs) : src);
     // v7: compiled sets are kept (a few), so switching the v6/v7 path or dynamics back and forth does not recompile
     const key = `${st}|${c}|${this.direct}|${defs}`;
@@ -384,13 +388,13 @@ export class EngineRenderer implements WorldRenderer {
       cache: program(gl, CACHE_VS, D(cacheFS(st)), 'cache'),
       ...(c && st === 3 ? { shell: program(gl, D(SHELL_VS), D(SHELL_FS), 'shell') } : {}),
       nano: program(gl, D(NANO_VS), D(NANO_FS), 'nano'),
-      spark: program(gl, PART_VS, SPARK_FS, 'spark'),
-      shard: program(gl, PART_VS, SHARD_FS, 'shard'),
-      bg: program(gl, QUAD_VS, BG_FS, 'bg'),
-      bgFar: program(gl, BG_VS, BG_FS, 'bg-far'),
-      bright: program(gl, QUAD_VS, BRIGHT_FS, 'bright'),
-      blur: program(gl, QUAD_VS, BLUR_FS, 'blur'),
-      comp: program(gl, QUAD_VS, COMPOSITE_FS, 'composite'),
+      spark: program(gl, PART_VS, D(SPARK_FS), 'spark'),
+      shard: program(gl, PART_VS, D(SHARD_FS), 'shard'),
+      bg: program(gl, QUAD_VS, D(BG_FS), 'bg'),
+      bgFar: program(gl, BG_VS, D(BG_FS), 'bg-far'),
+      bright: program(gl, QUAD_VS, D(BRIGHT_FS), 'bright'),
+      blur: program(gl, QUAD_VS, D(BLUR_FS), 'blur'),
+      comp: program(gl, QUAD_VS, D(COMPOSITE_FS), 'composite'),
     };
     this.progSets.set(key, this.P);
   }
@@ -834,7 +838,7 @@ export class EngineRenderer implements WorldRenderer {
     const jumped = this.vs.update(w, Math.min(dt, 100));
     if (jumped) { this.shards.clear(); this.sparks.clear(); } else this.spawnEvents(w);
     if (this.quality.fine !== this.v7) { this.quality.fine = this.v7; this.quality.scaleIdx = 0; }
-    if (this.physOn !== this.dynBuilt || this.v7 !== this.v7Built || (this.v7 && !this.off7.has('shader')) !== this.v7Shader) this.buildPrograms();
+    if (this.physOn !== this.dynBuilt || this.v7 !== this.v7Built || (this.v7 && !this.off7.has('shader')) !== this.v7Shader || this.look8 !== this.look8Built) this.buildPrograms();
     if (this.physOn) {
       const tq = performance.now();
       this.dyn6.update(w, this.vs, Math.min(dt, 100), jumped, this.vs.touch);
@@ -1199,6 +1203,14 @@ export class EngineRenderer implements WorldRenderer {
       gl.uniform1f(c.u.u_bloom, useBloom ? this.style.bloom : 0);
       gl.uniform1f(c.u.u_exposure, this.style.exposure);
       gl.uniform4f(c.u.u_sub, sw / tgt.w, sh / tgt.h, (sw - 0.5) / tgt.w, (sh - 0.5) / tgt.h);
+      if (this.look8 === 2) {
+        // v8 B: where the key light sits on screen (projected far along its direction from the plate centre)
+        const L = this.style.light.dir, K = 400, m = v.viewProj;
+        const px = this.gw / 2 + L[0] * K, py = -this.gh / 2 + L[1] * K, pz = L[2] * K;
+        const X = m[0] * px + m[4] * py + m[8] * pz + m[12], Y = m[1] * px + m[5] * py + m[9] * pz + m[13], W = m[3] * px + m[7] * py + m[11] * pz + m[15];
+        if (W > 1e-3) gl.uniform3f(c.u.u_sun, (X / W) * 0.5 + 0.5, (Y / W) * 0.5 + 0.5, 1);
+        else gl.uniform3f(c.u.u_sun, 0.5, 1.5, 0.5);
+      }
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       if (b1) gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH]);
       draws++;

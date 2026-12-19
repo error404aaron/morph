@@ -1,0 +1,173 @@
+{
+  "note": "SwiftShader frozen frames. drawMs = CPU wall time of one draw incl. readback-free GPU sync via readFrame; relative only.",
+  "rows": [
+    {
+      "exp": "crystal-garden",
+      "look": 0,
+      "w": 780,
+      "h": 1688,
+      "medianDrawMs": 1344.3
+    },
+    {
+      "exp": "crystal-garden",
+      "look": 1,
+      "w": 780,
+      "h": 1688,
+      "medianDrawMs": 1738.9
+    },
+    {
+      "exp": "crystal-garden",
+      "look": 2,
+      "w": 780,
+      "h": 1688,
+      "medianDrawMs": 1660.2
+    },
+    {
+      "exp": "crystal-garden",
+      "look": 3,
+      "w": 780,
+      "h": 1688,
+      "medianDrawMs": 1855.2
+    },
+    {
+      "exp": "healing-bridge",
+      "look": 0,
+      "w": 780,
+      "h": 1688,
+      "medianDrawMs": 1747.5
+    },
+    {
+      "exp": "healing-bridge",
+      "look": 1,
+      "w": 780,
+      "h": 1688,
+      "medianDrawMs": 2039.9
+    },
+    {
+      "exp": "healing-bridge",
+      "look": 2,
+      "w": 780,
+      "h": 1688,
+      "medianDrawMs": 2155.4
+    },
+    {
+      "exp": "healing-bridge",
+      "look": 3,
+      "w": 780,
+      "h": 1688,
+      "medianDrawMs": 2415.3
+    },
+    {
+      "exp": "fire-lattice",
+      "look": 0,
+      "w": 780,
+      "h": 1688,
+      "medianDrawMs": 2180
+    },
+    {
+      "exp": "fire-lattice",
+      "look": 1,
+      "w": 780,
+      "h": 1688,
+      "medianDrawMs": 2563.8
+    },
+    {
+      "exp": "fire-lattice",
+      "look": 2,
+      "w": 780,
+      "h": 1688,
+      "medianDrawMs": 2704.2
+    },
+    {
+      "exp": "fire-lattice",
+      "look": 3,
+      "w": 780,
+      "h": 1688,
+      "medianDrawMs": 2841.5
+    },
+    {
+      "exp": "replicator-soup",
+      "look": 0,
+      "w": 780,
+      "h": 1688,
+      "medianDrawMs": 1635.6
+    },
+    {
+      "exp": "replicator-soup",
+      "look": 1,
+      "w": 780,
+      "h": 1688,
+      "medianDrawMs": 1892
+    },
+    {
+      "exp": "replicator-soup",
+      "look": 2,
+      "w": 780,
+      "h": 1688,
+      "medianDrawMs": 1941.4
+    },
+    {
+      "exp": "replicator-soup",
+      "look": 3,
+      "w": 780,
+      "h": 1688,
+      "medianDrawMs": 2106.8
+    },
+    {
+      "exp": "avalanche",
+      "look": 0,
+      "w": 780,
+      "h": 1688,
+      "medianDrawMs": 1217.9
+    },
+    {
+      "exp": "avalanche",
+      "look": 1,
+      "w": 780,
+      "h": 1688,
+      "medianDrawMs": 1459.7
+    },
+    {
+      "exp": "avalanche",
+      "look": 2,
+      "w": 780,
+      "h": 1688,
+      "medianDrawMs": 1561.8
+    },
+    {
+      "exp": "avalanche",
+      "look": 3,
+      "w": 780,
+      "h": 1688,
+      "medianDrawMs": 1682.5
+    },
+    {
+      "exp": "selection-pressure",
+      "look": 0,
+      "w": 780,
+      "h": 1688,
+      "medianDrawMs": 1674.9
+    },
+    {
+      "exp": "selection-pressure",
+      "look": 1,
+      "w": 780,
+      "h": 1688,
+      "medianDrawMs": 1929.2
+    },
+    {
+      "exp": "selection-pressure",
+      "look": 2,
+      "w": 780,
+      "h": 1688,
+      "medianDrawMs": 2117.3
+    },
+    {
+      "exp": "selection-pressure",
+      "look": 3,
+      "w": 780,
+      "h": 1688,
+      "medianDrawMs": 2308.9
+    }
+  ]
+}

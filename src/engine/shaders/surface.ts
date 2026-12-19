@@ -100,6 +100,9 @@ vec3 plateColor(vec2 g, vec3 V, float sh, float ao) {
 #else
   float br = vnoise(vec2(g.x * 0.35, g.y * 9.0)) * 0.6 + vnoise(vec2(g.x * 1.7, g.y * 31.0)) * 0.4;
   float rough = clamp(u_plate.z + (br - 0.5) * 0.1, 0.05, 1.0);
+#if defined(V8) && V8 == 3
+  rough = max(rough * 0.5, 0.06); // C: polished plate, reflects the studio
+#endif
   vec3 alb = vec3(u_plate.x) * (0.92 + br * 0.16);
   vec3 col = pbr(vec3(0.0, 0.0, 1.0), V, alb, u_plate.y, rough, sh, ao) * u_plate.w;
   return col * exp(-far * 0.045) * mix(0.4, 1.0, ins);
@@ -298,6 +301,9 @@ vec3 shadeCrystalV5(vec2 g, vec3 N, vec3 V, float h, vec3 alb, float sh, float a
   // the stone's own colour glows deeper where it is thick (light trapped by total internal reflection)
   trans += alb * alb * smoothstep(0.5, 3.0, depth) * 0.35;
   vec3 m = mix(trans, refl, Fr);
+#if defined(V8) && V8 == 3
+  m += crystalFire8(N, V, g) * u_detail;
+#endif
   float facetId = hash12(floor(vec2(atan(N.y, N.x) * 3.0, length(N.xy) * 4.0)) + floor(g * 0.5));
   float spark = pow(max(dot(R, normalize(u_lightDir + vec3(0.0, 0.0, 0.3))), 0.0), 80.0) * step(0.55, facetId);
   float twinkle = 0.55 + 0.45 * sin(u_time * 5.0 + facetId * 40.0);
@@ -426,7 +432,7 @@ vec3 finishCol(vec3 col, vec2 g, vec4 F) {
     col = ramp * (0.35 + 1.6 * clamp(lum, 0.0, 1.0)) * inside(g);
   }
 #ifdef DIRECT
-  col = toSRGB(aces(col * 1.1));
+  col = DISPLAY(col * 1.1);
 #endif
   return col;
 }
@@ -622,6 +628,9 @@ void main() {
       float spark = pow(max(dot(reflect(-V, N), normalize(u_lightDir + vec3(0.0, 0.0, 0.3))), 0.0), 60.0) * step(0.55, facetId);
       m += alb * (0.18 + 0.5 * pow(1.0 - NoV, 3.0)) * wCrystal;
       m += vec3(1.0) * spark * 3.0 * wCrystal * u_detail;
+#if defined(V8) && V8 == 3
+      m += crystalFire8(N, V, g) * wCrystal * u_detail;
+#endif
     }
     m += emitC * (0.5 + 0.5 * sin(u_time * 3.0 + g.x * 0.3));
     if (wRepl > 0.05) m += alb * energy * 0.6 * wRepl * (0.6 + 0.4 * sin(u_time * 4.0 + g.y * 0.4));

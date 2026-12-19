@@ -217,6 +217,59 @@ float vnoise(vec2 p) {
   return mix(mix(hash12(i), hash12(i + vec2(1, 0)), u.x), mix(hash12(i + vec2(0, 1)), hash12(i + vec2(1, 1)), u.x), u.y);
 }
 
+#ifdef V8
+// v8 studio: an HDR environment built like a photo studio. A large key softbox on the light's side, an
+// overhead ceiling softbox split into panels (flat metal shows its structure, so faces read as polished),
+// a cool rim strip opposite the key, a graded cyclorama with a soft horizon glow and a warm floor bounce.
+// Roughness blurs the edges and lowers the peaks analytically, keeping energy roughly constant.
+float softRect8(vec3 r, vec3 c, vec3 ax, vec3 ay, vec2 hs, float blur) {
+  float d = dot(r, c);
+  if (d <= 0.05) return 0.0;
+  vec2 p = vec2(dot(r, ax), dot(r, ay)) / d;
+  vec2 q = abs(p) - hs;
+  float e = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0);
+  return 1.0 - smoothstep(-blur, blur, e);
+}
+vec3 envStudio(vec3 r, float rough) {
+  float a = rough * rough;
+  float blur = 0.015 + a * 1.1;
+  float dim = 1.0 / (1.0 + a * 5.0);
+  // cyclorama: deep blue-grey above, a soft horizon band, warm floor bounce below
+  float z = r.z;
+  vec3 c = mix(vec3(0.016, 0.018, 0.024), vec3(0.05, 0.058, 0.075), smoothstep(-0.1, 0.9, z));
+  c += vec3(0.07, 0.075, 0.085) * exp(-abs(z - 0.08) * 9.0);
+  c += vec3(0.055, 0.036, 0.022) * smoothstep(0.0, -0.8, z);
+  // key softbox: follows the key light, a tall rectangle with a slightly brighter core
+  vec3 kc = normalize(u_lightDir + vec3(0.0, 0.0, 0.18));
+  vec3 kx = normalize(cross(kc, vec3(0.0, 0.0, 1.0)));
+  vec3 ky = cross(kx, kc);
+  float key = softRect8(r, kc, kx, ky, vec2(0.42, 0.6), blur);
+  c += u_lightCol * (3.4 + 1.6 * softRect8(r, kc, kx, ky, vec2(0.2, 0.3), blur * 1.5)) * key * dim;
+  // overhead ceiling softbox (above the camera): 3 x 2 panels with dark gaps
+  vec3 oc = normalize(vec3(0.12, 0.18, 1.0));
+  vec3 ox = vec3(1.0, 0.0, 0.0), oy = normalize(cross(oc, ox));
+  float d = dot(r, oc);
+  if (d > 0.05) {
+    vec2 p = vec2(dot(r, ox), dot(r, oy)) / d;
+    float panel = softRect8(r, oc, ox, oy, vec2(0.95, 0.62), blur);
+    vec2 gq = abs(fract(p / vec2(0.633, 0.62) + 0.5) - 0.5);
+    float gap = mix(1.0, smoothstep(0.012, 0.03 + blur * 0.5, min(gq.x * 0.633, gq.y * 0.62)), 1.0 - smoothstep(0.1, 0.5, a));
+    c += vec3(0.78, 0.82, 0.9) * 0.95 * panel * gap * dim;
+  }
+  // cool rim strip opposite the key
+  vec3 sc = normalize(vec3(-kc.x, -kc.y, 0.35));
+  vec3 sx = normalize(cross(sc, vec3(0.0, 0.0, 1.0)));
+  c += vec3(0.36, 0.55, 1.0) * 2.2 * softRect8(r, sc, sx, cross(sx, sc), vec2(0.09, 0.75), blur) * dim;
+  return c;
+}
+vec3 envDiffuse(vec3 n) {
+  vec3 kc = normalize(u_lightDir + vec3(0.0, 0.0, 0.18));
+  vec3 c = mix(vec3(0.05, 0.04, 0.032), vec3(0.10, 0.11, 0.135), n.z * 0.5 + 0.5);
+  c += u_lightCol * 0.16 * max(dot(n, kc), 0.0);
+  c += vec3(0.36, 0.55, 1.0) * 0.03 * max(dot(n, normalize(vec3(-kc.x, -kc.y, 0.35))), 0.0);
+  return c;
+}
+#else
 // Studio environment: dark gradient, a large warm key softbox (matches the key light), a cool strip light,
 // a soft top panel and a warm floor bounce. Roughness widens and dims the highlights (energy roughly kept).
 vec3 envStudio(vec3 r, float rough) {
@@ -238,6 +291,7 @@ vec3 envDiffuse(vec3 n) {
   return mix(vec3(0.05, 0.04, 0.032), vec3(0.09, 0.105, 0.14), n.y * 0.5 + 0.5) + u_lightCol * 0.06 * max(dot(n, u_lightDir), 0.0);
 }
 
+#endif
 vec3 envBRDFApprox(vec3 spec, float rough, float NoV) {
   const vec4 c0 = vec4(-1.0, -0.0275, -0.572, 0.022);
   const vec4 c1 = vec4(1.0, 0.0425, 1.04, -0.04);
@@ -268,9 +322,26 @@ vec3 pbr(vec3 N, vec3 V, vec3 albedo, float metal, float rough, float shadow, fl
   vec3 kd = (1.0 - F) * (1.0 - metal);
   vec3 direct = (kd * albedo / PI + spec) * u_lightCol * 3.2 * NoL * shadow;
   vec3 R = reflect(-V, N);
+#ifdef V8
+  // v8: multiple-scattering energy compensation (rough metals keep their brightness) and specular occlusion
+  vec3 ess = envBRDFApprox(F0, rough, NoV);
+  vec3 comp = 1.0 + F0 * (1.0 / max(envBRDFApprox(vec3(1.0), rough, NoV), vec3(0.2)) - 1.0);
+  float so = clamp(pow(NoV + ao, exp2(-16.0 * a - 1.0)) - 1.0 + ao, 0.0, 1.0);
+  vec3 envS = envStudio(R, rough) * ess * comp;
+  vec3 envD = envDiffuse(N) * albedo * (1.0 - metal);
+#if V8 == 3
+  // C: a thin clear lacquer over everything (wet organic, coated metal); its own sharp reflection on top
+  float Fc = 0.04 + 0.96 * pow(1.0 - NoV, 5.0);
+  vec3 coat = envStudio(R, 0.05) * Fc * 0.55 * mix(0.6, 1.0, shadow);
+  return (direct * comp + envS * mix(0.55, 1.0, shadow) * so + envD * ao) * (1.0 - Fc * 0.55) + coat * so;
+#else
+  return direct * comp + envS * mix(0.55, 1.0, shadow) * so + envD * ao;
+#endif
+#else
   vec3 envS = envStudio(R, rough) * envBRDFApprox(F0, rough, NoV);
   vec3 envD = envDiffuse(N) * albedo * (1.0 - metal);
   return direct + (envS * mix(0.55, 1.0, shadow) + envD) * ao;
+#endif
 }
 
 // Soft contact shadow: march toward the light over the reconstructed height field.
@@ -309,6 +380,19 @@ float fieldAO(vec2 g, float h) {
   return clamp(1.0 - occ, 0.25, 1.0);
 }
 
+#if defined(V8) && V8 == 3
+// C: dispersion ("fire") of a cut stone: the studio seen back through the stone at three refractive indices,
+// so each colour leaves a facet in a slightly different direction; plus sparse sharp glints
+vec3 crystalFire8(vec3 N, vec3 V, vec2 g) {
+  vec3 R = reflect(-V, N);
+  vec3 f = vec3(envStudio(normalize(R + N * 0.07), 0.04).r, envStudio(R, 0.04).g, envStudio(normalize(R - N * 0.07), 0.04).b);
+  f = max(f - envStudio(R, 0.3) * 0.6, 0.0); // keep only the colour fringes, not a second copy of the reflection
+  vec2 cell = floor(g * 2.3);
+  vec3 jn = normalize(N + vec3(hash12(cell) - 0.5, hash12(cell + 7.7) - 0.5, 0.0) * 0.5);
+  float gl = pow(max(dot(reflect(-V, jn), normalize(u_lightDir + vec3(0.0, 0.0, 0.18))), 0.0), 400.0) * step(0.7, hash12(cell + 3.3));
+  return f * 0.35 + u_lightCol * gl * 6.0;
+}
+#endif
 vec3 blackbody(float t) {
   return vec3(1.0, 0.36, 0.08) * t * 2.2 + vec3(1.0, 0.75, 0.35) * t * t * 2.5 + vec3(0.6, 0.7, 1.0) * pow(t, 6.0) * 1.5;
 }
@@ -322,4 +406,50 @@ vec3 aces(vec3 x) {
   return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
 }
 vec3 toSRGB(vec3 c) { return pow(c, vec3(1.0 / 2.2)); }
+#ifdef V8
+// v8 tone mapping. A and C: Khronos PBR Neutral (keeps hue and saturation of lit colours, compresses only
+// highlights) with a gentle contrast curve. B: AgX (filmic, smooth highlight roll-off to white) with a
+// punchy look and a teal-shadow / amber-highlight split tone.
+vec3 pbrNeutral(vec3 color) {
+  const float sc = 0.76;
+  float x = min(color.r, min(color.g, color.b));
+  float off = x < 0.08 ? x - 6.25 * x * x : 0.04;
+  color -= off;
+  float peak = max(color.r, max(color.g, color.b));
+  if (peak < sc) return color;
+  const float d = 1.0 - sc;
+  float np = 1.0 - d * d / (peak + d - sc);
+  color *= np / peak;
+  float g = 1.0 - 1.0 / (0.15 * (peak - np) + 1.0);
+  return mix(color, vec3(np), g);
+}
+vec3 agxCurve(vec3 x) { vec3 x2 = x * x, x4 = x2 * x2; return 15.5 * x4 * x2 - 40.14 * x4 * x + 31.96 * x4 - 6.868 * x2 * x + 0.4298 * x2 + 0.1191 * x - 0.00232; }
+vec3 agx(vec3 v) {
+  const mat3 m = mat3(0.842479062253094, 0.0423282422610123, 0.0423756549057051, 0.0784335999999992, 0.878468636469772, 0.0784336, 0.0792237451477643, 0.0791661274605434, 0.879142973793104);
+  const mat3 mi = mat3(1.19687900512017, -0.0528968517574562, -0.0529716355144438, -0.0980208811401368, 1.15190312990417, -0.0980434501171241, -0.0990297440797205, -0.0989611768448433, 1.15107367264116);
+  v = clamp(log2(max(m * v, 1e-10)), -12.47393, 4.026069);
+  v = agxCurve((v + 12.47393) / 16.499759);
+  // punchy look: more saturation and a little more contrast
+  float l = dot(v, vec3(0.2126, 0.7152, 0.0722));
+  v = pow(max(v, 0.0), vec3(1.25));
+  v = l + 1.35 * (v - l);
+  return max(mi * v, 0.0); // display-encoded
+}
+vec3 tone8(vec3 c) {
+#if V8 == 2
+  vec3 d = agx(c * 1.25);
+  float l = dot(d, vec3(0.2126, 0.7152, 0.0722));
+  d += vec3(-0.012, 0.004, 0.018) * (1.0 - l) + vec3(0.03, 0.012, -0.02) * l;
+  return clamp(d, 0.0, 1.0);
+#else
+  vec3 d = toSRGB(clamp(pbrNeutral(c * 1.7), 0.0, 1.0));
+  d = mix(d, d * d * (3.0 - 2.0 * d), 0.22);
+  float l = dot(d, vec3(0.2126, 0.7152, 0.0722));
+  return clamp(l + 1.08 * (d - l), 0.0, 1.0);
+#endif
+}
+#define DISPLAY(x) tone8(x)
+#else
+#define DISPLAY(x) toSRGB(aces(x))
+#endif
 `;
