@@ -46,6 +46,8 @@ const PAD = 8; // plate margin around the grid (cells)
  * <= 11.3 cells plus warp and filter footprints; AO mip 2.8 <= 12 cells), so a changed tile plus its 8 neighbours
  * covers every texel the change can affect. */
 const TILE = 16;
+/** B2a: share of cache tiles that must change in one frame before half of them are held to the next frame. */
+const B2A_BUSY = 0.6;
 const TOUCH_REACH = 36; // the touch dent's exp(-d^2 / 12.25) is exactly 0 in fp32 beyond ~35.5 cells
 const KIND_OF: number[] = [-1, -1, 0, 1, 2, 3, 4]; // material -> microstructure kind (walls stay surface)
 
@@ -76,6 +78,9 @@ export class EngineRenderer implements WorldRenderer {
   private levelApplied = -1;
   /** v7.0.1: cache density (cells per texel side) the current surface cache was built for. */
   private cachePer = -1;
+  /** B2a: cache tiles held back this frame, drawn next frame. */
+  private b2aCarry!: Uint8Array;
+  private b2aParity = 0;
   private time = 0;
   private touch = { x: 0, y: 0, s: 0, on: false };
   private shards: Pool;
@@ -161,7 +166,7 @@ export class EngineRenderer implements WorldRenderer {
   /** Test hook: v7 sub-features to turn off ('cull', 'order', 'shellrows') when bisecting image differences. */
   readonly off7 = new Set<string>();
   /** v7 diagnostics: cells whose cache inputs changed last frame, by cause, and whether the cache was redrawn whole. */
-  readonly why7 = { field: 0, cls: 0, dyn: 0, phys: 0, occ: 0, shell: 0, touch: 0, full: 0, tiles: 0 };
+  readonly why7 = { field: 0, cls: 0, dyn: 0, phys: 0, occ: 0, shell: 0, touch: 0, full: 0, tiles: 0, b2a: 0 };
   private quad!: WebGLVertexArrayObject;
   private relief: Map<number, MeshGL> = new Map();
   private micro: { vao: WebGLVertexArrayObject; count: number }[] = [];
@@ -191,6 +196,7 @@ export class EngineRenderer implements WorldRenderer {
     this.tilesY = Math.ceil((gh + PAD * 2) / TILE);
     this.tileChg = new Uint8Array(this.tilesX * this.tilesY);
     this.tileDirty = new Uint8Array(this.tilesX * this.tilesY);
+    this.b2aCarry = new Uint8Array(this.tilesX * this.tilesY);
     this.prev7 = {
       field: new Uint8Array(gw * gh * 4), attr: new Uint8Array(gw * gh * 4), cls: new Uint8Array(gw * gh * 4),
       dyn: new Float32Array(gw * gh * 2), phys: new Uint8Array(gw * gh * 4), flow: new Uint8Array(gw * gh * 4), occ: new Uint8Array(gw * gh),
@@ -838,6 +844,7 @@ export class EngineRenderer implements WorldRenderer {
         chg.field = chg.attr = chg.cls = chg.dyn = chg.phys = chg.occ = false;
         cacheSome = this.diff7(chg, nano);
         cacheAll = false;
+        cacheSome = this.b2aPlan(cacheSome) || cacheSome;
       }
       if (!this.cacheValid || jumped) { cacheAll = true; cacheSome = true; }
       if (!this.texValid || jumped) { chg.field = chg.attr = chg.cls = chg.dyn = chg.occ = true; }
@@ -916,6 +923,7 @@ export class EngineRenderer implements WorldRenderer {
       this.why7.full = !this.v7 || cacheAll ? 1 : 0;
       this.why7.tiles = 0;
       if (!this.v7 || cacheAll) {
+        this.b2aCarry.fill(0); // a full pass refreshes every tile, including any held back by B2a
         // v7.0.2 (B1): the full pass rewrites every texel of both targets, so start it with a clear: a tile-based GPU
         // then skips loading the old contents from memory. Pixels are unchanged (the quad overwrites them all).
         if (b1) gl.clear(gl.COLOR_BUFFER_BIT);
@@ -1153,6 +1161,32 @@ export class EngineRenderer implements WorldRenderer {
   }
 
   /** Test hook: force the next frame to recompute the whole surface cache and re-upload every texture. */
+  /**
+   * B2a (v7.0.3, experimental): when most of the cache changes in one frame (a busy scene: drifting feed, ripples and
+   * the membrane touch nearly every cell), recompute only every other tile row this frame and the rest next frame.
+   * The cache work of a busy frame halves; a held-back row shows lighting one frame old (at most 33 ms). Calm frames
+   * (under B2A_BUSY of the tiles) are untouched and stay exact. Rows held back are carried, so every change is drawn
+   * within two frames and a still scene converges to the exact image. Returns true when carried rows need drawing.
+   */
+  private b2aPlan(some: boolean): boolean {
+    const td = this.tileDirty, carry = this.b2aCarry, n = td.length;
+    let carried = false;
+    for (let i = 0; i < n; i++) if (carry[i]) { td[i] = 1; carried = true; }
+    if (!some && !carried) return false;
+    this.b2aParity ^= 1;
+    let dirty = 0;
+    for (let i = 0; i < n; i++) dirty += td[i];
+    const on = this.v7 && !this.off7.has('b2a') && dirty >= n * B2A_BUSY;
+    this.why7.b2a = on ? 1 : 0;
+    const tx = this.tilesX;
+    for (let i = 0; i < n; i++) {
+      const hold = on && td[i] === 1 && (((i / tx) | 0) & 1) === this.b2aParity;
+      carry[i] = hold ? 1 : 0;
+      if (hold) td[i] = 0;
+    }
+    return true;
+  }
+
   invalidate7(): void {
     this.cacheValid = false;
     this.texValid = false;
