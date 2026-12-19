@@ -1,0 +1,147 @@
+[
+ {
+  "name": "before: /morph/, /morph/v7/, /morph/v7-debug/ and /morph/v7-fix/ installed",
+  "pass": true,
+  "v": [
+   "morph-main-7bf7dd611064",
+   "morph-v7-a8a3eb627fc6",
+   "morph-v7dbg-06046570502b",
+   "morph-v7fix-991cb825081b"
+  ]
+ },
+ {
+  "name": "B1 /morph/v7-b1/ opens v7.0.2-rc.1 on the v7 engine, no overlay, under its own worker",
+  "pass": true,
+  "v": {
+   "path": "/morph/v7-b1/",
+   "engine": "v7",
+   "overlay": false,
+   "ver": "v7.0.2-rc.1",
+   "ctl": "/morph/v7-b1/sw.js"
+  }
+ },
+ {
+  "name": "B2 five separate cache families and registrations; the other four caches untouched",
+  "pass": true,
+  "v": {
+   "k": [
+    "morph-main-7bf7dd611064",
+    "morph-v7-a8a3eb627fc6",
+    "morph-v7dbg-06046570502b",
+    "morph-v7fix-991cb825081b",
+    "morph-v7b1-731f5303ac46"
+   ],
+   "r": [
+    "/morph/",
+    "/morph/v7-b1/",
+    "/morph/v7-debug/",
+    "/morph/v7-fix/",
+    "/morph/v7/"
+   ]
+  }
+ },
+ {
+  "name": "B3 /morph/v7-fix/ still v7.0.1-rc.1",
+  "pass": true,
+  "v": {
+   "path": "/morph/v7-fix/",
+   "engine": "v7",
+   "overlay": false,
+   "ver": "v7.0.1-rc.1",
+   "ctl": "/morph/v7-fix/sw.js"
+  }
+ },
+ {
+  "name": "B4 /morph/v7/ still v7.0.0-rc.1",
+  "pass": true,
+  "v": {
+   "path": "/morph/v7/",
+   "engine": "v7",
+   "overlay": false,
+   "ver": "v7.0.0-rc.1",
+   "ctl": "/morph/v7/sw.js"
+  }
+ },
+ {
+  "name": "B5 /morph/v7-debug/ still v7.0.0-rc.1+debug",
+  "pass": true,
+  "v": {
+   "path": "/morph/v7-debug/",
+   "engine": "v7",
+   "overlay": true,
+   "ver": "v7.0.0-rc.1+debug",
+   "ctl": "/morph/v7-debug/sw.js"
+  }
+ },
+ {
+  "name": "B6 /morph/ still v6",
+  "pass": true,
+  "v": {
+   "path": "/morph/",
+   "engine": "v6",
+   "overlay": false,
+   "ver": "v6.0.0-rc.1",
+   "ctl": "/morph/sw.js"
+  }
+ },
+ {
+  "name": "B7 /morph/v7-b1/ opens offline",
+  "pass": true,
+  "v": {
+   "path": "/morph/v7-b1/",
+   "engine": "v7",
+   "overlay": false,
+   "ver": "v7.0.2-rc.1",
+   "ctl": "/morph/v7-b1/sw.js"
+  }
+ },
+ {
+  "name": "B8 /morph/v7-fix/ opens offline",
+  "pass": true,
+  "v": {
+   "path": "/morph/v7-fix/",
+   "engine": "v7",
+   "overlay": false,
+   "ver": "v7.0.1-rc.1",
+   "ctl": "/morph/v7-fix/sw.js"
+  }
+ },
+ {
+  "name": "B9 /morph/v7/ opens offline",
+  "pass": true,
+  "v": {
+   "path": "/morph/v7/",
+   "engine": "v7",
+   "overlay": false,
+   "ver": "v7.0.0-rc.1",
+   "ctl": "/morph/v7/sw.js"
+  }
+ },
+ {
+  "name": "B10 /morph/v7-debug/ opens offline",
+  "pass": true,
+  "v": {
+   "path": "/morph/v7-debug/",
+   "engine": "v7",
+   "overlay": true,
+   "ver": "v7.0.0-rc.1+debug",
+   "ctl": "/morph/v7-debug/sw.js"
+  }
+ },
+ {
+  "name": "B11 /morph/ opens offline",
+  "pass": true,
+  "v": {
+   "path": "/morph/",
+   "engine": "v6",
+   "overlay": false,
+   "ver": "v6.0.0-rc.1",
+   "ctl": "/morph/sw.js"
+  }
+ },
+ {
+  "name": "B12 no page errors",
+  "pass": true,
+  "v": 0
+ }
+]
