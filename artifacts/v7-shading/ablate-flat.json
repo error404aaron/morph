@@ -1,0 +1,68 @@
+{
+ "note": "SwiftShader dpr 1, fixed High, v7 path, particles off, one tick per frame, split timing; surface = the relief pass (ms, relative only). Same scene restarted for every config; last config repeats the baseline.",
+ "rows": [
+  {
+   "scene": "crystal-garden",
+   "off": "none",
+   "surface": 385,
+   "cache": 140,
+   "frame": 619
+  },
+  {
+   "scene": "crystal-garden",
+   "off": "FLAT",
+   "surface": 112,
+   "cache": 177,
+   "frame": 269
+  },
+  {
+   "scene": "crystal-garden",
+   "off": "none",
+   "surface": 451,
+   "cache": 182,
+   "frame": 686
+  },
+  {
+   "scene": "replicator-soup",
+   "off": "none",
+   "surface": 477,
+   "cache": 174,
+   "frame": 792
+  },
+  {
+   "scene": "replicator-soup",
+   "off": "FLAT",
+   "surface": 115,
+   "cache": 182,
+   "frame": 381
+  },
+  {
+   "scene": "replicator-soup",
+   "off": "none",
+   "surface": 459,
+   "cache": 183,
+   "frame": 828
+  },
+  {
+   "scene": "selection-pressure",
+   "off": "none",
+   "surface": 525,
+   "cache": 195,
+   "frame": 817
+  },
+  {
+   "scene": "selection-pressure",
+   "off": "FLAT",
+   "surface": 116,
+   "cache": 183,
+   "frame": 377
+  },
+  {
+   "scene": "selection-pressure",
+   "off": "none",
+   "surface": 424,
+   "cache": 179,
+   "frame": 769
+  }
+ ]
+}

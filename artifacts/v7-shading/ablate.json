@@ -1,0 +1,257 @@
+{
+ "note": "SwiftShader dpr 1, fixed High, v7 path, particles off, one tick per frame, split timing; surface = the relief pass (ms, relative only). Same scene restarted for every config; last config repeats the baseline.",
+ "rows": [
+  {
+   "scene": "crystal-garden",
+   "off": "none",
+   "surface": 425,
+   "cache": 152,
+   "frame": 651
+  },
+  {
+   "scene": "crystal-garden",
+   "off": "FACET",
+   "surface": 472,
+   "cache": 176,
+   "frame": 647
+  },
+  {
+   "scene": "crystal-garden",
+   "off": "PLATE",
+   "surface": 459,
+   "cache": 164,
+   "frame": 632
+  },
+  {
+   "scene": "crystal-garden",
+   "off": "METAL",
+   "surface": 470,
+   "cache": 170,
+   "frame": 659
+  },
+  {
+   "scene": "crystal-garden",
+   "off": "CRYS",
+   "surface": 470,
+   "cache": 183,
+   "frame": 654
+  },
+  {
+   "scene": "crystal-garden",
+   "off": "BIO",
+   "surface": 441,
+   "cache": 168,
+   "frame": 609
+  },
+  {
+   "scene": "crystal-garden",
+   "off": "NANO",
+   "surface": 462,
+   "cache": 164,
+   "frame": 630
+  },
+  {
+   "scene": "crystal-garden",
+   "off": "HEAT",
+   "surface": 459,
+   "cache": 162,
+   "frame": 621
+  },
+  {
+   "scene": "crystal-garden",
+   "off": "DYN6",
+   "surface": 474,
+   "cache": 178,
+   "frame": 658
+  },
+  {
+   "scene": "crystal-garden",
+   "off": "GRAIN",
+   "surface": 472,
+   "cache": 177,
+   "frame": 668
+  },
+  {
+   "scene": "crystal-garden",
+   "off": "ALL",
+   "surface": 371,
+   "cache": 184,
+   "frame": 539
+  },
+  {
+   "scene": "crystal-garden",
+   "off": "none",
+   "surface": 517,
+   "cache": 201,
+   "frame": 696
+  },
+  {
+   "scene": "replicator-soup",
+   "off": "none",
+   "surface": 469,
+   "cache": 176,
+   "frame": 774
+  },
+  {
+   "scene": "replicator-soup",
+   "off": "FACET",
+   "surface": 523,
+   "cache": 197,
+   "frame": 866
+  },
+  {
+   "scene": "replicator-soup",
+   "off": "PLATE",
+   "surface": 545,
+   "cache": 189,
+   "frame": 853
+  },
+  {
+   "scene": "replicator-soup",
+   "off": "METAL",
+   "surface": 475,
+   "cache": 179,
+   "frame": 761
+  },
+  {
+   "scene": "replicator-soup",
+   "off": "CRYS",
+   "surface": 445,
+   "cache": 174,
+   "frame": 734
+  },
+  {
+   "scene": "replicator-soup",
+   "off": "BIO",
+   "surface": 464,
+   "cache": 175,
+   "frame": 715
+  },
+  {
+   "scene": "replicator-soup",
+   "off": "NANO",
+   "surface": 488,
+   "cache": 179,
+   "frame": 769
+  },
+  {
+   "scene": "replicator-soup",
+   "off": "HEAT",
+   "surface": 478,
+   "cache": 176,
+   "frame": 732
+  },
+  {
+   "scene": "replicator-soup",
+   "off": "DYN6",
+   "surface": 473,
+   "cache": 176,
+   "frame": 772
+  },
+  {
+   "scene": "replicator-soup",
+   "off": "GRAIN",
+   "surface": 532,
+   "cache": 206,
+   "frame": 864
+  },
+  {
+   "scene": "replicator-soup",
+   "off": "ALL",
+   "surface": 382,
+   "cache": 199,
+   "frame": 652
+  },
+  {
+   "scene": "replicator-soup",
+   "off": "none",
+   "surface": 494,
+   "cache": 196,
+   "frame": 875
+  },
+  {
+   "scene": "selection-pressure",
+   "off": "none",
+   "surface": 544,
+   "cache": 212,
+   "frame": 854
+  },
+  {
+   "scene": "selection-pressure",
+   "off": "FACET",
+   "surface": 516,
+   "cache": 190,
+   "frame": 815
+  },
+  {
+   "scene": "selection-pressure",
+   "off": "PLATE",
+   "surface": 514,
+   "cache": 184,
+   "frame": 776
+  },
+  {
+   "scene": "selection-pressure",
+   "off": "METAL",
+   "surface": 514,
+   "cache": 191,
+   "frame": 813
+  },
+  {
+   "scene": "selection-pressure",
+   "off": "CRYS",
+   "surface": 492,
+   "cache": 192,
+   "frame": 794
+  },
+  {
+   "scene": "selection-pressure",
+   "off": "BIO",
+   "surface": 498,
+   "cache": 186,
+   "frame": 814
+  },
+  {
+   "scene": "selection-pressure",
+   "off": "NANO",
+   "surface": 539,
+   "cache": 199,
+   "frame": 813
+  },
+  {
+   "scene": "selection-pressure",
+   "off": "HEAT",
+   "surface": 504,
+   "cache": 186,
+   "frame": 776
+  },
+  {
+   "scene": "selection-pressure",
+   "off": "DYN6",
+   "surface": 511,
+   "cache": 191,
+   "frame": 804
+  },
+  {
+   "scene": "selection-pressure",
+   "off": "GRAIN",
+   "surface": 495,
+   "cache": 181,
+   "frame": 775
+  },
+  {
+   "scene": "selection-pressure",
+   "off": "ALL",
+   "surface": 343,
+   "cache": 175,
+   "frame": 575
+  },
+  {
+   "scene": "selection-pressure",
+   "off": "none",
+   "surface": 505,
+   "cache": 198,
+   "frame": 810
+  }
+ ]
+}

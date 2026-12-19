@@ -386,13 +386,32 @@ vec3 shadeV5(vec2 g, vec3 N, vec3 N0, vec3 V, vec4 F, float h, vec3 alb, vec3 re
              float wWall, float wMesh, float wHeat, vec3 crysAlb, vec3 metAlb) {
   float wMetal = max(1.0 - wCrystal - wRepl - wMesh, 0.0);
   vec3 m = vec3(0.0);
+#ifdef ABL_METAL
+  if (wMetal > 0.01) m += pbr(N0, V, metAlb, metal, rough, sh, ao) * wMetal;
+#else
   if (wMetal > 0.01) m += shadeMetalV5(g, N0, V, metAlb, metal, rough, heatS, sh, ao, wWall / max(wMetal, 1e-3), wHeat / max(wMetal, 1e-3), emitC) * wMetal;
+#endif
+#ifdef ABL_CRYS
+  if (wCrystal > 0.01) m += pbr(N, V, crysAlb, 0.0, 0.1, sh, ao) * wCrystal;
+#else
   if (wCrystal > 0.01) m += shadeCrystalV5(g, N, V, h, crysAlb, sh, ao, facetTone, emitC, heatS) * wCrystal;
+#endif
+#ifdef ABL_BIO
+  if (wRepl > 0.01) m += pbr(N0, V, replAlb, 0.0, 0.5, sh, ao) * wRepl;
+#else
   if (wRepl > 0.01) m += shadeBioV5(g, N0, V, F, h, replAlb, energy, sh, ao, heatS) * wRepl;
+#endif
+#ifdef ABL_NANO
+  if (wMesh > 0.01) m += pbr(N0, V, vec3(0.1), 0.8, 0.3, sh, ao) * wMesh;
+#else
   if (wMesh > 0.01) m += shadeNanoV5(g, N0, V, vec3(0.56, 0.46, 1.0), energy, sh, ao) * wMesh;
   // hot matter lights its surroundings: direction from the blurred heat field's gradient, colour from
   // blackbody, so faces turned toward a heater glow orange and faces turned away stay dark
+#endif
   float hb = fieldLin(g, 3.2).b;
+#ifdef ABL_HEAT
+  hb = 0.0;
+#endif
   if (hb > 0.02) {
     vec2 hg = vec2(fieldLin(g + vec2(2.0, 0.0), 3.2).b - fieldLin(g - vec2(2.0, 0.0), 3.2).b,
                    fieldLin(g - vec2(0.0, 2.0), 3.2).b - fieldLin(g + vec2(0.0, 2.0), 3.2).b);
@@ -407,7 +426,9 @@ vec3 shadeV5(vec2 g, vec3 N, vec3 N0, vec3 V, vec4 F, float h, vec3 alb, vec3 re
   float flash = texture(u_dyn, g / u_grid).g;
   m += mix(alb, vec3(1.0), 0.5) * flash * flash * 0.6;
 #ifdef DYN
+#ifndef ABL_DYN6
   m = dynamicsV6(m, g, N0, V, alb, replAlb, crysAlb, wMetal, wCrystal, wRepl, wMesh);
+#endif
 #endif
   return m;
 }
@@ -432,6 +453,9 @@ vec3 finishCol(vec3 col, vec2 g, vec4 F) {
 }
 
 void main() {
+#ifdef ABL_FLAT
+  o = vec4(0.5, 0.5, 0.5, 1.0); return;
+#endif
   vec2 gp = v_g;   // plate position
   vec2 g = wp(gp); // material position (v6: the matter seen here came from g, deformed)
   vec4 F = fieldB(g);
@@ -468,6 +492,9 @@ void main() {
   vec3 N = normalize(vec3(CA.g, CA.b, sqrt(max(1.0 - dot(CA.gb, CA.gb), 0.0))));
   {
     float grw = F.a / max(F.r, 1e-3);
+#ifdef ABL_GRAIN
+    grw = 0.0;
+#endif
     if (grw > 0.02 && u_iso.z > 0.0) {
       vec2 gg = grainDetail(g, grw * shapeOf(F.r) * inside(g)).yz;
       vec2 gb = vec2(-N.x, N.y) / max(N.z, 0.05) + gg;
@@ -567,6 +594,7 @@ void main() {
   vec3 N0 = N;
   // crystal facets: quantise the normal to a few planar facets
   float facetTone = 1.0;
+#ifndef ABL_FACET
   if (wCrystal > 0.05) {
     // facet orientation from the coarse (mip 1.5) slope, so one facet spans several cells instead of
     // flipping per cell along a ragged edge; tilt still follows the fine surface
@@ -595,12 +623,17 @@ void main() {
     N = normalize(N + vec3(cos(ta), sin(ta), 0.0) * tt * top * wCrystal * u_detail);
     facetTone = mix(1.0, 0.7 + 0.6 * hash12(bid + 5.5), top * wCrystal);
   }
+#endif
 
   float heatS = F.b;
   // (v7 tried skipping the plate where mw = 1; mix(plate, m, 1) is not bit-exact m on every GPU, so the plate
   // is always shaded to keep the image identical to v6)
   float glowL = fieldLin(g, 3.2).b;
+#ifdef ABL_PLATE
+  vec3 plate = mw >= 0.999 ? vec3(0.0) : plateColor(gp, V, sh, ao);
+#else
   vec3 plate = plateColor(gp, V, sh, ao);
+#endif
   plate += vec3(1.0, 0.38, 0.1) * glowL * 0.3;
   vec3 col = plate;
 

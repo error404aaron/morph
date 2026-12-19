@@ -78,6 +78,9 @@ export class EngineRenderer implements WorldRenderer {
   private levelApplied = -1;
   /** v7.0.1: cache density (cells per texel side) the current surface cache was built for. */
   private cachePer = -1;
+  /** Research only: shader parts compiled out (ABL_*), to measure what each part of the surface pass costs. */
+  abl = new Set<string>();
+  rebuild(): void { this.buildPrograms(); }
   /** B2a: cache tiles held back this frame, drawn next frame. */
   private b2aCarry!: Uint8Array;
   private b2aParity = 0;
@@ -353,9 +356,10 @@ export class EngineRenderer implements WorldRenderer {
     // v6 dynamics compile in with one define, so with them off the shaders are the v5 shaders exactly; the v7
     // performance path is one more define, so with it off the shaders are the v6 shaders exactly
     const defs = (dy ? '#define DYN 1\n' : '') + (this.v7Shader ? '#define V7 1\n' : '');
-    const D = (src: string) => (defs ? src.replace('precision highp sampler2D;\n', 'precision highp sampler2D;\n' + defs) : src);
+    const ablDefs = [...this.abl].map((a) => `#define ABL_${a} 1\n`).join(''); // research only
+    const D = (src: string) => (defs || ablDefs ? src.replace('precision highp sampler2D;\n', 'precision highp sampler2D;\n' + defs + ablDefs) : src);
     // v7: compiled sets are kept (a few), so switching the v6/v7 path or dynamics back and forth does not recompile
-    const key = `${st}|${c}|${this.direct}|${defs}`;
+    const key = `${st}|${c}|${this.direct}|${defs}|${[...this.abl].join(',')}`;
     const have = this.progSets.get(key);
     if (have) { this.P = have; return; }
     if (this.progSets.size >= 4) {
