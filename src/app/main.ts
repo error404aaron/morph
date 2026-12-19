@@ -97,6 +97,17 @@ class App {
   fps = 0;
   stepMs = 0;
   drawMs = 0;
+  /**
+   * Touch response (v7 qualification, debug readings): for each finger-down or finger-move that changes what is drawn,
+   * the time from the input event to the start of the display refresh after the frame that first drew it. That refresh
+   * is when the frame is shown on a 60 Hz display; a browser compositor may add up to one more refresh (not visible here).
+   */
+  touchLat: number[] = [];
+  private inputTs = 0; // earliest input not yet drawn (event timestamp, ms)
+  private drawnInputTs = 0; // input drawn by the last frame, waiting for the next refresh
+  private noteInput(e: PointerEvent): void {
+    if (!this.inputTs) this.inputTs = e.timeStamp || performance.now();
+  }
   frameTimes: number[] = [];
   /** Debug build: skip sim and drawing (to measure the browser's own frame rate), and a per-frame observer. */
   dbgIdle = false;
@@ -683,6 +694,7 @@ class App {
       if (!c) return;
       const g = this.renderer.view.toGrid(p.x, p.y);
       this.renderer.setTouch(g.x, g.y, true);
+      this.noteInput(e);
       if (e.pointerType !== 'touch') {
         this.strokeCount++;
         this.pointers.set(e.pointerId, c);
@@ -719,6 +731,7 @@ class App {
       const p = local(e);
       const gp = this.renderer.view.toGrid(p.x, p.y);
       this.renderer.setTouch(gp.x, gp.y, true);
+      this.noteInput(e);
       const c = this.renderer.view.toCell(p.x, p.y);
       if (!c) return;
       const dx = c.x - prev.x;
@@ -789,6 +802,11 @@ class App {
   frame = (now: number): void => {
     const dt = this.last ? Math.min(now - this.last, 250) : TICK_MS;
     this.last = now;
+    if (this.drawnInputTs) {
+      this.touchLat.push(now - this.drawnInputTs);
+      if (this.touchLat.length > 300) this.touchLat.shift();
+      this.drawnInputTs = 0;
+    }
     this.frameTimes.push(dt);
     if (this.bench?.rec) this.bench.rec.push(dt);
     if (this.frameTimes.length > 240) this.frameTimes.shift();
@@ -820,6 +838,7 @@ class App {
     if (zr.hidden === cam.isZoomed) zr.hidden = !cam.isZoomed;
     if (this.quality.sample(dt, now)) this.syncMenu();
     this.renderer.draw(this.replay ? this.replay.world : this.engine.world, now, dt);
+    if (this.inputTs) { this.drawnInputTs = this.inputTs; this.inputTs = 0; }
     const t2 = performance.now();
     this.stepMs = this.stepMs * 0.9 + (t1 - t0) * 0.1;
     this.drawMs = this.drawMs * 0.9 + (t2 - t1) * 0.1;

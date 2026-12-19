@@ -48,6 +48,7 @@ type A = {
   syncControls(): void;
   frameTimes: number[];
   stepMs: number;
+  touchLat: number[];
   drawMs: number;
 };
 
@@ -343,6 +344,10 @@ export function installDebug(app0: unknown): void {
     if (win.length > 60 && p50 > 30.5 && p50 < 36 && p10 > 28) L.push('!! frame intervals locked near 33 ms: looks like a 30 fps cap (Low Power Mode?). Run the cap test.');
     L.push(`lowest 1 s ${Number.isFinite(st.minFps) ? f1(st.minFps) : 'n/a'} fps · seconds under 54 fps ${st.dips.length} · frames over 25 ms ${st.hitches}/${st.frames} · since ${((performance.now() - st.t0) / 1000).toFixed(0)} s`);
     L.push(`js per frame ${f1(st.work.length ? st.work.reduce((a, b) => a + b, 0) / st.work.length : 0)} ms (sim ${f1(app.stepMs)}, draw submit ${f1(app.drawMs)})`);
+    {
+      const t = app.touchLat;
+      L.push(t.length ? `touch response ${t.length} inputs · p50 ${f1(pct(t, 0.5))} · p95 ${f1(pct(t, 0.95))} · max ${f1(Math.max(...t))} ms (finger to the refresh showing it; target under 100) · ${t.filter((x) => x >= 100).length} at 100 ms or more` : 'touch response: drag a finger on the matter to measure (target under 100 ms)');
+    }
     const g0 = r().gpuT;
     L.push(...pace.lines(st.timing === 'gpu' && g0 && g0.frames ? g0.total : NaN));
     if (!isEngine()) { L.push(`renderer ${rr.kind} (debug readings need the MORPH Engine)`); return L; }

@@ -1,0 +1,11 @@
+{
+ "note": "SwiftShader, mouse drag; checks the reading, not device latency",
+ "ok": true,
+ "before": "touch response: drag a finger on the matter to measure (target under 100 ms)",
+ "n": 41,
+ "min": 603.100000000024,
+ "med": 1396.1999999999753,
+ "line": "touch response 41 inputs · p50 1396.2 · p95 2902.5 · max 4208.5 ms (finger to the refresh showing it; target under 100) · 41 at 100 ms or more",
+ "frameP50": 250,
+ "errors": []
+}
