@@ -1,0 +1,2027 @@
+{
+  "minutes": 30,
+  "segments": 100,
+  "ticksTotal": 50348,
+  "allHashesMatch": true,
+  "rendererAlwaysGL": true,
+  "renderer": "engine",
+  "maxParticles": 547,
+  "heapMB": {
+    "min": 8.6,
+    "max": 9.4,
+    "firstHalfAvg": 9.2,
+    "secondHalfAvg": 9.3
+  },
+  "errors": [],
+  "segmentsDetail": [
+    {
+      "id": "crystal-garden",
+      "seed": 1,
+      "tick": 80,
+      "live": "8da10a37",
+      "replay": "8da10a37",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "High",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 479,
+      "heapMB": 8.6,
+      "ok": true
+    },
+    {
+      "id": "healing-bridge",
+      "seed": 2,
+      "tick": 96,
+      "live": "8a21bf1b",
+      "replay": "8a21bf1b",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Medium",
+      "mode": "auto",
+      "scale": 0.9,
+      "hold": false,
+      "particles": 537,
+      "heapMB": 9,
+      "ok": true
+    },
+    {
+      "id": "fire-lattice",
+      "seed": 3,
+      "tick": 167,
+      "live": "e9ad05cb",
+      "replay": "e9ad05cb",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.9,
+      "hold": false,
+      "particles": 453,
+      "heapMB": 9,
+      "ok": true
+    },
+    {
+      "id": "replicator-soup",
+      "seed": 4,
+      "tick": 340,
+      "live": "de2152c4",
+      "replay": "de2152c4",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 499,
+      "heapMB": 9.1,
+      "ok": true
+    },
+    {
+      "id": "avalanche",
+      "seed": 5,
+      "tick": 440,
+      "live": "639a9528",
+      "replay": "639a9528",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 508,
+      "heapMB": 9.1,
+      "ok": true
+    },
+    {
+      "id": "selection-pressure",
+      "seed": 6,
+      "tick": 563,
+      "live": "7ee5e0f8",
+      "replay": "7ee5e0f8",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 499,
+      "heapMB": 9.2,
+      "ok": true
+    },
+    {
+      "id": "crystal-garden",
+      "seed": 7,
+      "tick": 475,
+      "live": "8e4db26b",
+      "replay": "8e4db26b",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 513,
+      "heapMB": 9.2,
+      "ok": true
+    },
+    {
+      "id": "healing-bridge",
+      "seed": 8,
+      "tick": 395,
+      "live": "5b81a6a3",
+      "replay": "5b81a6a3",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 497,
+      "heapMB": 9.2,
+      "ok": true
+    },
+    {
+      "id": "fire-lattice",
+      "seed": 9,
+      "tick": 256,
+      "live": "d00bebe5",
+      "replay": "d00bebe5",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 499,
+      "heapMB": 9.2,
+      "ok": true
+    },
+    {
+      "id": "replicator-soup",
+      "seed": 10,
+      "tick": 464,
+      "live": "6193181d",
+      "replay": "6193181d",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 505,
+      "heapMB": 9.2,
+      "ok": true
+    },
+    {
+      "id": "avalanche",
+      "seed": 11,
+      "tick": 435,
+      "live": "176830da",
+      "replay": "176830da",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 514,
+      "heapMB": 9.2,
+      "ok": true
+    },
+    {
+      "id": "selection-pressure",
+      "seed": 12,
+      "tick": 372,
+      "live": "55279a88",
+      "replay": "55279a88",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 494,
+      "heapMB": 9.2,
+      "ok": true
+    },
+    {
+      "id": "crystal-garden",
+      "seed": 13,
+      "tick": 486,
+      "live": "4a402e44",
+      "replay": "4a402e44",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 507,
+      "heapMB": 9.2,
+      "ok": true
+    },
+    {
+      "id": "healing-bridge",
+      "seed": 14,
+      "tick": 400,
+      "live": "02c783d2",
+      "replay": "02c783d2",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 504,
+      "heapMB": 9.2,
+      "ok": true
+    },
+    {
+      "id": "fire-lattice",
+      "seed": 15,
+      "tick": 224,
+      "live": "2ef60e9e",
+      "replay": "2ef60e9e",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 487,
+      "heapMB": 9.2,
+      "ok": true
+    },
+    {
+      "id": "replicator-soup",
+      "seed": 16,
+      "tick": 372,
+      "live": "26cb9fae",
+      "replay": "26cb9fae",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 504,
+      "heapMB": 9.2,
+      "ok": true
+    },
+    {
+      "id": "avalanche",
+      "seed": 17,
+      "tick": 544,
+      "live": "8d14fab4",
+      "replay": "8d14fab4",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 507,
+      "heapMB": 9.2,
+      "ok": true
+    },
+    {
+      "id": "selection-pressure",
+      "seed": 18,
+      "tick": 699,
+      "live": "796771e9",
+      "replay": "796771e9",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 507,
+      "heapMB": 9.2,
+      "ok": true
+    },
+    {
+      "id": "crystal-garden",
+      "seed": 19,
+      "tick": 799,
+      "live": "b71d5bad",
+      "replay": "b71d5bad",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 503,
+      "heapMB": 9.2,
+      "ok": true
+    },
+    {
+      "id": "healing-bridge",
+      "seed": 20,
+      "tick": 687,
+      "live": "986a21d6",
+      "replay": "986a21d6",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 505,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "fire-lattice",
+      "seed": 21,
+      "tick": 243,
+      "live": "1ce47bf3",
+      "replay": "1ce47bf3",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 478,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "replicator-soup",
+      "seed": 22,
+      "tick": 176,
+      "live": "ac45ef0b",
+      "replay": "ac45ef0b",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 430,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "avalanche",
+      "seed": 23,
+      "tick": 256,
+      "live": "5a2b8390",
+      "replay": "5a2b8390",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 462,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "selection-pressure",
+      "seed": 24,
+      "tick": 256,
+      "live": "55fd1ab0",
+      "replay": "55fd1ab0",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 508,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "crystal-garden",
+      "seed": 25,
+      "tick": 291,
+      "live": "9755314e",
+      "replay": "9755314e",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 514,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "healing-bridge",
+      "seed": 26,
+      "tick": 480,
+      "live": "4190a756",
+      "replay": "4190a756",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 510,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "fire-lattice",
+      "seed": 27,
+      "tick": 256,
+      "live": "ad5437f5",
+      "replay": "ad5437f5",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 483,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "replicator-soup",
+      "seed": 28,
+      "tick": 320,
+      "live": "6cac4e7a",
+      "replay": "6cac4e7a",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 505,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "avalanche",
+      "seed": 29,
+      "tick": 639,
+      "live": "ea1a86f5",
+      "replay": "ea1a86f5",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 510,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "selection-pressure",
+      "seed": 30,
+      "tick": 368,
+      "live": "0f3597db",
+      "replay": "0f3597db",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 502,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "crystal-garden",
+      "seed": 31,
+      "tick": 384,
+      "live": "1b85d112",
+      "replay": "1b85d112",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 517,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "healing-bridge",
+      "seed": 32,
+      "tick": 454,
+      "live": "914a3401",
+      "replay": "914a3401",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 504,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "fire-lattice",
+      "seed": 33,
+      "tick": 347,
+      "live": "a0c73927",
+      "replay": "a0c73927",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 494,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "replicator-soup",
+      "seed": 34,
+      "tick": 272,
+      "live": "e4e20c86",
+      "replay": "e4e20c86",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 507,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "avalanche",
+      "seed": 35,
+      "tick": 423,
+      "live": "d0873d7f",
+      "replay": "d0873d7f",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 520,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "selection-pressure",
+      "seed": 36,
+      "tick": 522,
+      "live": "040d3262",
+      "replay": "040d3262",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 495,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "crystal-garden",
+      "seed": 37,
+      "tick": 500,
+      "live": "30544c2a",
+      "replay": "30544c2a",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 512,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "healing-bridge",
+      "seed": 38,
+      "tick": 347,
+      "live": "0271115d",
+      "replay": "0271115d",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 486,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "fire-lattice",
+      "seed": 39,
+      "tick": 272,
+      "live": "1c37334b",
+      "replay": "1c37334b",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 468,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "replicator-soup",
+      "seed": 40,
+      "tick": 528,
+      "live": "8eb3d431",
+      "replay": "8eb3d431",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 504,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "avalanche",
+      "seed": 41,
+      "tick": 424,
+      "live": "687f7f4f",
+      "replay": "687f7f4f",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 521,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "selection-pressure",
+      "seed": 42,
+      "tick": 404,
+      "live": "c9f2abbe",
+      "replay": "c9f2abbe",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 515,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "crystal-garden",
+      "seed": 43,
+      "tick": 641,
+      "live": "c0ee3c64",
+      "replay": "c0ee3c64",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 508,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "healing-bridge",
+      "seed": 44,
+      "tick": 528,
+      "live": "d7ecb9cb",
+      "replay": "d7ecb9cb",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 514,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "fire-lattice",
+      "seed": 45,
+      "tick": 256,
+      "live": "ffefb1f3",
+      "replay": "ffefb1f3",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 487,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "replicator-soup",
+      "seed": 46,
+      "tick": 456,
+      "live": "b2825dc0",
+      "replay": "b2825dc0",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 505,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "avalanche",
+      "seed": 47,
+      "tick": 720,
+      "live": "245331ad",
+      "replay": "245331ad",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 498,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "selection-pressure",
+      "seed": 48,
+      "tick": 624,
+      "live": "b71567f4",
+      "replay": "b71567f4",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 498,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "crystal-garden",
+      "seed": 49,
+      "tick": 460,
+      "live": "bb54280f",
+      "replay": "bb54280f",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 513,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "healing-bridge",
+      "seed": 50,
+      "tick": 388,
+      "live": "69047127",
+      "replay": "69047127",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 501,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "fire-lattice",
+      "seed": 51,
+      "tick": 304,
+      "live": "c03b252f",
+      "replay": "c03b252f",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 499,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "replicator-soup",
+      "seed": 52,
+      "tick": 750,
+      "live": "d268971e",
+      "replay": "d268971e",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 499,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "avalanche",
+      "seed": 53,
+      "tick": 891,
+      "live": "0df38a0b",
+      "replay": "0df38a0b",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 492,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "selection-pressure",
+      "seed": 54,
+      "tick": 780,
+      "live": "8e3e3319",
+      "replay": "8e3e3319",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 496,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "crystal-garden",
+      "seed": 55,
+      "tick": 816,
+      "live": "4cbd21c5",
+      "replay": "4cbd21c5",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 510,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "healing-bridge",
+      "seed": 56,
+      "tick": 704,
+      "live": "1e6456cd",
+      "replay": "1e6456cd",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 525,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "fire-lattice",
+      "seed": 57,
+      "tick": 432,
+      "live": "fa68c726",
+      "replay": "fa68c726",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 508,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "replicator-soup",
+      "seed": 58,
+      "tick": 720,
+      "live": "d869bbe4",
+      "replay": "d869bbe4",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 500,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "avalanche",
+      "seed": 59,
+      "tick": 820,
+      "live": "dbe09018",
+      "replay": "dbe09018",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 492,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "selection-pressure",
+      "seed": 60,
+      "tick": 651,
+      "live": "c8dce629",
+      "replay": "c8dce629",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 513,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "crystal-garden",
+      "seed": 61,
+      "tick": 717,
+      "live": "c0013997",
+      "replay": "c0013997",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 515,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "healing-bridge",
+      "seed": 62,
+      "tick": 614,
+      "live": "ac3dbe9f",
+      "replay": "ac3dbe9f",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 517,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "fire-lattice",
+      "seed": 63,
+      "tick": 411,
+      "live": "9a997a92",
+      "replay": "9a997a92",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 488,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "replicator-soup",
+      "seed": 64,
+      "tick": 608,
+      "live": "5ad6c089",
+      "replay": "5ad6c089",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 495,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "avalanche",
+      "seed": 65,
+      "tick": 842,
+      "live": "9bdf88b8",
+      "replay": "9bdf88b8",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 490,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "selection-pressure",
+      "seed": 66,
+      "tick": 698,
+      "live": "186c9cd5",
+      "replay": "186c9cd5",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 510,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "crystal-garden",
+      "seed": 67,
+      "tick": 792,
+      "live": "68625afb",
+      "replay": "68625afb",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 523,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "healing-bridge",
+      "seed": 68,
+      "tick": 586,
+      "live": "335272cb",
+      "replay": "335272cb",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 497,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "fire-lattice",
+      "seed": 69,
+      "tick": 224,
+      "live": "9258550d",
+      "replay": "9258550d",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 447,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "replicator-soup",
+      "seed": 70,
+      "tick": 288,
+      "live": "899872e8",
+      "replay": "899872e8",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 507,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "avalanche",
+      "seed": 71,
+      "tick": 371,
+      "live": "66094b00",
+      "replay": "66094b00",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 514,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "selection-pressure",
+      "seed": 72,
+      "tick": 340,
+      "live": "37d81d62",
+      "replay": "37d81d62",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 502,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "crystal-garden",
+      "seed": 73,
+      "tick": 356,
+      "live": "3530245b",
+      "replay": "3530245b",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 547,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "healing-bridge",
+      "seed": 74,
+      "tick": 336,
+      "live": "70dfa77d",
+      "replay": "70dfa77d",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 405,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "fire-lattice",
+      "seed": 75,
+      "tick": 216,
+      "live": "1ae94491",
+      "replay": "1ae94491",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 478,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "replicator-soup",
+      "seed": 76,
+      "tick": 464,
+      "live": "847ebb43",
+      "replay": "847ebb43",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 503,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "avalanche",
+      "seed": 77,
+      "tick": 824,
+      "live": "75555215",
+      "replay": "75555215",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 507,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "selection-pressure",
+      "seed": 78,
+      "tick": 675,
+      "live": "f3abce5b",
+      "replay": "f3abce5b",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 504,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "crystal-garden",
+      "seed": 79,
+      "tick": 658,
+      "live": "6e953879",
+      "replay": "6e953879",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 512,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "healing-bridge",
+      "seed": 80,
+      "tick": 648,
+      "live": "f0b903a2",
+      "replay": "f0b903a2",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 514,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "fire-lattice",
+      "seed": 81,
+      "tick": 415,
+      "live": "6f17c4e3",
+      "replay": "6f17c4e3",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 505,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "replicator-soup",
+      "seed": 82,
+      "tick": 592,
+      "live": "e4966894",
+      "replay": "e4966894",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 484,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "avalanche",
+      "seed": 83,
+      "tick": 784,
+      "live": "3750184a",
+      "replay": "3750184a",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 486,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "selection-pressure",
+      "seed": 84,
+      "tick": 660,
+      "live": "9ce324d7",
+      "replay": "9ce324d7",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 503,
+      "heapMB": 9.3,
+      "ok": true
+    },
+    {
+      "id": "crystal-garden",
+      "seed": 85,
+      "tick": 716,
+      "live": "1f85efba",
+      "replay": "1f85efba",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 522,
+      "heapMB": 9.4,
+      "ok": true
+    },
+    {
+      "id": "healing-bridge",
+      "seed": 86,
+      "tick": 581,
+      "live": "be5cdd71",
+      "replay": "be5cdd71",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 500,
+      "heapMB": 9.4,
+      "ok": true
+    },
+    {
+      "id": "fire-lattice",
+      "seed": 87,
+      "tick": 376,
+      "live": "e6e488b2",
+      "replay": "e6e488b2",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 491,
+      "heapMB": 9.4,
+      "ok": true
+    },
+    {
+      "id": "replicator-soup",
+      "seed": 88,
+      "tick": 612,
+      "live": "68fc95ec",
+      "replay": "68fc95ec",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 491,
+      "heapMB": 9.4,
+      "ok": true
+    },
+    {
+      "id": "avalanche",
+      "seed": 89,
+      "tick": 727,
+      "live": "ac22aa4a",
+      "replay": "ac22aa4a",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 508,
+      "heapMB": 9.4,
+      "ok": true
+    },
+    {
+      "id": "selection-pressure",
+      "seed": 90,
+      "tick": 642,
+      "live": "19e41d11",
+      "replay": "19e41d11",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 504,
+      "heapMB": 9.4,
+      "ok": true
+    },
+    {
+      "id": "crystal-garden",
+      "seed": 91,
+      "tick": 756,
+      "live": "4d4c3ee9",
+      "replay": "4d4c3ee9",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 507,
+      "heapMB": 9.4,
+      "ok": true
+    },
+    {
+      "id": "healing-bridge",
+      "seed": 92,
+      "tick": 550,
+      "live": "6e4d3308",
+      "replay": "6e4d3308",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 513,
+      "heapMB": 9.4,
+      "ok": true
+    },
+    {
+      "id": "fire-lattice",
+      "seed": 93,
+      "tick": 368,
+      "live": "74e5de35",
+      "replay": "74e5de35",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 504,
+      "heapMB": 9.4,
+      "ok": true
+    },
+    {
+      "id": "replicator-soup",
+      "seed": 94,
+      "tick": 672,
+      "live": "33eb0017",
+      "replay": "33eb0017",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 506,
+      "heapMB": 9.4,
+      "ok": true
+    },
+    {
+      "id": "avalanche",
+      "seed": 95,
+      "tick": 803,
+      "live": "c8cf464b",
+      "replay": "c8cf464b",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 512,
+      "heapMB": 9.4,
+      "ok": true
+    },
+    {
+      "id": "selection-pressure",
+      "seed": 96,
+      "tick": 707,
+      "live": "3a810fc6",
+      "replay": "3a810fc6",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 503,
+      "heapMB": 9.4,
+      "ok": true
+    },
+    {
+      "id": "crystal-garden",
+      "seed": 97,
+      "tick": 710,
+      "live": "034adc00",
+      "replay": "034adc00",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 517,
+      "heapMB": 9.4,
+      "ok": true
+    },
+    {
+      "id": "healing-bridge",
+      "seed": 98,
+      "tick": 592,
+      "live": "99168856",
+      "replay": "99168856",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 508,
+      "heapMB": 9.4,
+      "ok": true
+    },
+    {
+      "id": "fire-lattice",
+      "seed": 99,
+      "tick": 414,
+      "live": "efd422ef",
+      "replay": "efd422ef",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 534,
+      "heapMB": 9.4,
+      "ok": true
+    },
+    {
+      "id": "replicator-soup",
+      "seed": 100,
+      "tick": 606,
+      "live": "e691290b",
+      "replay": "e691290b",
+      "renderer": "engine",
+      "engine": "v7",
+      "quality": "Low",
+      "mode": "auto",
+      "scale": 0.8,
+      "hold": false,
+      "particles": 495,
+      "heapMB": 9.4,
+      "ok": true
+    }
+  ],
+  "samples": [
+    {
+      "tMin": 0.44,
+      "heapMB": 8.6
+    },
+    {
+      "tMin": 0.77,
+      "heapMB": 9
+    },
+    {
+      "tMin": 1.14,
+      "heapMB": 9
+    },
+    {
+      "tMin": 1.46,
+      "heapMB": 9.1
+    },
+    {
+      "tMin": 1.77,
+      "heapMB": 9.1
+    },
+    {
+      "tMin": 2.07,
+      "heapMB": 9.2
+    },
+    {
+      "tMin": 2.38,
+      "heapMB": 9.2
+    },
+    {
+      "tMin": 2.68,
+      "heapMB": 9.2
+    },
+    {
+      "tMin": 2.97,
+      "heapMB": 9.2
+    },
+    {
+      "tMin": 3.28,
+      "heapMB": 9.2
+    },
+    {
+      "tMin": 3.58,
+      "heapMB": 9.2
+    },
+    {
+      "tMin": 3.89,
+      "heapMB": 9.2
+    },
+    {
+      "tMin": 4.19,
+      "heapMB": 9.2
+    },
+    {
+      "tMin": 4.48,
+      "heapMB": 9.2
+    },
+    {
+      "tMin": 4.78,
+      "heapMB": 9.2
+    },
+    {
+      "tMin": 5.09,
+      "heapMB": 9.2
+    },
+    {
+      "tMin": 5.38,
+      "heapMB": 9.2
+    },
+    {
+      "tMin": 5.69,
+      "heapMB": 9.2
+    },
+    {
+      "tMin": 5.98,
+      "heapMB": 9.2
+    },
+    {
+      "tMin": 6.28,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 6.58,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 6.88,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 7.18,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 7.49,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 7.79,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 8.08,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 8.36,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 8.65,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 8.94,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 9.25,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 9.55,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 9.84,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 10.14,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 10.44,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 10.74,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 11.03,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 11.34,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 11.63,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 11.92,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 12.23,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 12.54,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 12.84,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 13.13,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 13.43,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 13.72,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 14.01,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 14.3,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 14.63,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 14.93,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 15.22,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 15.51,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 15.8,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 16.1,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 16.4,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 16.7,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 16.99,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 17.28,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 17.58,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 17.87,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 18.18,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 18.48,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 18.77,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 19.07,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 19.36,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 19.66,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 19.96,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 20.26,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 20.56,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 20.85,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 21.16,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 21.48,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 21.8,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 22.11,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 22.4,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 22.69,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 22.98,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 23.28,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 23.59,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 23.89,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 24.18,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 24.47,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 24.76,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 25.06,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 25.36,
+      "heapMB": 9.3
+    },
+    {
+      "tMin": 25.66,
+      "heapMB": 9.4
+    },
+    {
+      "tMin": 25.95,
+      "heapMB": 9.4
+    },
+    {
+      "tMin": 26.24,
+      "heapMB": 9.4
+    },
+    {
+      "tMin": 26.54,
+      "heapMB": 9.4
+    },
+    {
+      "tMin": 26.85,
+      "heapMB": 9.4
+    },
+    {
+      "tMin": 27.15,
+      "heapMB": 9.4
+    },
+    {
+      "tMin": 27.45,
+      "heapMB": 9.4
+    },
+    {
+      "tMin": 27.75,
+      "heapMB": 9.4
+    },
+    {
+      "tMin": 28.03,
+      "heapMB": 9.4
+    },
+    {
+      "tMin": 28.33,
+      "heapMB": 9.4
+    },
+    {
+      "tMin": 28.64,
+      "heapMB": 9.4
+    },
+    {
+      "tMin": 28.95,
+      "heapMB": 9.4
+    },
+    {
+      "tMin": 29.24,
+      "heapMB": 9.4
+    },
+    {
+      "tMin": 29.54,
+      "heapMB": 9.4
+    },
+    {
+      "tMin": 29.83,
+      "heapMB": 9.4
+    },
+    {
+      "tMin": 30.13,
+      "heapMB": 9.4
+    }
+  ],
+  "qualitySeen": [
+    "High x0.8",
+    "Medium x0.9",
+    "Low x0.9",
+    "Low x0.8"
+  ],
+  "pass": true
+}

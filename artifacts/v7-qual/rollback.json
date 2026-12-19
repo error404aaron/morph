@@ -1,0 +1,123 @@
+{
+ "note": "Local rehearsal on a copy of the gh-pages tree; nothing pushed. T0/T1/T2 = today / promoted / reverted.",
+ "T0": "d6151904b69cb7a0a595d5f1d8754f41d008664e",
+ "T1": "93c4a2f958e07578df1ff6ff7fe62ca6ae17ca78",
+ "T2": "ceb70563621ea1d84dd1b7fc3f38e8e7b3178e41",
+ "results": [
+  {
+   "name": "R0 T0: /morph/ is v6 under its own worker",
+   "pass": true,
+   "v": {
+    "i": {
+     "path": "/morph/",
+     "ver": "v6.0.0-rc.1",
+     "ctl": "/morph/sw.js",
+     "tick": 71,
+     "exp": "crystal-garden"
+    },
+    "caches": [
+     "morph-v7-a8a3eb627fc6",
+     "morph-v7b2a-7681f7257b5c",
+     "morph-v7ebr-2faa09259d61",
+     "morph-main-7bf7dd611064"
+    ]
+   }
+  },
+  {
+   "name": "R1 T1 (promoted): /morph/ updates to the v7 candidate, new morph-main- cache replaces the v6 one, previews' caches kept",
+   "pass": true,
+   "v": {
+    "i1": {
+     "path": "/morph/",
+     "ver": "v7.0.4-exp.2",
+     "ctl": "/morph/sw.js",
+     "tick": 86,
+     "exp": "crystal-garden"
+    },
+    "caches": [
+     "morph-v7-a8a3eb627fc6",
+     "morph-v7b2a-7681f7257b5c",
+     "morph-v7ebr-2faa09259d61",
+     "morph-main-8943ffb492a4"
+    ]
+   }
+  },
+  {
+   "name": "R2 T2 (reverted): /morph/ goes back to v6, its original cache family returns, the v7 root cache is removed",
+   "pass": true,
+   "v": {
+    "i2": {
+     "path": "/morph/",
+     "ver": "v6.0.0-rc.1",
+     "ctl": "/morph/sw.js",
+     "tick": 258,
+     "exp": "crystal-garden"
+    },
+    "caches": [
+     "morph-v7-a8a3eb627fc6",
+     "morph-v7b2a-7681f7257b5c",
+     "morph-v7ebr-2faa09259d61",
+     "morph-main-7bf7dd611064"
+    ]
+   }
+  },
+  {
+   "name": "R3 the save written under v7 resumes in v6 (same scene, tick not behind)",
+   "pass": true,
+   "v": {
+    "savedExp": "crystal-garden",
+    "savedTick": 116,
+    "resumedAt": 258
+   }
+  },
+  {
+   "name": "R4 /morph/v7/ untouched through promote and revert (v7.0.0-rc.1)",
+   "pass": true,
+   "v": {
+    "path": "/morph/v7/",
+    "ver": "v7.0.0-rc.1",
+    "ctl": "/morph/v7/sw.js",
+    "tick": 253,
+    "exp": "crystal-garden"
+   }
+  },
+  {
+   "name": "R4 /morph/v7-b2a/ untouched through promote and revert (v7.0.3-exp.1)",
+   "pass": true,
+   "v": {
+    "path": "/morph/v7-b2a/",
+    "ver": "v7.0.3-exp.1",
+    "ctl": "/morph/v7-b2a/sw.js",
+    "tick": 260,
+    "exp": "crystal-garden"
+   }
+  },
+  {
+   "name": "R4 /morph/v7-ebr/ untouched through promote and revert (v7.0.4-exp.1)",
+   "pass": true,
+   "v": {
+    "path": "/morph/v7-ebr/",
+    "ver": "v7.0.4-exp.1",
+    "ctl": "/morph/v7-ebr/sw.js",
+    "tick": 260,
+    "exp": "crystal-garden"
+   }
+  },
+  {
+   "name": "R5 /morph/ (v6) opens offline after the rollback",
+   "pass": true,
+   "v": {
+    "path": "/morph/",
+    "ver": "v6.0.0-rc.1",
+    "ctl": "/morph/sw.js",
+    "tick": 261,
+    "exp": "crystal-garden"
+   }
+  },
+  {
+   "name": "R6 no page errors",
+   "pass": true,
+   "v": 0
+  }
+ ]
+}

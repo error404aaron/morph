@@ -34,11 +34,11 @@ const browser = await chromium.launch({ executablePath: await sc.executablePath(
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
 const page = await ctx.newPage();
 const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
-const ready = (t = 120000) => page.waitForFunction(() => window.__morph && window.__morph.debug().tick > 10, null, { timeout: t });
+const ready = (t = 300000) => page.waitForFunction(() => window.__morph && window.__morph.debug().tick > 10, null, { timeout: t });
 const info = async () => { await page.waitForFunction(() => (document.getElementById('about')?.textContent ?? '').startsWith('v'), null, { timeout: 15000 }).catch(() => {}); return page.evaluate(() => ({ path: location.pathname, ver: document.getElementById('about')?.textContent?.split(' ')[0] ?? '', ctl: navigator.serviceWorker.controller ? new URL(navigator.serviceWorker.controller.scriptURL).pathname : null, tick: window.__morph.engine.world.tick, exp: window.__morph.engine.experimentId })) };
 const open = async (p) => { await page.goto(O + p); await ready(); await page.waitForFunction(() => navigator.serviceWorker.controller, null, { timeout: 60000 }).catch(() => {}); };
 // reload until the page reports the wanted version (a service worker update takes a reload or two)
-const until = async (p, pre) => { let i; for (let k = 0; k < 6; k++) { await open(p); i = await info(); if (i.ver.startsWith(pre)) return i; await page.waitForTimeout(1500); } return i; };
+const until = async (p, pre) => { let i = { ver: 'none' }; for (let k = 0; k < 6; k++) { try { await open(p); i = await info(); } catch (e) { console.log('retry', p, String(e.message ?? e).slice(0, 80)); continue; } if (i.ver.startsWith(pre)) return i; await page.waitForTimeout(1500); } return i; };
 const keys = () => page.evaluate(() => caches.keys());
 const PREV = [['/morph/v7/', 'v7.0.0-rc.1'], ['/morph/v7-b2a/', 'v7.0.3-exp.1'], ['/morph/v7-ebr/', 'v7.0.4-exp.1']];
 

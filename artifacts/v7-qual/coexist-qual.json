@@ -1,0 +1,207 @@
+[
+ {
+  "name": "before: five addresses installed",
+  "pass": true,
+  "v": [
+   "morph-main-7bf7dd611064",
+   "morph-v7-a8a3eb627fc6",
+   "morph-v7dbg-06046570502b",
+   "morph-v7fix-991cb825081b",
+   "morph-v7b1-731f5303ac46",
+   "morph-v7b2a-7681f7257b5c"
+  ]
+ },
+ {
+  "name": "E1 /morph/v7-ebr/ opens v7.0.4-exp.2 on the v7 engine, no overlay, under its own worker",
+  "pass": true,
+  "v": {
+   "path": "/morph/v7-ebr/",
+   "engine": "v7",
+   "overlay": false,
+   "ver": "v7.0.4-exp.2",
+   "ctl": "/morph/v7-ebr/sw.js"
+  }
+ },
+ {
+  "name": "E2 /morph/v7-ebr/?debug shows the overlay with the B1, B2a and early busy resolution switches and its state",
+  "pass": true,
+  "v": "ok"
+ },
+ {
+  "name": "E3 seven separate cache families and registrations; the other six caches untouched",
+  "pass": true,
+  "v": {
+   "k": [
+    "morph-main-7bf7dd611064",
+    "morph-v7-a8a3eb627fc6",
+    "morph-v7dbg-06046570502b",
+    "morph-v7fix-991cb825081b",
+    "morph-v7b1-731f5303ac46",
+    "morph-v7b2a-7681f7257b5c",
+    "morph-v7ebr-8943ffb492a4"
+   ],
+   "r": [
+    "/morph/",
+    "/morph/v7-b1/",
+    "/morph/v7-b2a/",
+    "/morph/v7-debug/",
+    "/morph/v7-ebr/",
+    "/morph/v7-fix/",
+    "/morph/v7/"
+   ]
+  }
+ },
+ {
+  "name": "E4b /morph/v7-b2a/ still v7.0.3-exp.1",
+  "pass": true,
+  "v": {
+   "path": "/morph/v7-b2a/",
+   "engine": "v7",
+   "overlay": false,
+   "ver": "v7.0.3-exp.1",
+   "ctl": "/morph/v7-b2a/sw.js"
+  }
+ },
+ {
+  "name": "E4 /morph/v7-b1/ still v7.0.2-rc.1",
+  "pass": true,
+  "v": {
+   "path": "/morph/v7-b1/",
+   "engine": "v7",
+   "overlay": false,
+   "ver": "v7.0.2-rc.1",
+   "ctl": "/morph/v7-b1/sw.js"
+  }
+ },
+ {
+  "name": "E5 /morph/v7-fix/ still v7.0.1-rc.1",
+  "pass": true,
+  "v": {
+   "path": "/morph/v7-fix/",
+   "engine": "v7",
+   "overlay": false,
+   "ver": "v7.0.1-rc.1",
+   "ctl": "/morph/v7-fix/sw.js"
+  }
+ },
+ {
+  "name": "E6 /morph/v7/ still v7.0.0-rc.1",
+  "pass": true,
+  "v": {
+   "path": "/morph/v7/",
+   "engine": "v7",
+   "overlay": false,
+   "ver": "v7.0.0-rc.1",
+   "ctl": "/morph/v7/sw.js"
+  }
+ },
+ {
+  "name": "E7 /morph/v7-debug/ still v7.0.0-rc.1+debug",
+  "pass": true,
+  "v": {
+   "path": "/morph/v7-debug/",
+   "engine": "v7",
+   "overlay": true,
+   "ver": "v7.0.0-rc.1+debug",
+   "ctl": "/morph/v7-debug/sw.js"
+  }
+ },
+ {
+  "name": "E8 /morph/ still v6",
+  "pass": true,
+  "v": {
+   "path": "/morph/",
+   "engine": "v6",
+   "overlay": false,
+   "ver": "v6.0.0-rc.1",
+   "ctl": "/morph/sw.js"
+  }
+ },
+ {
+  "name": "E9b /morph/v7-ebr/ opens offline",
+  "pass": true,
+  "v": {
+   "path": "/morph/v7-ebr/",
+   "engine": "v7",
+   "overlay": false,
+   "ver": "v7.0.4-exp.2",
+   "ctl": "/morph/v7-ebr/sw.js"
+  }
+ },
+ {
+  "name": "E9 /morph/v7-b2a/ opens offline",
+  "pass": true,
+  "v": {
+   "path": "/morph/v7-b2a/",
+   "engine": "v7",
+   "overlay": false,
+   "ver": "v7.0.3-exp.1",
+   "ctl": "/morph/v7-b2a/sw.js"
+  }
+ },
+ {
+  "name": "E10 /morph/v7-b1/ opens offline",
+  "pass": true,
+  "v": {
+   "path": "/morph/v7-b1/",
+   "engine": "v7",
+   "overlay": false,
+   "ver": "v7.0.2-rc.1",
+   "ctl": "/morph/v7-b1/sw.js"
+  }
+ },
+ {
+  "name": "E11 /morph/v7-fix/ opens offline",
+  "pass": true,
+  "v": {
+   "path": "/morph/v7-fix/",
+   "engine": "v7",
+   "overlay": false,
+   "ver": "v7.0.1-rc.1",
+   "ctl": "/morph/v7-fix/sw.js"
+  }
+ },
+ {
+  "name": "E12 /morph/v7/ opens offline",
+  "pass": true,
+  "v": {
+   "path": "/morph/v7/",
+   "engine": "v7",
+   "overlay": false,
+   "ver": "v7.0.0-rc.1",
+   "ctl": "/morph/v7/sw.js"
+  }
+ },
+ {
+  "name": "E13 /morph/v7-debug/ opens offline",
+  "pass": true,
+  "v": {
+   "path": "/morph/v7-debug/",
+   "engine": "v7",
+   "overlay": true,
+   "ver": "v7.0.0-rc.1+debug",
+   "ctl": "/morph/v7-debug/sw.js"
+  }
+ },
+ {
+  "name": "E14 /morph/ opens offline",
+  "pass": true,
+  "v": {
+   "path": "/morph/",
+   "engine": "v6",
+   "overlay": false,
+   "ver": "v6.0.0-rc.1",
+   "ctl": "/morph/sw.js"
+  }
+ },
+ {
+  "name": "E15 /morph/v7-ebr/?debug overlay works offline",
+  "pass": true,
+  "v": "ok"
+ },
+ {
+  "name": "E16 no page errors",
+  "pass": true,
+  "v": 0
+ }
+]
