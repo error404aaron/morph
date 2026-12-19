@@ -269,14 +269,15 @@ void main() {
 export const BRIGHT_FS = `${HEADER}
 uniform sampler2D u_src;
 uniform vec2 u_texel;
+uniform vec4 u_sub; // EBR: xy = part of the source drawn this frame, zw = clamp for bilinear taps
 in vec2 v_uv;
 out vec4 o;
 void main() {
   vec3 c = vec3(0.0);
-  c += texture(u_src, v_uv + u_texel * vec2(-1.0, -1.0)).rgb;
-  c += texture(u_src, v_uv + u_texel * vec2(1.0, -1.0)).rgb;
-  c += texture(u_src, v_uv + u_texel * vec2(-1.0, 1.0)).rgb;
-  c += texture(u_src, v_uv + u_texel * vec2(1.0, 1.0)).rgb;
+  c += texture(u_src, min(v_uv * u_sub.xy + u_texel * vec2(-1.0, -1.0), u_sub.zw)).rgb;
+  c += texture(u_src, min(v_uv * u_sub.xy + u_texel * vec2(1.0, -1.0), u_sub.zw)).rgb;
+  c += texture(u_src, min(v_uv * u_sub.xy + u_texel * vec2(-1.0, 1.0), u_sub.zw)).rgb;
+  c += texture(u_src, min(v_uv * u_sub.xy + u_texel * vec2(1.0, 1.0), u_sub.zw)).rgb;
   c *= 0.25;
   float l = max(c.r, max(c.g, c.b));
   float k = max(l - 0.9, 0.0);
@@ -302,12 +303,13 @@ uniform sampler2D u_bloom1;
 uniform sampler2D u_bloom2;
 uniform float u_bloom;
 uniform float u_exposure;
+uniform vec4 u_sub; // EBR: xy = part of the scene drawn this frame, zw = clamp for bilinear taps
 in vec2 v_uv;
 out vec4 o;
 ${TONEMAP}
 float h12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 void main() {
-  vec3 c = texture(u_scene, v_uv).rgb;
+  vec3 c = texture(u_scene, min(v_uv * u_sub.xy, u_sub.zw)).rgb;
   vec3 b = texture(u_bloom1, v_uv).rgb * 0.7 + texture(u_bloom2, v_uv).rgb * 0.9;
   c += b * u_bloom;
   vec2 q = v_uv - 0.5;

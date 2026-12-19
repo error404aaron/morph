@@ -171,7 +171,17 @@ export class EngineRenderer implements WorldRenderer {
   /** Test hook: v7 sub-features to turn off ('cull', 'order', 'shellrows') when bisecting image differences. */
   readonly off7 = new Set<string>();
   /** v7 diagnostics: cells whose cache inputs changed last frame, by cause, and whether the cache was redrawn whole. */
-  readonly why7 = { field: 0, cls: 0, dyn: 0, phys: 0, occ: 0, shell: 0, touch: 0, full: 0, tiles: 0, b2a: 0 };
+  readonly why7 = { field: 0, cls: 0, dyn: 0, phys: 0, occ: 0, shell: 0, touch: 0, full: 0, tiles: 0, b2a: 0, ebr: 0 };
+  /** Research (EBR): scene resolution used on busy frames, relative to the level's full resolution. */
+  ebrScale = 0.8;
+  /** Research (EBR): frames in a row a scene must be busy before the drop, and calm before it lifts. */
+  ebrIn = 2;
+  ebrOut = 45;
+  private ebrBusyRun = 0;
+  private ebrCalmRun = 0;
+  private ebrOn = false;
+  /** Fraction of the scene target drawn this frame (1 = all of it). */
+  sceneFrac = 1;
   private quad!: WebGLVertexArrayObject;
   private relief: Map<number, MeshGL> = new Map();
   private micro: { vao: WebGLVertexArrayObject; count: number }[] = [];
@@ -853,6 +863,7 @@ export class EngineRenderer implements WorldRenderer {
         chg.field = chg.attr = chg.cls = chg.dyn = chg.phys = chg.occ = false;
         cacheSome = this.diff7(chg, nano);
         cacheAll = false;
+        this.ebrPlan();
         cacheSome = this.b2aPlan(cacheSome) || cacheSome;
       }
       if (!this.cacheValid || jumped) { cacheAll = true; cacheSome = true; }
@@ -1000,7 +1011,13 @@ export class EngineRenderer implements WorldRenderer {
     // ---- scene
     const tgt = this.scene;
     gl.bindFramebuffer(gl.FRAMEBUFFER, tgt ? tgt.fb : null);
-    gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+    // EBR (research): on a busy frame draw the scene into the lower-left part of its target; the composite scales it up
+    const auto = this.v7 ? this.quality.scale : 1;
+    const fr = tgt && this.ebrOn ? Math.min(1, this.ebrScale / auto) : 1;
+    const sw = tgt ? Math.max(1, Math.round(tgt.w * fr)) : this.canvas.width, sh = tgt ? Math.max(1, Math.round(tgt.h * fr)) : this.canvas.height;
+    this.sceneFrac = fr;
+    this.why7.ebr = fr < 1 ? 1 : 0;
+    gl.viewport(0, 0, sw, sh);
     gl.disable(gl.BLEND);
     gl.disable(gl.DEPTH_TEST);
     gl.depthMask(true);
@@ -1154,7 +1171,7 @@ export class EngineRenderer implements WorldRenderer {
         };
         const [h1, q1, e1] = this.bloomA;
         const [, q2, e2] = this.bloomB;
-        pass(this.P.bright, tgt.tex, h1, (u) => gl.uniform2f(u.u_texel, 0.5 / tgt.w, 0.5 / tgt.h));
+        pass(this.P.bright, tgt.tex, h1, (u) => { gl.uniform2f(u.u_texel, 0.5 / tgt.w, 0.5 / tgt.h); gl.uniform4f(u.u_sub, sw / tgt.w, sh / tgt.h, (sw - 0.5) / tgt.w, (sh - 0.5) / tgt.h); });
         pass(this.P.blur, h1.tex, q1, (u) => gl.uniform2f(u.u_dir, 1 / h1.w, 0));
         pass(this.P.blur, q1.tex, q2, (u) => gl.uniform2f(u.u_dir, 1 / q1.w, 0));
         pass(this.P.blur, q2.tex, q1, (u) => gl.uniform2f(u.u_dir, 0, 1 / q1.h));
@@ -1174,6 +1191,7 @@ export class EngineRenderer implements WorldRenderer {
       gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, useBloom ? this.bloomB[2].tex : tgt.tex); gl.uniform1i(c.u.u_bloom2, 2);
       gl.uniform1f(c.u.u_bloom, useBloom ? this.style.bloom : 0);
       gl.uniform1f(c.u.u_exposure, this.style.exposure);
+      gl.uniform4f(c.u.u_sub, sw / tgt.w, sh / tgt.h, (sw - 0.5) / tgt.w, (sh - 0.5) / tgt.h);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       if (b1) gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH]);
       draws++;
@@ -1194,6 +1212,22 @@ export class EngineRenderer implements WorldRenderer {
    * (under B2A_BUSY of the tiles) are untouched and stay exact. Rows held back are carried, so every change is drawn
    * within two frames and a still scene converges to the exact image. Returns true when carried rows need drawing.
    */
+  /**
+   * EBR (research only): the tile change map is known before any GPU work, so a busy frame (most tiles changed) can draw
+   * its scene at a lower resolution in the same frame, instead of waiting for Auto to see 1.5 s of slow frames. Enters
+   * after ebrIn busy frames and lifts after ebrOut calm ones, so the image does not pulse between sharp and soft.
+   */
+  private ebrPlan(): void {
+    const td = this.tileDirty, n = td.length;
+    let dirty = 0;
+    for (let i = 0; i < n; i++) dirty += td[i];
+    const busy = this.v7 && !this.off7.has('ebr') && !this.why7.touch && dirty >= n * B2A_BUSY;
+    if (busy) { this.ebrBusyRun++; this.ebrCalmRun = 0; } else { this.ebrCalmRun++; this.ebrBusyRun = 0; }
+    if (!this.ebrOn && this.ebrBusyRun >= this.ebrIn) this.ebrOn = true;
+    else if (this.ebrOn && this.ebrCalmRun >= this.ebrOut) this.ebrOn = false;
+    if (this.off7.has('ebr') || !this.v7) this.ebrOn = false;
+  }
+
   private b2aPlan(some: boolean): boolean {
     const td = this.tileDirty, carry = this.b2aCarry, n = td.length;
     let carried = false;
