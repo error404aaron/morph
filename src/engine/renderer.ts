@@ -899,6 +899,9 @@ export class EngineRenderer implements WorldRenderer {
     const camR = [vm[0], vm[4], vm[8]];
     const camU = [vm[1], vm[5], vm[9]];
 
+    // B1 (v7.0.2): render passes that rewrite their whole target start with a clear and drop depth they no longer
+    // need, so a tile-based GPU (every iPhone) skips loading old contents and storing dead depth. Pixels are unchanged.
+    const b1 = this.v7 && !this.off7.has('b1');
     // ---- surface cache (view independent)
     if (this.cache && this.useCache) {
       const c = this.cache;
@@ -913,6 +916,9 @@ export class EngineRenderer implements WorldRenderer {
       this.why7.full = !this.v7 || cacheAll ? 1 : 0;
       this.why7.tiles = 0;
       if (!this.v7 || cacheAll) {
+        // v7.0.2 (B1): the full pass rewrites every texel of both targets, so start it with a clear: a tile-based GPU
+        // then skips loading the old contents from memory. Pixels are unchanged (the quad overwrites them all).
+        if (b1) gl.clear(gl.COLOR_BUFFER_BIT);
         gl.useProgram(p.prog);
         this.bindCommon(p);
         gl.bindVertexArray(this.quad);
@@ -965,7 +971,9 @@ export class EngineRenderer implements WorldRenderer {
     gl.disable(gl.BLEND);
     gl.disable(gl.DEPTH_TEST);
     gl.depthMask(true);
-    gl.clear(gl.DEPTH_BUFFER_BIT);
+    // B1: every scene pixel is drawn each frame (the background covers whatever matter leaves), so clearing colour
+    // too costs nothing and spares a tile-based GPU loading last frame's scene target
+    gl.clear(b1 ? gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT : gl.DEPTH_BUFFER_BIT);
     let draws = draws0, tris = 0;
     const v7 = this.v7;
     const mesh = this.reliefMesh(lvl.density);
@@ -1092,6 +1100,8 @@ export class EngineRenderer implements WorldRenderer {
     tp = this.mark('particles', tp);
 
     // ---- post
+    // B1: nothing reads the scene's depth after this point, so let a tile-based GPU drop it instead of storing it
+    if (tgt && b1 && tgt.depth) gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]);
     if (tgt) {
       const useBloom = lvl.bloom && this.bloomA.length === 3 && !this.skip.has('bloom');
       gl.bindVertexArray(this.quad);
@@ -1100,6 +1110,7 @@ export class EngineRenderer implements WorldRenderer {
         const pass = (prog: Program, src: WebGLTexture, dst: Tgt, setup: (u: Program['u']) => void) => {
           gl.bindFramebuffer(gl.FRAMEBUFFER, dst.fb);
           gl.viewport(0, 0, dst.w, dst.h);
+          if (b1) gl.clear(gl.COLOR_BUFFER_BIT); // B1: the quad rewrites every texel; skip the load
           gl.useProgram(prog.prog);
           gl.activeTexture(gl.TEXTURE0);
           gl.bindTexture(gl.TEXTURE_2D, src);
@@ -1121,6 +1132,8 @@ export class EngineRenderer implements WorldRenderer {
       }
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+      // B1: the composite rewrites every pixel of the canvas; the canvas depth buffer is never used on this path
+      if (b1) { gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); }
       const c = this.P.comp;
       gl.useProgram(c.prog);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tgt.tex); gl.uniform1i(c.u.u_scene, 0);
@@ -1129,6 +1142,7 @@ export class EngineRenderer implements WorldRenderer {
       gl.uniform1f(c.u.u_bloom, useBloom ? this.style.bloom : 0);
       gl.uniform1f(c.u.u_exposure, this.style.exposure);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      if (b1) gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH]);
       draws++;
     }
     gl.bindVertexArray(null);
