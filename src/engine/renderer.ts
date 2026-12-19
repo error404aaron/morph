@@ -1201,7 +1201,8 @@ export class EngineRenderer implements WorldRenderer {
     this.b2aParity ^= 1;
     let dirty = 0;
     for (let i = 0; i < n; i++) dirty += td[i];
-    const on = this.v7 && !this.off7.has('b2a') && dirty >= n * B2A_BUSY;
+    // a finger on the matter keeps the exact path: the touch dent alone can mark most tiles, and its response should not lag
+    const on = this.v7 && !this.off7.has('b2a') && !this.why7.touch && dirty >= n * B2A_BUSY;
     this.why7.b2a = on ? 1 : 0;
     const tx = this.tilesX;
     for (let i = 0; i < n; i++) {
