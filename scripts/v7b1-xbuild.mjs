@@ -50,6 +50,6 @@ for (const exp of ['crystal-garden', 'healing-bridge', 'fire-lattice', 'replicat
     rows.push(row); console.log(JSON.stringify(row));
   }
 }
-mkdirSync('artifacts/v7-b1', { recursive: true });
-writeFileSync('artifacts/v7-b1/xbuild.json', JSON.stringify({ note: 'SwiftShader. Same frozen frame (seed 1, 300 ticks, paused, time fixed, particles off, v7 path) rendered by the reference and candidate builds; FNV-1a hashes of the 8-bit presented frame and of both surface-cache targets.', reference: DIRS[0], candidate: DIRS[1], rows }, null, 1));
+mkdirSync(process.env.OUTDIR || 'artifacts/v7-b1', { recursive: true });
+writeFileSync((process.env.OUTDIR || 'artifacts/v7-b1') + '/xbuild.json', JSON.stringify({ note: 'SwiftShader. Same frozen frame (seed 1, 300 ticks, paused, time fixed, particles off, v7 path) rendered by the reference and candidate builds; FNV-1a hashes of the 8-bit presented frame and of both surface-cache targets.', reference: DIRS[0], candidate: DIRS[1], rows }, null, 1));
 await browser.close(); servers.forEach((s) => s.close());
