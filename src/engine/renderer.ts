@@ -46,7 +46,7 @@ export const ENGINE_LEVELS: EngineLevel[] = [
 export const FX8 = { env: 1, tone: 2, bloom: 4, plate: 8, coat: 16, fire: 32, haze: 64, agx: 128 } as const;
 export function fx8Defines(fx: number): string {
   if (!fx) return '';
-  let d = '#define V8 1\n#define FX8_U 1\nuniform vec4 u_fx8;\n';
+  let d = '#define V8 1\n#define FX8_U 1\nuniform vec4 u_fx8;\nuniform vec4 u_fx8b;\n';
   for (const [k, bit] of Object.entries(FX8)) if (fx & bit) d += `#define V8_${k.toUpperCase()} 1\n`;
   return d;
 }
@@ -192,8 +192,12 @@ export class EngineRenderer implements WorldRenderer {
   /** v8 effects (bit mask of FX8). 0 = the v7 image exactly: no v8 code is compiled in. */
   fx8 = 0;
   private fx8Built = 0;
-  /** v8 effect strengths 0..1: studio lighting, tone and colour, bloom, plate polish. */
-  readonly s8 = new Float32Array([1, 1, 1, 0.7]);
+  /** v8 effect strengths: studio lighting, tone and colour, bloom, plate polish, crystal flashes (u_fx8 = 0..3, u_fx8b.x = 4). */
+  readonly s8 = new Float32Array([1, 1, 1, 0.7, 1]);
+  private setFx8(u: Program['u']): void {
+    this.gl.uniform4fv(u.u_fx8, this.s8.subarray(0, 4));
+    this.gl.uniform4f(u.u_fx8b, this.s8[4], 0, 0, 0);
+  }
   private env8Tex: WebGLTexture | null = null;
   private env8Fb: WebGLFramebuffer | null = null;
   private env8Prog: Program | null = null;
@@ -820,7 +824,7 @@ export class EngineRenderer implements WorldRenderer {
     gl.uniform3fv(u.u_lightDir, st.light.dir);
     gl.uniform3fv(u.u_lightCol, st.light.color);
     if (this.fx8) {
-      gl.uniform4fv(u.u_fx8, this.s8);
+      this.setFx8(u);
       if (u.u_env8 && this.env8Tex) {
         const e = env8Basis(st.light.dir);
         gl.uniformMatrix3fv(u.u_key8, false, e.key);
@@ -1079,7 +1083,7 @@ export class EngineRenderer implements WorldRenderer {
       gl.useProgram(bp.prog);
       gl.uniform1i(bp.u.u_style, STYLE_INDEX[this.style.id]);
       gl.uniform1i(bp.u.u_direct, this.direct ? 1 : 0);
-      if (this.fx8) gl.uniform4fv(bp.u.u_fx8, this.s8);
+      if (this.fx8) this.setFx8(bp.u);
       gl.bindVertexArray(this.quad);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       draws++;
@@ -1177,7 +1181,7 @@ export class EngineRenderer implements WorldRenderer {
         gl.uniform3fv(prog.u.u_lightDir, this.style.light.dir);
         gl.uniform3fv(prog.u.u_lightCol, this.style.light.color);
         gl.uniform1i(prog.u.u_direct, this.direct ? 1 : 0);
-        if (this.fx8) gl.uniform4fv(prog.u.u_fx8, this.s8);
+        if (this.fx8) this.setFx8(prog.u);
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
         draws++; tris += n * 2;
       };
@@ -1241,7 +1245,7 @@ export class EngineRenderer implements WorldRenderer {
       gl.uniform1f(c.u.u_bloom, useBloom ? this.style.bloom : 0);
       gl.uniform1f(c.u.u_exposure, this.style.exposure);
       gl.uniform4f(c.u.u_sub, sw / tgt.w, sh / tgt.h, (sw - 0.5) / tgt.w, (sh - 0.5) / tgt.h);
-      if (this.fx8) gl.uniform4fv(c.u.u_fx8, this.s8);
+      if (this.fx8) this.setFx8(c.u);
       if (this.fx8 & FX8.haze) {
         // v8 B: where the key light sits on screen (projected far along its direction from the plate centre)
         const L = this.style.light.dir, K = 400, m = v.viewProj;
@@ -1354,7 +1358,7 @@ export class EngineRenderer implements WorldRenderer {
     gl.uniform3fv(u.u_lightCol, st.light.color);
     gl.uniformMatrix3fv(u.u_key8, false, e.key);
     gl.uniformMatrix3fv(u.u_rim8, false, e.rim);
-    gl.uniform4fv(u.u_fx8, this.s8);
+    this.setFx8(u);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.env8Fb);
     gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.disable(gl.SCISSOR_TEST);
     gl.bindVertexArray(this.quad);

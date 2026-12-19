@@ -1,19 +1,23 @@
-# MORPH v8.0.0-exp.1 — qualification record (Dec 19 2026)
+# MORPH v8.0.0-exp.2 — qualification record (Dec 19 2026)
+
+exp.2 (Dec 19 ~21:40 UTC, Aaron "Add crystal flashes"): fifth switch Crystal flashes (0-200%, default 100): colour
+fringes of the studio through cut crystal plus sparse glints. Settings saved by exp.1 get it switched on at 100%.
 
 Preview: https://error404aaron.github.io/morph/v8/ (own worker, cache family morph-v8-). /morph/ (v7.0.4-exp.2) unchanged.
 Labels: EMU emulation (SwiftShader / WebKitGTK, relative only) · OWNER-DEVICE iPhone 16e, owner-reported.
 
-## What v8.0.0-exp.1 is
-v7.0.4-exp.2 plus four rendering effects, each with a switch and a strength slider (Menu > v8 rendering):
+## What v8.0.0-exp.2 is
+v7.0.4-exp.2 plus five rendering effects, each with a switch and a strength slider (Menu > v8 rendering):
 - Studio lighting (0-150%, default 100): HDR studio environment (key softbox, panelled overhead softbox, rim strip,
   cyclorama, floor bounce) baked once into a 128 px RGBM cube with one mip per roughness; multiple-scattering energy
   compensation; specular occlusion; lit backdrop.
 - Tone and colour (0-100%, default 100): Khronos PBR Neutral tone map with a gentle contrast curve, blended with v7's ACES.
 - Soft bloom (0-200%, default 100): smaller core, wider halo.
 - Mirror plate (0-100%, default 70): a clear lacquer on the plate with a sharp reflection of the studio.
-All four off compiles no v8 shader code: the image is v7's exactly. Settings persist (localStorage morph.v8.fx).
+- Crystal flashes (0-200%, default 100): dispersion colour fringes and sparse glints on crystal (exp.2).
+All five off compiles no v8 shader code: the image is v7's exactly. Settings persist (localStorage morph.v8.fx).
 Benchmark (Menu > Run) now reports v7 High, v8 High and v8 Auto per scene. ?debug overlay kept; it names the effects.
-Not included (Aaron picked "A plus C's plate"): crystal colour flashes, wet coat, haze/light shafts (kept in code, off).
+Not included: wet coat, haze/light shafts (kept in code, off).
 
 ## Results (EMU)
 - Exactness: all effects off vs the v7 candidate build, frozen frames, 6 scenes x 4 levels: 24/24 identical image and

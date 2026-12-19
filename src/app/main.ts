@@ -45,13 +45,18 @@ const FX8_ROWS = [
   { bit: FX8.tone, idx: 1, name: 'Tone and colour', max: 100, def: 100 },
   { bit: FX8.bloom, idx: 2, name: 'Soft bloom', max: 200, def: 100 },
   { bit: FX8.plate, idx: 3, name: 'Mirror plate', max: 100, def: 70 },
+  { bit: FX8.fire, idx: 4, name: 'Crystal flashes', max: 200, def: 100 },
 ];
 const FX8_ALL = FX8_ROWS.reduce((a, r) => a | r.bit, 0);
 function readFx8(): { fx: number; s: number[] } {
   const d = { fx: FX8_ALL, s: FX8_ROWS.map((r) => r.def / 100) };
   try {
     const j = JSON.parse(readPref(PREF_FX8) ?? 'null');
-    if (j && typeof j.fx === 'number' && Array.isArray(j.s) && j.s.length === 4) return { fx: j.fx & FX8_ALL, s: j.s.map((v: unknown, i: number) => Math.min(FX8_ROWS[i].max / 100, Math.max(0, Number(v) || 0))) };
+    if (j && typeof j.fx === 'number' && Array.isArray(j.s) && j.s.length >= 4) {
+      // settings saved before crystal flashes existed (4 strengths) get them switched on at the default strength
+      const s = FX8_ROWS.map((r, i) => (i < j.s.length ? Math.min(r.max / 100, Math.max(0, Number(j.s[i]) || 0)) : r.def / 100));
+      return { fx: (j.fx | (j.s.length < FX8_ROWS.length ? FX8.fire : 0)) & FX8_ALL, s };
+    }
   } catch { /* defaults */ }
   return d;
 }

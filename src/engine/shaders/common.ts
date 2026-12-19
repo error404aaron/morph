@@ -349,7 +349,7 @@ float fieldAO(vec2 g, float h) {
 }
 
 #ifdef V8_FIRE
-// C: dispersion ("fire") of a cut stone: the studio seen back through the stone at three refractive indices,
+// v8 crystal flashes: dispersion ("fire") of a cut stone: the studio seen back through the stone at three refractive indices,
 // so each colour leaves a facet in a slightly different direction; plus sparse sharp glints
 vec3 crystalFire8(vec3 N, vec3 V, vec2 g) {
   vec3 R = reflect(-V, N);
@@ -358,7 +358,7 @@ vec3 crystalFire8(vec3 N, vec3 V, vec2 g) {
   vec2 cell = floor(g * 2.3);
   vec3 jn = normalize(N + vec3(hash12(cell) - 0.5, hash12(cell + 7.7) - 0.5, 0.0) * 0.5);
   float gl = pow(max(dot(reflect(-V, jn), normalize(u_lightDir + vec3(0.0, 0.0, 0.18))), 0.0), 400.0) * step(0.7, hash12(cell + 3.3));
-  return f * 0.35 + u_lightCol * gl * 6.0;
+  return (f * 0.35 + u_lightCol * gl * 6.0) * u_fx8b.x; // strength from the menu slider
 }
 #endif
 vec3 blackbody(float t) {
