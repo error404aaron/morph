@@ -1,0 +1,40 @@
+{
+ "note": "SwiftShader; frame intervals passed in; seq: E = lower resolution this frame, a = armed but full resolution, . = not armed",
+ "rows": [
+  {
+   "name": "A1 busy scene at steady 60 Hz never arms",
+   "armed": false,
+   "on": 0,
+   "seq": "............................................................",
+   "pass": true
+  },
+  {
+   "name": "A2 three missed busy frames arm it and it engages",
+   "armed": true,
+   "on": 17,
+   "seq": "............aEEEEEEEEEEEEEEEEE",
+   "pass": true
+  },
+  {
+   "name": "A3 calm scene with missed frames never engages",
+   "armed": false,
+   "on": 0,
+   "seq": "..............................",
+   "pass": true
+  },
+  {
+   "name": "A4 a finger on the matter never starts it",
+   "armed": false,
+   "on": 0,
+   "seq": "....................",
+   "pass": true
+  },
+  {
+   "name": "A5 switched off it never engages",
+   "armed": false,
+   "on": 0,
+   "seq": "....................",
+   "pass": true
+  }
+ ]
+}

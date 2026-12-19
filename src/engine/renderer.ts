@@ -172,11 +172,17 @@ export class EngineRenderer implements WorldRenderer {
   readonly off7 = new Set<string>();
   /** v7 diagnostics: cells whose cache inputs changed last frame, by cause, and whether the cache was redrawn whole. */
   readonly why7 = { field: 0, cls: 0, dyn: 0, phys: 0, occ: 0, shell: 0, touch: 0, full: 0, tiles: 0, b2a: 0, ebr: 0 };
-  /** Research (EBR): scene resolution used on busy frames, relative to the level's full resolution. */
+  /** EBR: scene resolution used on busy frames, relative to the level's full resolution. */
   ebrScale = 0.8;
-  /** Research (EBR): frames in a row a scene must be busy before the drop, and calm before it lifts. */
+  /** EBR: frames in a row a scene must be busy before the drop, and calm before it lifts. */
   ebrIn = 2;
   ebrOut = 45;
+  /** EBR is armed (allowed to engage) only after this session has missed frames in busy scenes: a device that keeps
+   * up at full resolution never sees the softer image. Stays armed until the page reloads. */
+  ebrArmed = false;
+  /** Busy-frame counter and the busy frames that missed a 60 Hz deadline (the last three). */
+  private ebrBusyN = 0;
+  private ebrMisses: number[] = [];
   private ebrBusyRun = 0;
   private ebrCalmRun = 0;
   private ebrOn = false;
@@ -863,10 +869,11 @@ export class EngineRenderer implements WorldRenderer {
         chg.field = chg.attr = chg.cls = chg.dyn = chg.phys = chg.occ = false;
         cacheSome = this.diff7(chg, nano);
         cacheAll = false;
-        this.ebrPlan();
+        this.ebrPlan(dt);
         cacheSome = this.b2aPlan(cacheSome) || cacheSome;
       }
       if (!this.cacheValid || jumped) { cacheAll = true; cacheSome = true; }
+      if (jumped) { this.ebrOn = false; this.ebrBusyRun = 0; this.ebrCalmRun = 0; } // a new scene starts sharp
       if (!this.texValid || jumped) { chg.field = chg.attr = chg.cls = chg.dyn = chg.occ = true; }
       // debug switches: turn one v7 saving off (the diff still runs, so switching back is seamless)
       if (this.off7.has('tiles')) { cacheAll = true; cacheSome = true; }
@@ -1011,7 +1018,7 @@ export class EngineRenderer implements WorldRenderer {
     // ---- scene
     const tgt = this.scene;
     gl.bindFramebuffer(gl.FRAMEBUFFER, tgt ? tgt.fb : null);
-    // EBR (research): on a busy frame draw the scene into the lower-left part of its target; the composite scales it up
+    // EBR (v7.0.4): on a busy frame draw the scene into the lower-left part of its target; the composite scales it up
     const auto = this.v7 ? this.quality.scale : 1;
     const fr = tgt && this.ebrOn ? Math.min(1, this.ebrScale / auto) : 1;
     const sw = tgt ? Math.max(1, Math.round(tgt.w * fr)) : this.canvas.width, sh = tgt ? Math.max(1, Math.round(tgt.h * fr)) : this.canvas.height;
@@ -1213,19 +1220,37 @@ export class EngineRenderer implements WorldRenderer {
    * within two frames and a still scene converges to the exact image. Returns true when carried rows need drawing.
    */
   /**
-   * EBR (research only): the tile change map is known before any GPU work, so a busy frame (most tiles changed) can draw
-   * its scene at a lower resolution in the same frame, instead of waiting for Auto to see 1.5 s of slow frames. Enters
-   * after ebrIn busy frames and lifts after ebrOut calm ones, so the image does not pulse between sharp and soft.
+   * EBR (v7.0.4, experimental): the tile change map is known before any GPU work, so a busy frame (most tiles changed)
+   * can draw its scene at a lower resolution in the same frame, instead of waiting for Auto to see 1.5 s of slow frames.
+   * It is armed only after three busy frames within 120 busy frames have missed a 60 Hz deadline (interval of 25 ms
+   * or more), so a device that keeps up stays at full resolution. Once armed it enters after ebrIn busy frames and
+   * lifts after ebrOut calm ones, so the image does not pulse between sharp and soft. A finger on the matter never
+   * starts it. Off7 'ebr' switches it off; off7 'ebrarm' skips the arming (tests only).
    */
-  private ebrPlan(): void {
+  private ebrPlan(dt: number): void {
     const td = this.tileDirty, n = td.length;
     let dirty = 0;
     for (let i = 0; i < n; i++) dirty += td[i];
-    const busy = this.v7 && !this.off7.has('ebr') && !this.why7.touch && dirty >= n * B2A_BUSY;
-    if (busy) { this.ebrBusyRun++; this.ebrCalmRun = 0; } else { this.ebrCalmRun++; this.ebrBusyRun = 0; }
-    if (!this.ebrOn && this.ebrBusyRun >= this.ebrIn) this.ebrOn = true;
+    const allowed = this.v7 && !this.off7.has('ebr');
+    const busy = allowed && !this.why7.touch && dirty >= n * B2A_BUSY;
+    if (busy) {
+      this.ebrBusyN++;
+      if (dt >= 25 && dt <= 250) {
+        this.ebrMisses.push(this.ebrBusyN);
+        if (this.ebrMisses.length > 3) this.ebrMisses.shift();
+        if (this.ebrMisses.length === 3 && this.ebrBusyN - this.ebrMisses[0] < 120) this.ebrArmed = true;
+      }
+    }
+    const armed = this.ebrArmed || this.off7.has('ebrarm');
+    if (busy && armed) { this.ebrBusyRun++; this.ebrCalmRun = 0; } else if (!busy) { this.ebrCalmRun++; this.ebrBusyRun = 0; }
+    if (!this.ebrOn && armed && this.ebrBusyRun >= this.ebrIn) this.ebrOn = true;
     else if (this.ebrOn && this.ebrCalmRun >= this.ebrOut) this.ebrOn = false;
-    if (this.off7.has('ebr') || !this.v7) this.ebrOn = false;
+    if (!allowed) this.ebrOn = false;
+  }
+
+  /** Misses counted toward arming EBR (debug overlay). */
+  get ebrMissCount(): number {
+    return this.ebrMisses.length;
   }
 
   private b2aPlan(some: boolean): boolean {

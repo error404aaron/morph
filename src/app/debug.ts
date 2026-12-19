@@ -15,6 +15,9 @@ type R = {
   v7: boolean;
   off7: Set<string>;
   why7: Record<string, number>;
+  ebrArmed: boolean;
+  sceneFrac: number;
+  readonly ebrMissCount: number;
   profile: boolean;
   phases: Record<string, number>;
   gpuT: GpuTimer | null;
@@ -58,6 +61,7 @@ const PARTS: [string, string][] = [
   ['uploads', 'upload skipping'],
   ['b1', 'B1 clears'],
   ['b2a', 'B2a half cache'],
+  ['ebr', 'early busy resolution'],
 ];
 
 const pct = (a: number[], q: number) => {
@@ -348,6 +352,7 @@ export function installDebug(app0: unknown): void {
     const tiles = rr.tilesX * rr.tilesY;
     const w = rr.why7;
     L.push(`cache ${rr.v7 ? (w.full ? 'full redraw' : `${w.tiles}/${tiles} tiles${w.b2a ? ' (B2a: half held to next frame)' : ''}`) : 'full redraw (v6)'} · share ${f1(rr.cacheShare * 100)}%`);
+    if (rr.v7) L.push(`early busy resolution ${rr.off7.has('ebr') ? 'switched off' : rr.ebrArmed ? `armed · ${w.ebr ? `ON now (scene at ${Math.round(rr.sceneFrac * 100)}%)` : 'off now (scene calm or touched)'}` : `not armed (busy misses ${rr.ebrMissCount}/3)`}`);
     L.push(`upload ${f1(rr.dbgUpBytes / 1024)} KB/frame · textures skipped ${s.uploadsSkipped} · cpu upload ${f1(s.uploadMs as number)} ms`);
     L.push(`draws ${s.draws} · tris ${s.triangles} · instances ${s.instances} · particles ${Number(s.shards) + Number(s.sparks)}`);
     L.push(`renderer cpu ${f1(s.cpuMs as number)} ms · dynamics cpu ${f1(s.physMs as number)} ms`);
