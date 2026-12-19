@@ -262,11 +262,11 @@ void main() {
   vec3 top = u_style == 1 ? vec3(0.004, 0.016, 0.02) : vec3(0.012, 0.014, 0.02);
   vec3 bot = u_style == 1 ? vec3(0.002, 0.006, 0.008) : vec3(0.004, 0.005, 0.008);
   vec3 c = mix(bot, top, v_uv.y);
-#ifdef V8
+#ifdef V8_ENV
   // v8: the studio backdrop is lit: a soft pool of key light from the upper left, a faint floor glow below
   vec2 kq = (v_uv - vec2(0.12, 0.98)) * vec2(1.4, 2.2);
   vec3 pool = vec3(0.11, 0.095, 0.08) * exp(-dot(kq, kq) * 2.0);
-#if V8 == 2
+#ifdef V8_HAZE
   pool *= 1.8;
 #endif
   c = c * 1.2 + pool * (u_style == 1 ? vec3(0.45, 0.9, 1.0) : vec3(1.0)) + vec3(0.012, 0.011, 0.01) * smoothstep(0.35, 0.0, v_uv.y);
@@ -313,7 +313,7 @@ uniform sampler2D u_bloom2;
 uniform float u_bloom;
 uniform float u_exposure;
 uniform vec4 u_sub; // EBR: xy = part of the scene drawn this frame, zw = clamp for bilinear taps
-#ifdef V8
+#ifdef V8_HAZE
 uniform vec3 u_sun; // v8 B: screen position of the key light (uv) and haze strength
 #endif
 in vec2 v_uv;
@@ -322,10 +322,10 @@ ${TONEMAP}
 float h12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 void main() {
   vec3 c = texture(u_scene, min(v_uv * u_sub.xy, u_sub.zw)).rgb;
-#ifdef V8
+#ifdef V8_BLOOM
   // v8 controlled bloom: a smaller core and a wider, softer halo
   vec3 b = texture(u_bloom1, v_uv).rgb * 0.5 + texture(u_bloom2, v_uv).rgb * 1.15;
-#if V8 == 2
+#ifdef V8_HAZE
   // B: light scattered by studio haze. Bright light is smeared toward the key light (shafts), and a faint
   // veil brightens the side of the frame the key comes from.
   vec2 dir = u_sun.xy - v_uv;
@@ -340,13 +340,14 @@ void main() {
   c += vec3(0.05, 0.044, 0.036) * u_sun.z * exp(-dl * 1.5);
   b *= 1.25;
 #endif
+  b *= u_fx8.z;
 #else
   vec3 b = texture(u_bloom1, v_uv).rgb * 0.7 + texture(u_bloom2, v_uv).rgb * 0.9;
 #endif
   c += b * u_bloom;
   vec2 q = v_uv - 0.5;
   c *= 1.0 - dot(q, q) * 0.55;
-#ifdef V8
+#ifdef V8_TONE
   c = tone8(c * u_exposure);
 #else
   c = aces(c * u_exposure);

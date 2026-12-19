@@ -217,56 +217,24 @@ float vnoise(vec2 p) {
   return mix(mix(hash12(i), hash12(i + vec2(1, 0)), u.x), mix(hash12(i + vec2(0, 1)), hash12(i + vec2(1, 1)), u.x), u.y);
 }
 
-#ifdef V8
-// v8 studio: an HDR environment built like a photo studio. A large key softbox on the light's side, an
-// overhead ceiling softbox split into panels (flat metal shows its structure, so faces read as polished),
-// a cool rim strip opposite the key, a graded cyclorama with a soft horizon glow and a warm floor bounce.
-// Roughness blurs the edges and lowers the peaks analytically, keeping energy roughly constant.
-float softRect8(vec3 r, vec3 c, vec3 ax, vec3 ay, vec2 hs, float blur) {
-  float d = dot(r, c);
-  if (d <= 0.05) return 0.0;
-  vec2 p = vec2(dot(r, ax), dot(r, ay)) / d;
-  vec2 q = abs(p) - hs;
-  float e = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0);
-  return 1.0 - smoothstep(-blur, blur, e);
-}
+#ifdef V8_ENV
+// v8 studio environment: baked once into a small cube map (one mip per roughness, see ENV8_ANALYTIC and
+// ENV8_BAKE_FS), so every reflection costs one texture fetch instead of evaluating the studio per pixel
+#ifndef FX8_U
+#define FX8_U
+uniform vec4 u_fx8; // v8 effect strengths: studio, tone, bloom, plate polish
+#endif
+uniform samplerCube u_env8;
+uniform mat3 u_key8;
+uniform mat3 u_rim8;
 vec3 envStudio(vec3 r, float rough) {
-  float a = rough * rough;
-  float blur = 0.015 + a * 1.1;
-  float dim = 1.0 / (1.0 + a * 5.0);
-  // cyclorama: deep blue-grey above, a soft horizon band, warm floor bounce below
-  float z = r.z;
-  vec3 c = mix(vec3(0.016, 0.018, 0.024), vec3(0.05, 0.058, 0.075), smoothstep(-0.1, 0.9, z));
-  c += vec3(0.07, 0.075, 0.085) * exp(-abs(z - 0.08) * 9.0);
-  c += vec3(0.055, 0.036, 0.022) * smoothstep(0.0, -0.8, z);
-  // key softbox: follows the key light, a tall rectangle with a slightly brighter core
-  vec3 kc = normalize(u_lightDir + vec3(0.0, 0.0, 0.18));
-  vec3 kx = normalize(cross(kc, vec3(0.0, 0.0, 1.0)));
-  vec3 ky = cross(kx, kc);
-  float key = softRect8(r, kc, kx, ky, vec2(0.42, 0.6), blur);
-  c += u_lightCol * (3.4 + 1.6 * softRect8(r, kc, kx, ky, vec2(0.2, 0.3), blur * 1.5)) * key * dim;
-  // overhead ceiling softbox (above the camera): 3 x 2 panels with dark gaps
-  vec3 oc = normalize(vec3(0.12, 0.18, 1.0));
-  vec3 ox = vec3(1.0, 0.0, 0.0), oy = normalize(cross(oc, ox));
-  float d = dot(r, oc);
-  if (d > 0.05) {
-    vec2 p = vec2(dot(r, ox), dot(r, oy)) / d;
-    float panel = softRect8(r, oc, ox, oy, vec2(0.95, 0.62), blur);
-    vec2 gq = abs(fract(p / vec2(0.633, 0.62) + 0.5) - 0.5);
-    float gap = mix(1.0, smoothstep(0.012, 0.03 + blur * 0.5, min(gq.x * 0.633, gq.y * 0.62)), 1.0 - smoothstep(0.1, 0.5, a));
-    c += vec3(0.78, 0.82, 0.9) * 0.95 * panel * gap * dim;
-  }
-  // cool rim strip opposite the key
-  vec3 sc = normalize(vec3(-kc.x, -kc.y, 0.35));
-  vec3 sx = normalize(cross(sc, vec3(0.0, 0.0, 1.0)));
-  c += vec3(0.36, 0.55, 1.0) * 2.2 * softRect8(r, sc, sx, cross(sx, sc), vec2(0.09, 0.75), blur) * dim;
-  return c;
+  vec4 e = textureLod(u_env8, r, sqrt(clamp(rough, 0.0, 1.0)) * 5.0);
+  return e.rgb * (e.a * 8.0);
 }
 vec3 envDiffuse(vec3 n) {
-  vec3 kc = normalize(u_lightDir + vec3(0.0, 0.0, 0.18));
   vec3 c = mix(vec3(0.05, 0.04, 0.032), vec3(0.10, 0.11, 0.135), n.z * 0.5 + 0.5);
-  c += u_lightCol * 0.16 * max(dot(n, kc), 0.0);
-  c += vec3(0.36, 0.55, 1.0) * 0.03 * max(dot(n, normalize(vec3(-kc.x, -kc.y, 0.35))), 0.0);
+  c += u_fx8.x * u_lightCol * 0.16 * max(dot(n, u_key8[0]), 0.0);
+  c += vec3(0.36, 0.55, 1.0) * 0.03 * max(dot(n, u_rim8[0]), 0.0);
   return c;
 }
 #else
@@ -322,14 +290,14 @@ vec3 pbr(vec3 N, vec3 V, vec3 albedo, float metal, float rough, float shadow, fl
   vec3 kd = (1.0 - F) * (1.0 - metal);
   vec3 direct = (kd * albedo / PI + spec) * u_lightCol * 3.2 * NoL * shadow;
   vec3 R = reflect(-V, N);
-#ifdef V8
+#ifdef V8_ENV
   // v8: multiple-scattering energy compensation (rough metals keep their brightness) and specular occlusion
   vec3 ess = envBRDFApprox(F0, rough, NoV);
   vec3 comp = 1.0 + F0 * (1.0 / max(envBRDFApprox(vec3(1.0), rough, NoV), vec3(0.2)) - 1.0);
   float so = clamp(pow(NoV + ao, exp2(-16.0 * a - 1.0)) - 1.0 + ao, 0.0, 1.0);
   vec3 envS = envStudio(R, rough) * ess * comp;
   vec3 envD = envDiffuse(N) * albedo * (1.0 - metal);
-#if V8 == 3
+#ifdef V8_COAT
   // C: a thin clear lacquer over everything (wet organic, coated metal); its own sharp reflection on top
   float Fc = 0.04 + 0.96 * pow(1.0 - NoV, 5.0);
   vec3 coat = envStudio(R, 0.05) * Fc * 0.55 * mix(0.6, 1.0, shadow);
@@ -380,7 +348,7 @@ float fieldAO(vec2 g, float h) {
   return clamp(1.0 - occ, 0.25, 1.0);
 }
 
-#if defined(V8) && V8 == 3
+#ifdef V8_FIRE
 // C: dispersion ("fire") of a cut stone: the studio seen back through the stone at three refractive indices,
 // so each colour leaves a facet in a slightly different direction; plus sparse sharp glints
 vec3 crystalFire8(vec3 N, vec3 V, vec2 g) {
@@ -406,7 +374,11 @@ vec3 aces(vec3 x) {
   return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
 }
 vec3 toSRGB(vec3 c) { return pow(c, vec3(1.0 / 2.2)); }
-#ifdef V8
+#ifdef V8_TONE
+#ifndef FX8_U
+#define FX8_U
+uniform vec4 u_fx8; // v8 effect strengths: studio, tone, bloom, plate polish
+#endif
 // v8 tone mapping. A and C: Khronos PBR Neutral (keeps hue and saturation of lit colours, compresses only
 // highlights) with a gentle contrast curve. B: AgX (filmic, smooth highlight roll-off to white) with a
 // punchy look and a teal-shadow / amber-highlight split tone.
@@ -436,16 +408,17 @@ vec3 agx(vec3 v) {
   return max(mi * v, 0.0); // display-encoded
 }
 vec3 tone8(vec3 c) {
-#if V8 == 2
+  vec3 v7 = toSRGB(aces(c));
+#ifdef V8_AGX
   vec3 d = agx(c * 1.25);
   float l = dot(d, vec3(0.2126, 0.7152, 0.0722));
   d += vec3(-0.012, 0.004, 0.018) * (1.0 - l) + vec3(0.03, 0.012, -0.02) * l;
-  return clamp(d, 0.0, 1.0);
+  return mix(v7, clamp(d, 0.0, 1.0), u_fx8.y);
 #else
   vec3 d = toSRGB(clamp(pbrNeutral(c * 1.7), 0.0, 1.0));
   d = mix(d, d * d * (3.0 - 2.0 * d), 0.22);
   float l = dot(d, vec3(0.2126, 0.7152, 0.0722));
-  return clamp(l + 1.08 * (d - l), 0.0, 1.0);
+  return mix(v7, clamp(l + 1.08 * (d - l), 0.0, 1.0), u_fx8.y);
 #endif
 }
 #define DISPLAY(x) tone8(x)
@@ -453,3 +426,69 @@ vec3 tone8(vec3 c) {
 #define DISPLAY(x) toSRGB(aces(x))
 #endif
 `;
+
+/** v8: the analytic studio (baked into the environment cube; needs u_lightCol, u_key8, u_rim8, u_fx8). */
+export const ENV8_ANALYTIC = `
+// v8 studio: an HDR environment built like a photo studio. A large key softbox on the light's side, an
+// overhead ceiling softbox split into panels (flat metal shows its structure, so faces read as polished),
+// a cool rim strip opposite the key, a graded cyclorama with a soft horizon glow and a warm floor bounce.
+// Roughness blurs the edges and lowers the peaks analytically, keeping energy roughly constant.
+// signed edge distance of direction r to a rectangle seen in direction B[0] (tangent-plane units; 9 when behind)
+float rectE8(vec3 r, mat3 B, vec2 hs) {
+  float d = dot(r, B[0]);
+  if (d <= 0.05) return 9.0;
+  vec2 q = abs(vec2(dot(r, B[1]), dot(r, B[2])) / d) - hs;
+  return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0);
+}
+vec3 env8A(vec3 r, float rough) {
+  float a = rough * rough;
+  float blur = 0.015 + a * 1.1;
+  float dim = 1.0 / (1.0 + a * 5.0);
+  // cyclorama: deep blue-grey above, a soft horizon band, warm floor bounce below
+  float z = r.z;
+  vec3 c = mix(vec3(0.016, 0.018, 0.024), vec3(0.05, 0.058, 0.075), smoothstep(-0.1, 0.9, z));
+  c += vec3(0.07, 0.075, 0.085) * exp(-abs(z - 0.08) * 9.0);
+  c += vec3(0.055, 0.036, 0.022) * smoothstep(0.0, -0.8, z);
+  // key softbox on the light's side, with a brighter core (one edge distance serves both)
+  float ek = rectE8(r, u_key8, vec2(0.42, 0.6));
+  c += u_fx8.x * u_lightCol * (3.4 * (1.0 - smoothstep(-blur, blur, ek)) + 1.6 * (1.0 - smoothstep(-0.22 - blur, -0.22 + blur, ek))) * dim;
+  // overhead ceiling softbox above the camera: 3 x 2 panels with dark gaps (gaps fade out on rough surfaces)
+  const vec3 OC = vec3(0.11729, 0.17593, 0.97739), OY = vec3(0.0, 0.98418, -0.17715);
+  float d = dot(r, OC);
+  if (d > 0.05) {
+    vec2 p = vec2(r.x, dot(r, OY)) / d;
+    vec2 q = abs(p) - vec2(0.95, 0.62);
+    float panel = 1.0 - smoothstep(-blur, blur, length(max(q, 0.0)) + min(max(q.x, q.y), 0.0));
+    if (a < 0.5 && panel > 0.0) {
+      vec2 gq = abs(fract(p / vec2(0.633, 0.62) + 0.5) - 0.5);
+      panel *= mix(1.0, smoothstep(0.012, 0.03 + blur * 0.5, min(gq.x * 0.633, gq.y * 0.62)), 1.0 - smoothstep(0.1, 0.5, a));
+    }
+    c += u_fx8.x * vec3(0.78, 0.82, 0.9) * 0.95 * panel * dim;
+  }
+  // cool rim strip opposite the key
+  c += u_fx8.x * vec3(0.36, 0.55, 1.0) * 2.2 * (1.0 - smoothstep(-blur, blur, rectE8(r, u_rim8, vec2(0.09, 0.75)))) * dim;
+  return c;
+}
+`;
+
+export const ENV8_BAKE_FS = `${HEADER}
+uniform vec3 u_lightCol;
+uniform mat3 u_key8;
+uniform mat3 u_rim8;
+uniform vec4 u_fx8;
+uniform int u_face;
+uniform float u_rough;
+uniform float u_size;
+out vec4 o;
+${ENV8_ANALYTIC}
+void main() {
+  vec2 st = gl_FragCoord.xy / u_size * 2.0 - 1.0;
+  float sc = st.x, tc = st.y;
+  vec3 d = u_face == 0 ? vec3(1.0, -tc, -sc) : u_face == 1 ? vec3(-1.0, -tc, sc) : u_face == 2 ? vec3(sc, 1.0, tc)
+         : u_face == 3 ? vec3(sc, -1.0, -tc) : u_face == 4 ? vec3(sc, -tc, 1.0) : vec3(-sc, -tc, -1.0);
+  vec3 c = env8A(normalize(d), u_rough);
+  // RGBM (x8): HDR studio in an 8-bit cube that every WebGL 2 device can render to and filter
+  float m = clamp(max(max(c.r, c.g), max(c.b, 1e-6)) / 8.0, 1.0 / 255.0, 1.0);
+  m = ceil(m * 255.0) / 255.0;
+  o = vec4(c / (m * 8.0), m);
+}`;

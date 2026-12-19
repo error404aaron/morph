@@ -21,6 +21,7 @@ import { surfaceVS, surfaceFS } from './shaders/surface';
 import { CACHE_VS, cacheFS } from './shaders/cache';
 import { SHELL_VS, SHELL_FS } from './shaders/shell';
 import { NANO_VS, NANO_FS, PART_VS, SPARK_FS, SHARD_FS, QUAD_VS, BG_VS, BG_FS, BRIGHT_FS, BLUR_FS, COMPOSITE_FS } from './shaders/passes';
+import { ENV8_BAKE_FS } from './shaders/common';
 
 export interface EngineLevel {
   name: string;
@@ -40,6 +41,24 @@ export const ENGINE_LEVELS: EngineLevel[] = [
   { name: 'High', pixelRatio: 2, density: 2, shadowSteps: 9, bloom: true, detail: 1, shards: 1000, sparks: 1200, cache: 4 },
   { name: 'Ultra', pixelRatio: 0, density: 3, shadowSteps: 11, bloom: true, detail: 1, shards: 1600, sparks: 2000, cache: 5 },
 ];
+
+/** v8 effects. Each is compiled in only while on, so with none on every shader is the v7 shader exactly. */
+export const FX8 = { env: 1, tone: 2, bloom: 4, plate: 8, coat: 16, fire: 32, haze: 64, agx: 128 } as const;
+export function fx8Defines(fx: number): string {
+  if (!fx) return '';
+  let d = '#define V8 1\n#define FX8_U 1\nuniform vec4 u_fx8;\n';
+  for (const [k, bit] of Object.entries(FX8)) if (fx & bit) d += `#define V8_${k.toUpperCase()} 1\n`;
+  return d;
+}
+
+/** v8 studio: key softbox and rim strip bases (columns: centre, x, y) from the key light direction. */
+function env8Basis(L: readonly number[]): { key: Float32Array; rim: Float32Array } {
+  const nrm = (v: number[]) => { const l = Math.hypot(v[0], v[1], v[2]); return v.map((x) => x / l); };
+  const cross = (a: number[], b: number[]) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const basis = (c: number[]) => { const x = nrm(cross(c, [0, 0, 1])); return new Float32Array([...c, ...x, ...cross(x, c)]); };
+  const kc = nrm([L[0], L[1], L[2] + 0.18]);
+  return { key: basis(kc), rim: basis(nrm([-kc[0], -kc[1], 0.35])) };
+}
 
 const PAD = 8; // plate margin around the grid (cells)
 /** v7 incremental surface cache: tile size in cells. Every cache input reaches at most 14 cells (soft-shadow march
@@ -170,9 +189,15 @@ export class EngineRenderer implements WorldRenderer {
   private uploadsSkipped = 0;
   /** Test hook: v7 sub-features to turn off ('cull', 'order', 'shellrows') when bisecting image differences. */
   readonly off7 = new Set<string>();
-  /** v8 look: 0 = the v7 image exactly (no V8 define); 1..3 = v8 rendering prototypes A/B/C. */
-  look8 = 0;
-  private look8Built = 0;
+  /** v8 effects (bit mask of FX8). 0 = the v7 image exactly: no v8 code is compiled in. */
+  fx8 = 0;
+  private fx8Built = 0;
+  /** v8 effect strengths 0..1: studio lighting, tone and colour, bloom, plate polish. */
+  readonly s8 = new Float32Array([1, 1, 1, 0.7]);
+  private env8Tex: WebGLTexture | null = null;
+  private env8Fb: WebGLFramebuffer | null = null;
+  private env8Prog: Program | null = null;
+  private env8Key = '';
   /** v7 diagnostics: cells whose cache inputs changed last frame, by cause, and whether the cache was redrawn whole. */
   readonly why7 = { field: 0, cls: 0, dyn: 0, phys: 0, occ: 0, shell: 0, touch: 0, full: 0, tiles: 0, b2a: 0, ebr: 0 };
   /** EBR: scene resolution used on busy frames, relative to the level's full resolution. */
@@ -350,6 +375,7 @@ export class EngineRenderer implements WorldRenderer {
     gl.bindVertexArray(null);
     this.scene = null;
     this.syncFb = null;
+    this.env8Tex = null; this.env8Fb = null; this.env8Prog = null; this.env8Key = '';
     this.bloomA = [];
     this.bloomB = [];
   }
@@ -367,12 +393,12 @@ export class EngineRenderer implements WorldRenderer {
     this.dynBuilt = dy;
     this.v7Built = this.v7;
     this.v7Shader = this.v7 && !this.off7.has('shader');
-    this.look8Built = this.look8;
+    this.fx8Built = this.fx8;
     this.cacheValid = false;
     this.texValid = false;
     // v6 dynamics compile in with one define, so with them off the shaders are the v5 shaders exactly; the v7
     // performance path is one more define, so with it off the shaders are the v6 shaders exactly
-    const defs = (dy ? '#define DYN 1\n' : '') + (this.v7Shader ? '#define V7 1\n' : '') + (this.look8 > 0 ? `#define V8 ${this.look8}\n` : '');
+    const defs = (dy ? '#define DYN 1\n' : '') + (this.v7Shader ? '#define V7 1\n' : '') + fx8Defines(this.fx8);
     const D = (src: string) => (defs ? src.replace('precision highp sampler2D;\n', 'precision highp sampler2D;\n' + defs) : src);
     // v7: compiled sets are kept (a few), so switching the v6/v7 path or dynamics back and forth does not recompile
     const key = `${st}|${c}|${this.direct}|${defs}`;
@@ -793,6 +819,15 @@ export class EngineRenderer implements WorldRenderer {
     gl.uniform3fv(u.u_eye, this.view.eye);
     gl.uniform3fv(u.u_lightDir, st.light.dir);
     gl.uniform3fv(u.u_lightCol, st.light.color);
+    if (this.fx8) {
+      gl.uniform4fv(u.u_fx8, this.s8);
+      if (u.u_env8 && this.env8Tex) {
+        const e = env8Basis(st.light.dir);
+        gl.uniformMatrix3fv(u.u_key8, false, e.key);
+        gl.uniformMatrix3fv(u.u_rim8, false, e.rim);
+        gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_CUBE_MAP, this.env8Tex); gl.uniform1i(u.u_env8, 9);
+      }
+    }
     gl.uniform1f(u.u_detail, lvl.detail);
     gl.uniform1i(u.u_shadowSteps, lvl.shadowSteps);
     gl.uniform4fv(u.u_mA, this.mats.A);
@@ -838,7 +873,8 @@ export class EngineRenderer implements WorldRenderer {
     const jumped = this.vs.update(w, Math.min(dt, 100));
     if (jumped) { this.shards.clear(); this.sparks.clear(); } else this.spawnEvents(w);
     if (this.quality.fine !== this.v7) { this.quality.fine = this.v7; this.quality.scaleIdx = 0; }
-    if (this.physOn !== this.dynBuilt || this.v7 !== this.v7Built || (this.v7 && !this.off7.has('shader')) !== this.v7Shader || this.look8 !== this.look8Built) this.buildPrograms();
+    if (this.physOn !== this.dynBuilt || this.v7 !== this.v7Built || (this.v7 && !this.off7.has('shader')) !== this.v7Shader || this.fx8 !== this.fx8Built) this.buildPrograms();
+    if (this.fx8 & FX8.env) this.bakeEnv8();
     if (this.physOn) {
       const tq = performance.now();
       this.dyn6.update(w, this.vs, Math.min(dt, 100), jumped, this.vs.touch);
@@ -1043,6 +1079,7 @@ export class EngineRenderer implements WorldRenderer {
       gl.useProgram(bp.prog);
       gl.uniform1i(bp.u.u_style, STYLE_INDEX[this.style.id]);
       gl.uniform1i(bp.u.u_direct, this.direct ? 1 : 0);
+      if (this.fx8) gl.uniform4fv(bp.u.u_fx8, this.s8);
       gl.bindVertexArray(this.quad);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       draws++;
@@ -1140,6 +1177,7 @@ export class EngineRenderer implements WorldRenderer {
         gl.uniform3fv(prog.u.u_lightDir, this.style.light.dir);
         gl.uniform3fv(prog.u.u_lightCol, this.style.light.color);
         gl.uniform1i(prog.u.u_direct, this.direct ? 1 : 0);
+        if (this.fx8) gl.uniform4fv(prog.u.u_fx8, this.s8);
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
         draws++; tris += n * 2;
       };
@@ -1203,7 +1241,8 @@ export class EngineRenderer implements WorldRenderer {
       gl.uniform1f(c.u.u_bloom, useBloom ? this.style.bloom : 0);
       gl.uniform1f(c.u.u_exposure, this.style.exposure);
       gl.uniform4f(c.u.u_sub, sw / tgt.w, sh / tgt.h, (sw - 0.5) / tgt.w, (sh - 0.5) / tgt.h);
-      if (this.look8 === 2) {
+      if (this.fx8) gl.uniform4fv(c.u.u_fx8, this.s8);
+      if (this.fx8 & FX8.haze) {
         // v8 B: where the key light sits on screen (projected far along its direction from the plate centre)
         const L = this.style.light.dir, K = 400, m = v.viewProj;
         const px = this.gw / 2 + L[0] * K, py = -this.gh / 2 + L[1] * K, pz = L[2] * K;
@@ -1291,6 +1330,49 @@ export class EngineRenderer implements WorldRenderer {
   }
 
   /** Test hook: read back both surface cache targets (float RGBA), or null without a cache. */
+  /** v8: bake the studio environment into a 128 px RGBM cube, one mip per roughness ((k/5)^2), when the light,
+   *  its colour or the studio strength changed. A few hundred thousand texels in total: cheap, and only on change. */
+  private bakeEnv8(): void {
+    const gl = this.gl;
+    const st = this.style;
+    const key = `${st.light.dir.join()}|${st.light.color.join()}|${this.s8[0]}`;
+    if (key === this.env8Key && this.env8Tex) return;
+    if (!this.env8Prog) this.env8Prog = program(gl, QUAD_VS, ENV8_BAKE_FS, 'env8-bake');
+    if (!this.env8Tex) {
+      this.env8Tex = gl.createTexture()!;
+      gl.bindTexture(gl.TEXTURE_CUBE_MAP, this.env8Tex);
+      gl.texStorage2D(gl.TEXTURE_CUBE_MAP, 6, gl.RGBA8, 128, 128);
+      gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      this.env8Fb = gl.createFramebuffer()!;
+    }
+    this.env8Key = key;
+    const p = this.env8Prog, u = p.u, e = env8Basis(st.light.dir);
+    gl.useProgram(p.prog);
+    gl.uniform3fv(u.u_lightCol, st.light.color);
+    gl.uniformMatrix3fv(u.u_key8, false, e.key);
+    gl.uniformMatrix3fv(u.u_rim8, false, e.rim);
+    gl.uniform4fv(u.u_fx8, this.s8);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.env8Fb);
+    gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.disable(gl.SCISSOR_TEST);
+    gl.bindVertexArray(this.quad);
+    for (let lv = 0; lv < 6; lv++) {
+      const size = 128 >> lv;
+      gl.viewport(0, 0, size, size);
+      gl.uniform1f(u.u_size, size);
+      gl.uniform1f(u.u_rough, (lv / 5) * (lv / 5));
+      for (let f = 0; f < 6; f++) {
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_CUBE_MAP_POSITIVE_X + f, this.env8Tex, lv);
+        gl.uniform1i(u.u_face, f);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      }
+    }
+    gl.bindVertexArray(null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+
   readCache(): Float32Array[] | null {
     const c = this.cache;
     if (!c || !this.useCache) return null;
@@ -1321,6 +1403,7 @@ export class EngineRenderer implements WorldRenderer {
     return {
       renderer: 'engine',
       engine: this.v7 ? 'v7' : 'v6',
+      fx8: this.fx8,
       v7: this.v7,
       cacheShare: +this.cacheShare.toFixed(3),
       uploadsSkipped: this.uploadsSkipped,

@@ -5,7 +5,8 @@ import sc from '@sparticuz/chromium';
 import { createServer } from 'node:http';
 import { readFileSync, existsSync, statSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, extname, resolve } from 'node:path';
-const DIR = resolve(process.argv[2]); const OUT = resolve(process.argv[3]); const LOOKS = (process.argv[4] || '0,1,2,3').split(',').map(Number);
+const DIR = resolve(process.argv[2]); const OUT = resolve(process.argv[3]); // looks: name=fx[:s0/s1/s2/s3] (fx = v8 effect bits: 1 env, 2 tone, 4 bloom, 8 plate, 16 coat, 32 fire, 64 haze, 128 agx)
+const LOOKS = (process.argv[4] || 'v7=0,A=7,AP=15').split(',').map((x) => { const [n, rest] = x.split('='); const [fx, st] = rest.split(':'); return { n, fx: Number(fx), s: st ? st.split('/').map(Number) : [1, 1, 1, 0.7] }; });
 const PORT = Number(process.env.PORT || 4381);
 mkdirSync(OUT, { recursive: true });
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
@@ -32,11 +33,11 @@ for (const exp of (process.env.EXPS || 'crystal-garden,healing-bridge,fire-latti
     m.syncControls(); m.setQuality(q); const r = m.renderer; r.v7 = true; r.off7.add('ebr'); r.snap?.(); r.view.camera.reset(true);
   }, [exp, Number(process.env.Q || 2), TICKS]);
   await frames(30);
-  for (const look of LOOKS) {
-    const d = await page.evaluate(async (look) => {
+  for (const { n: name, fx, s: st } of LOOKS) {
+    const d = await page.evaluate(async ([fx, st]) => {
       const m = window.__morph, r = m.renderer, w = m.engine.world, now = 1000;
       r.skip.add('particles');
-      r.look8 = look; r.time = 0;
+      r.fx8 = fx; r.s8.set(st); r.time = 0;
       r.draw(w, now, 0); r.readFrame();
       const vsU = r.vs.update, phU = r.dyn6?.update;
       r.vs.update = () => false; if (r.dyn6) r.dyn6.update = () => {};
@@ -48,10 +49,10 @@ for (const exp of (process.env.EXPS || 'crystal-garden,healing-bridge,fire-latti
       ts.sort((a, b) => a - b);
       let bin = ''; for (let i = 0; i < px.length; i += 0x8000) bin += String.fromCharCode.apply(null, px.subarray(i, i + 0x8000));
       return { w: r.canvas.width, h: r.canvas.height, ms: ts[2], b64: btoa(bin) };
-    }, look);
-    writeFileSync(join(OUT, `${exp}-L${look}.rgba`), Buffer.from(d.b64, 'base64'));
-    meta.rows.push({ exp, look, w: d.w, h: d.h, medianDrawMs: +d.ms.toFixed(1) });
-    console.log(exp, 'look', look, d.w + 'x' + d.h, d.ms.toFixed(1), 'ms');
+    }, [fx, st]);
+    writeFileSync(join(OUT, `${exp}-${name}.rgba`), Buffer.from(d.b64, 'base64'));
+    meta.rows.push({ exp, name, fx, strengths: st, w: d.w, h: d.h, medianDrawMs: +d.ms.toFixed(1) });
+    console.log(exp, name, d.w + 'x' + d.h, d.ms.toFixed(1), 'ms');
   }
 }
 writeFileSync(join(OUT, 'shots.json'), JSON.stringify(meta, null, 2));

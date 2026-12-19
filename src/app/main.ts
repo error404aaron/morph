@@ -10,7 +10,7 @@ import { makeSave, encodeSave, decodeSave } from '../sim/serialize';
 import { ClassicRenderer, replicatorRGB } from './classicRenderer';
 import { GLRenderer } from '../render/glRenderer';
 import { LivingRenderer, V3_LEVELS } from '../render/v3/livingRenderer';
-import { EngineRenderer, ENGINE_LEVELS } from '../engine/renderer';
+import { EngineRenderer, ENGINE_LEVELS, FX8 } from '../engine/renderer';
 import { QualityController, LEVELS, type QualityMode } from '../render/quality';
 import type { WorldRenderer } from '../render/types';
 import { putSave, getSave, listSaves, deleteSave, requestPersistence, type SaveMeta } from './storage';
@@ -38,6 +38,23 @@ const MAX_REBUILDS = 2;
 const PREF_RENDERER = 'morph.v7.renderer';
 const PREF_QUALITY = 'morph.quality';
 const PREF_DYNAMICS = 'morph.v7.dynamics';
+// v8 rendering effects: each can be switched off (all off = the v7 image) and has a strength slider
+const PREF_FX8 = 'morph.v8.fx';
+const FX8_ROWS = [
+  { bit: FX8.env, idx: 0, name: 'Studio lighting', max: 150, def: 100 },
+  { bit: FX8.tone, idx: 1, name: 'Tone and colour', max: 100, def: 100 },
+  { bit: FX8.bloom, idx: 2, name: 'Soft bloom', max: 200, def: 100 },
+  { bit: FX8.plate, idx: 3, name: 'Mirror plate', max: 100, def: 70 },
+];
+const FX8_ALL = FX8_ROWS.reduce((a, r) => a | r.bit, 0);
+function readFx8(): { fx: number; s: number[] } {
+  const d = { fx: FX8_ALL, s: FX8_ROWS.map((r) => r.def / 100) };
+  try {
+    const j = JSON.parse(readPref(PREF_FX8) ?? 'null');
+    if (j && typeof j.fx === 'number' && Array.isArray(j.s) && j.s.length === 4) return { fx: j.fx & FX8_ALL, s: j.s.map((v: unknown, i: number) => Math.min(FX8_ROWS[i].max / 100, Math.max(0, Number(v) || 0))) };
+  } catch { /* defaults */ }
+  return d;
+}
 function readPref(key: string): string | null {
   try {
     return localStorage.getItem(key);
@@ -159,6 +176,9 @@ class App {
       try {
         const g = new EngineRenderer(canvas, w, gh, this.quality, 'materials');
         g.dynamics = readPref(PREF_DYNAMICS) !== '0';
+        const f8 = readFx8();
+        g.fx8 = f8.fx;
+        g.s8.set(f8.s);
         g.onLost = () => this.onGpuLost(g, 'engine');
         g.onRestored = () => {
           window.clearTimeout(this.restoreTimer);
@@ -404,6 +424,9 @@ class App {
       </div>
       <p class="muted small" id="gfx-note"></p>
       <div class="row-between"><span>Matter dynamics</span><button class="switch" id="dyn-view" role="switch" aria-checked="true" aria-label="Matter dynamics"></button></div>
+      <h3>v8 rendering</h3>
+      ${FX8_ROWS.map((r) => `<div class="row-between"><span>${r.name} <span class="muted small" id="fx8v-${r.bit}"></span></span><button class="switch" id="fx8-${r.bit}" role="switch" aria-checked="true" aria-label="${r.name}"></button></div>
+      <input class="range" id="fx8s-${r.bit}" type="range" min="0" max="${r.max}" step="5" aria-label="${r.name} strength" />`).join('')}
       <div class="row-between"><span>Heat overlay</span><button class="switch" id="heat-view" role="switch" aria-checked="false" aria-label="Heat overlay"></button></div>
       <h3>Run</h3>
       <div class="btn-row"><button class="btn" id="reseed-btn">New random seed</button><button class="btn" id="bench-btn">Benchmark</button></div>
@@ -449,6 +472,23 @@ class App {
       writePref(PREF_DYNAMICS, r.dynamics ? '1' : '0');
       this.syncMenu();
     });
+    const saveFx8 = (r: EngineRenderer) => writePref(PREF_FX8, JSON.stringify({ fx: r.fx8, s: Array.from(r.s8) }));
+    for (const row of FX8_ROWS) {
+      $(`#fx8-${row.bit}`, sheet).addEventListener('click', () => {
+        if (this.renderer.kind !== 'engine') return;
+        const r = this.renderer as EngineRenderer;
+        r.fx8 ^= row.bit;
+        saveFx8(r);
+        this.syncMenu();
+      });
+      $(`#fx8s-${row.bit}`, sheet).addEventListener('input', (e) => {
+        if (this.renderer.kind !== 'engine') return;
+        const r = this.renderer as EngineRenderer;
+        r.s8[row.idx] = Number((e.target as HTMLInputElement).value) / 100;
+        saveFx8(r);
+        this.syncMenu();
+      });
+    }
     $('#bench-btn', sheet).addEventListener('click', () => void this.runBenchmark());
     $('#reseed-btn', sheet).addEventListener('click', () => {
       this.loadExperiment(this.engine.experimentId, (Date.now() % 1_000_000) + 2);
@@ -496,6 +536,18 @@ class App {
     const dynBtn = $('#dyn-view') as HTMLButtonElement;
     dynBtn.setAttribute('aria-checked', String(kind === 'engine' && (this.renderer as EngineRenderer).dynamics));
     dynBtn.disabled = kind !== 'engine';
+    for (const row of FX8_ROWS) {
+      const r = kind === 'engine' ? (this.renderer as EngineRenderer) : null;
+      const on = !!r && (r.fx8 & row.bit) !== 0;
+      const sw = $(`#fx8-${row.bit}`) as HTMLButtonElement;
+      sw.setAttribute('aria-checked', String(on));
+      sw.disabled = !r;
+      const sl = $(`#fx8s-${row.bit}`) as HTMLInputElement;
+      const pct = r ? Math.round(r.s8[row.idx] * 100) : row.def;
+      sl.value = String(pct);
+      sl.disabled = !on;
+      $(`#fx8v-${row.bit}`).textContent = on ? `${pct}%` : 'off';
+    }
     ($('#bench-btn') as HTMLButtonElement).disabled = kind !== 'engine';
     const gl = kind !== 'classic';
     const active = kind === 'engine' ? 'engine' : kind === 'living' ? 'living' : kind === 'gl' ? 'enhanced' : 'classic';
@@ -876,18 +928,20 @@ class App {
     await this.autosave();
     this.closeSheets();
     const r = this.renderer as EngineRenderer;
-    const saved = { engine: this.engine, playing: this.playing, speedIdx: this.speedIdx, mode: this.quality.mode, v7: r.v7 };
+    const saved = { engine: this.engine, playing: this.playing, speedIdx: this.speedIdx, mode: this.quality.mode, v7: r.v7, fx8: r.fx8 };
+    // v8: the effects as set in the menu (all four if every one is off, so the comparison still means something)
+    const fx8On = r.fx8 || FX8_ALL;
     const bench: { rec: number[] | null; work: number[] | null; stop: boolean } = (this.bench = { rec: null, work: null, stop: false });
     const ov = $('#bench-ov');
     ov.classList.add('on');
     $('#bench-stop').onclick = () => { bench.stop = true; };
     const sleep = (ms: number) => new Promise<void>((res) => setTimeout(res, ms));
-    // v7: each scene three ways on identical state: the v6 engine path and the v7 path at fixed High, then the v7
-    // path under automatic quality (which level and resolution it settles on is the stable-performance answer)
+    // v8: each scene three ways on identical state: v7 (effects off) and v8 (effects on) at fixed High, then v8
+    // under automatic quality (which level and resolution it settles on is the stable-performance answer)
     const RUNS = [
-      { label: 'v6 High', v7: false, auto: false },
-      { label: 'v7 High', v7: true, auto: false },
-      { label: 'v7 Auto', v7: true, auto: true },
+      { label: 'v7 High', v7: true, fx: 0, auto: false },
+      { label: 'v8 High', v7: true, fx: fx8On, auto: false },
+      { label: 'v8 Auto', v7: true, fx: fx8On, auto: true },
     ];
     type Row = { id: string; name: string; fps: number[]; p95: number[]; work: number[]; settled: string };
     const rows: Row[] = [];
@@ -905,6 +959,7 @@ class App {
           k++;
           $('#bench-msg').textContent = `${k}/${total} · ${ex.name} · ${run.label}`;
           r.v7 = run.v7;
+          r.fx8 = run.fx;
           this.engine = new Engine(ex.id, 1);
           for (let i = 0; i < 300; i++) this.engine.tick();
           r.snap();
@@ -931,6 +986,7 @@ class App {
     } finally {
       this.engine = saved.engine;
       r.v7 = saved.v7;
+      r.fx8 = saved.fx8;
       this.quality.setMode(saved.mode, performance.now());
       this.playing = saved.playing;
       this.speedIdx = saved.speedIdx;
@@ -947,13 +1003,14 @@ class App {
       `MORPH v${__APP_VERSION__} benchmark ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC${bench.stop ? ' (stopped early)' : ''}`,
       `Device: ${navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 110)}`,
       `Screen ${screen.width}x${screen.height} @${devicePixelRatio}x, sim 1x, ${measure / 1000} s per run`,
-      'Scene               v6 High fps (p95 ms) | v7 High fps (p95 ms) | v7 Auto fps, settles at',
+      `v8 effects ${fx8On} (${FX8_ROWS.map((x) => `${x.name} ${Math.round(r.s8[x.idx] * 100)}%`).join(', ')})`,
+      'Scene               v7 High fps (p95 ms) | v8 High fps (p95 ms) | v8 Auto fps, settles at',
     ];
     const done = rows.filter((x) => RUNS.every((_, i) => x.fps[i] !== undefined));
     for (const x of rows) lines.push(`${x.name.padEnd(19)} ${f1(x.fps[0])} (${f1(x.p95[0])})       | ${f1(x.fps[1])} (${f1(x.p95[1])})       | ${f1(x.fps[2])}  ${x.settled}`);
     if (done.length) {
       const avg = (i: number) => done.reduce((a, x) => a + x.fps[i], 0) / done.length;
-      lines.push(`Average fps: v6 High ${avg(0).toFixed(1)}, v7 High ${avg(1).toFixed(1)}, v7 Auto ${avg(2).toFixed(1)}`);
+      lines.push(`Average fps: v7 High ${avg(0).toFixed(1)}, v8 High ${avg(1).toFixed(1)}, v8 Auto ${avg(2).toFixed(1)}`);
     }
     const text = lines.join('\n');
     $('#bench-out').textContent = text;

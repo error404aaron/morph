@@ -13,6 +13,7 @@ declare const __APP_VERSION__: string;
 // Loose views of the app and renderer internals the overlay reads (debug only).
 type R = {
   v7: boolean;
+  fx8?: number;
   off7: Set<string>;
   why7: Record<string, number>;
   ebrArmed: boolean;
@@ -244,7 +245,7 @@ export function installDebug(app0: unknown): void {
     const ex = EXPERIMENTS.find((e) => e.id === app.engine.experimentId)?.name ?? app.engine.experimentId;
     const now = performance.now();
     const near = (q.changes as { at: number; from: number; to: number; scale?: number }[]).filter((c) => Math.abs(now - c.at) < 2500);
-    return `${ex} · ${rr.kind === 'engine' ? (rr.v7 ? 'v7' : 'v6') : rr.kind} · ${q.mode === 'auto' ? 'Auto' : 'fixed'} ${ENGINE_LEVELS[q.level].name}${q.scale < 1 ? ` ${Math.round(q.scale * 100)}%` : ''}${q.thermal ? ' · hold ON' : ''}${near.length ? ` · Auto changed ${near.map((c) => `${ENGINE_LEVELS[c.from].name[0]}>${ENGINE_LEVELS[c.to].name[0]}${c.scale !== undefined && c.scale < 1 ? `${Math.round(c.scale * 100)}%` : ''}`).join(',')}` : ''}${st.busy ? ` · during ${st.busy}` : ''}`;
+    return `${ex} · ${rr.kind === 'engine' ? (rr.v7 ? 'v7' : 'v6') + (rr.fx8 ? ' v8fx' + rr.fx8 : '') : rr.kind} · ${q.mode === 'auto' ? 'Auto' : 'fixed'} ${ENGINE_LEVELS[q.level].name}${q.scale < 1 ? ` ${Math.round(q.scale * 100)}%` : ''}${q.thermal ? ' · hold ON' : ''}${near.length ? ` · Auto changed ${near.map((c) => `${ENGINE_LEVELS[c.from].name[0]}>${ENGINE_LEVELS[c.to].name[0]}${c.scale !== undefined && c.scale < 1 ? `${Math.round(c.scale * 100)}%` : ''}`).join(',')}` : ''}${st.busy ? ` · during ${st.busy}` : ''}`;
   };
   pace.ctx = ctx;
   pace.autoNear = () => {
@@ -352,7 +353,7 @@ export function installDebug(app0: unknown): void {
     L.push(...pace.lines(st.timing === 'gpu' && g0 && g0.frames ? g0.total : NaN));
     if (!isEngine()) { L.push(`renderer ${rr.kind} (debug readings need the MORPH Engine)`); return L; }
     const s = rr.stats() as Record<string, number | string | boolean | number[]>;
-    L.push(`path ${rr.v7 ? 'v7' : 'v6'} · ${q.mode === 'auto' ? 'Auto' : 'fixed'} ${ENGINE_LEVELS[q.level].name}${q.scale < 1 ? ` ${Math.round(q.scale * 100)}%` : ''}${q.thermal ? ' · sustained-load hold ON' : ''}`);
+    L.push(`path ${rr.v7 ? 'v7' : 'v6'}${rr.fx8 ? ' + v8 effects ' + rr.fx8 : ''} · ${q.mode === 'auto' ? 'Auto' : 'fixed'} ${ENGINE_LEVELS[q.level].name}${q.scale < 1 ? ` ${Math.round(q.scale * 100)}%` : ''}${q.thermal ? ' · sustained-load hold ON' : ''}`);
     L.push(`buffer ${(s.buffer as number[]).join('x')} · css ${rr.view.cssW}x${rr.view.cssH} @${rr.view.dpr} · hdr ${rr.hdr}`);
     const tiles = rr.tilesX * rr.tilesY;
     const w = rr.why7;
