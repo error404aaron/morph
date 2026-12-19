@@ -1,11 +1,11 @@
-/* MORPH v6 service worker: precache the app shell, serve cache-first, update in the background. */
-const VERSION = '7bf7dd611064';
-// Each MORPH build family keeps its own cache prefix: v1, the v2, v3, v4, v5 and v6 previews can share an origin
+/* MORPH v7 service worker: precache the app shell, serve cache-first, update in the background. */
+const VERSION = '8943ffb492a4';
+// Each MORPH build family keeps its own cache prefix: v1, the v2-v7 previews and the main address can share an origin
 // (CacheStorage is per origin, not per scope) without one deleting another's offline copy.
 const PREFIX = 'morph-main-';
 const CACHE = `${PREFIX}${VERSION}`;
-const PRECACHE = ["./","./index.html","./assets/index-BAtJz5el.css","./assets/index-eZHa62NQ.js","./icons/apple-touch-icon.png","./icons/icon-192.png","./icons/icon-512.png","./icons/icon-maskable-512.png","./manifest.webmanifest"];
-const SCOPE = new URL(self.registration.scope).pathname; // e.g. /morph/v6/
+const PRECACHE = ["./","./index.html","./assets/debug-DRZClS95.js","./assets/index-BAtJz5el.css","./assets/index-BDC1DP_u.js","./icons/apple-touch-icon.png","./icons/icon-192.png","./icons/icon-512.png","./icons/icon-maskable-512.png","./manifest.webmanifest"];
+const SCOPE = new URL(self.registration.scope).pathname; // e.g. /morph/v7/
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -22,7 +22,7 @@ self.addEventListener('activate', (event) => {
         Promise.all(
           keys.map(async (k) => {
             if (k === CACHE) return;
-            if (k.startsWith(PREFIX)) return caches.delete(k); // an older v6 build
+            if (k.startsWith(PREFIX)) return caches.delete(k); // an older v7 build
             // Another MORPH build's cache is removed only when it served this very scope, i.e. when this
             // build replaced it at its own address. Builds at other addresses keep their offline copies.
             if (k.startsWith('morph-')) {
