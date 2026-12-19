@@ -56,6 +56,8 @@ const PARTS: [string, string][] = [
   ['shellrows', 'shell rows only'],
   ['tiles', 'tiled cache'],
   ['uploads', 'upload skipping'],
+  ['b1', 'B1 clears'],
+  ['b2a', 'B2a half cache'],
 ];
 
 const pct = (a: number[], q: number) => {
@@ -345,7 +347,7 @@ export function installDebug(app0: unknown): void {
     L.push(`buffer ${(s.buffer as number[]).join('x')} · css ${rr.view.cssW}x${rr.view.cssH} @${rr.view.dpr} · hdr ${rr.hdr}`);
     const tiles = rr.tilesX * rr.tilesY;
     const w = rr.why7;
-    L.push(`cache ${rr.v7 ? (w.full ? 'full redraw' : `${w.tiles}/${tiles} tiles`) : 'full redraw (v6)'} · share ${f1(rr.cacheShare * 100)}%`);
+    L.push(`cache ${rr.v7 ? (w.full ? 'full redraw' : `${w.tiles}/${tiles} tiles${w.b2a ? ' (B2a: half held to next frame)' : ''}`) : 'full redraw (v6)'} · share ${f1(rr.cacheShare * 100)}%`);
     L.push(`upload ${f1(rr.dbgUpBytes / 1024)} KB/frame · textures skipped ${s.uploadsSkipped} · cpu upload ${f1(s.uploadMs as number)} ms`);
     L.push(`draws ${s.draws} · tris ${s.triangles} · instances ${s.instances} · particles ${Number(s.shards) + Number(s.sparks)}`);
     L.push(`renderer cpu ${f1(s.cpuMs as number)} ms · dynamics cpu ${f1(s.physMs as number)} ms`);

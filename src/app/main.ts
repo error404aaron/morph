@@ -979,7 +979,8 @@ async function boot(): Promise<void> {
   if (resumed) app.toast(`Resumed ${getExperiment(app.engine.experimentId).name} at tick ${app.engine.world.tick}`);
   else app.toast(getExperiment(app.engine.experimentId).hint, '', 3600);
   app.start();
-  if (__MORPH_DEBUG__) void import('./debug').then((m) => m.installDebug(app));
+  // the debug overlay: always in the debug build; in other builds only when the address ends in ?debug
+  if (__MORPH_DEBUG__ || new URLSearchParams(location.search).has('debug')) void import('./debug').then((m) => m.installDebug(app));
   try {
     sessionStorage.removeItem('morph.v7.bridge'); // v7 started: a bridge retry counter is no longer needed
   } catch {}
