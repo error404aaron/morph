@@ -76,3 +76,10 @@ That run sets the per-scene default configuration from device figures; scenes un
 - Dec 20 10:05 UTC, OWNER-DEVICE (iPhone 16e, v8.1.0-exp.1): Crystal Garden zoom-and-pan check: "Glints" (stones glint, no
   blinking reported). Confirms on device the motion qualification reading: the extra change in motion is
   scintillation, not flicker. Benchmark v8 effects text still pending.
+- Dec 20 10:12 UTC, Aaron's visual qualification update: crystal rendering has preliminary visual acceptance
+  (OWNER-observed glints); performance qualification pending. Directive: preserve the current crystal rendering (no
+  corrective changes to visually successful effects); use the Benchmark v8 effects text to find bottlenecks and set the
+  default configuration; keep fidelity while improving frame pacing and efficiency; no owner asks until a meaningful
+  milestone. Formal visual and performance acceptance remain outstanding.
+- Ready for his text: `node scripts/v8-bench-analyse.mjs <text>` classifies each scene by his FPS classes, gives the
+  per-frame cost of Material models and Bounce light from the fps difference, and suggests a per-scene default.
