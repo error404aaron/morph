@@ -82,3 +82,42 @@ artifacts/v8/device/bench-v8.2.0-exp.1-2026-12-20-run2.txt.
 - Why the update did not reach the phone: the service worker serves the cached build first and installs a new one in
   the background when the page loads; the page already open keeps the old code. A page opened before 19:56 (or opened
   once since) shows v8.2.0-exp.1 until it is fully closed and opened again.
+
+## Fixed benchmark on the phone (OWNER-DEVICE, v8.2.1-exp.1, Dec 20 20:13 UTC)
+artifacts/v8/device/bench-v8.2.1-exp.1-2026-12-20.txt; analysis bench-v8.2.1-exp.1-analysis.txt. Third benchmark
+session in about an hour; busy-frame resolution drop and shedding held off; each cell two runs (mirrored).
+
+| Scene | v8 all ms | vs v7 | materials | bounce | x at 50% res | pixel part | fixed part | CPU ms |
+|---|---|---|---|---|---|---|---|---|
+| Crystal Garden | 79.4 | n/a (v7 runs 28 and 13 FPS) | +4.2 | +2.4 | 1.51 | 35.6 | 43.7 | 13.1 |
+| Self-Healing Bridge | 57.5 | +1.0 | +1.3 | +1.3 | 1.66 | 30.3 | 27.1 | 11.7 |
+| Fire Lattice | 67.6 | +1.8 | +2.2 | +1.3 | 1.56 | 32.4 | 35.2 | 11.0 |
+| Replicator Soup | 83.3 | +3.3 | +3.3 | +3.3 | 1.49 | 36.6 | 46.7 | 15.8 |
+| Avalanche | 41.3 | +4.1 | +3.7 | +4.4 | 1.49 | 18.1 | 23.3 | 7.0 |
+| Selection Pressure | 87.7 | +3.7 | +3.0 | +3.7 | 1.52 | 39.9 | 47.8 | 17.1 |
+
+ms per frame from mean fps. "materials" / "bounce" = v8 all minus the run without it. Pixel and fixed parts from a
+two-point fit (frame = fixed + pixel x share of pixels; 50% resolution per axis = a quarter of the pixels).
+
+### What the device shows (DEVICE-MEASURED unless marked)
+- The repeats agree: 29 of 30 cells within 0.4 FPS of their twin, so this session ranks configurations reliably.
+  Exception: Crystal Garden v7 (28.1 then 13.3 FPS), the first and last runs of the session's first scene.
+- v8 with all eight costs 1.0-4.1 ms per frame over v7 at fixed High (2-10%), in the 5 scenes that can be compared.
+- Material models and Bounce light are that cost. Removing either one alone brings the frame back to v7 within about
+  0.5 ms (for example Replicator Soup: v8 +3.3, without materials +0.0, without bounce +0.0). The two costs are not
+  additive: only both together cost. INFERENCE (not measurable here): the combined surface shader crosses a GPU
+  register or occupancy limit when both are compiled in; each alone stays under it.
+- No scene is limited by the main-thread CPU (6-17 ms of 41-88 ms frames). Every scene is GPU-bound at fixed High:
+  a quarter of the pixels gives only x1.5-1.7, so about half of each frame is pixel work and half is GPU work that
+  does not scale with resolution (23-48 ms). INFERENCE: the fixed part is mostly the per-frame surface cache work on
+  busy frames (v7 found busy scenes redraw the whole cache), which v8 does not change.
+- Why every column is lower than the first session (v7 average 17.5 vs 33.2): on the busy scenes, holding the
+  resolution drop off explains it (Replicator Soup: the drop to 80% would save 0.36 x 36.6 = 13 ms, 83 -> 67 ms =
+  15 FPS, which is what session 1 read). Crystal Garden and Bridge fell further (57-60 -> 13-20 FPS); heat after three
+  sessions likely contributes (Crystal Garden v7 itself fell from 28 to 13 within this session); the cause there is
+  not separated.
+
+### Default configuration (from device evidence)
+All eight on at default strengths, with armed shedding as built. Device cost at fixed High 1-4 ms; shedding switches
+Material models and Bounce light off on busy frames after missed frames, and the device shows removing either one
+removes that cost, so under load the default costs about what v7 costs while calm frames keep full fidelity.
