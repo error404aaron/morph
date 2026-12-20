@@ -1,0 +1,36 @@
+{
+ "results": [
+  {
+   "name": "benchmark returns v7 High, v8 High and v8 Auto per scene",
+   "ok": true,
+   "info": "MORPH v8.1.0-exp.1 benchmark 2026-12-20 07:08 UTC\nDevice: (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/141.0.7390.0 Safari/537.36\nScreen 390x844 @2x, sim 1x, 9 s per run\nv8 effects 1839 (Studio lighting 100%, Tone and colour 100%, Soft bloom 100%, Mirror plate 70%, Crystal flashes 100%, Crystal optics 100%, Material models 100%, Bounce light 100%)\nScene               v7 High fps (p95 ms) | v8 High fps (p95 ms) | v8 Auto fps, settles at\nSelf-Healing Bridge   4.4 (250.0)       |   4.0 (250.0)       |   5.8  High 80%\nFire Lattice          4.0 (250.0)       |   4.0 (250.0)       |   5.1  High 90%\nAverage fps: v7 High 4.2, v8 High 4.0, v8 Auto 5.5"
+  },
+  {
+   "name": "Benchmark v8 effects returns v7, v8 all, no materials and no bounce per scene, effects restored",
+   "ok": true,
+   "info": "MORPH v8.1.0-exp.1 v8 effects benchmark 2026-12-20 07:09 UTC\nDevice: (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/141.0.7390.0 Safari/537.36\nScreen 390x844 @2x, sim 1x, 5 s per run\nv8 effects 1839 (Studio lighting 100%, Tone and colour 100%, Soft bloom 100%, Mirror plate 70%, Crystal flashes 100%, Crystal optics 100%, Material models 100%, Bounce light 100%)\nAll runs fixed High. fps (p95 frame ms) per run:\nScene               v7               | v8 all           | no materials     | no bounce        \nSelf-Healing Bridge   4.0 (250.0)    |   4.0 (250.0)    |   7.5 (250.0)    |   4.0 (250.0)    \nAverage fps: v7 4.0, v8 all 4.0, no materials 7.5, no bounce 4.0 fx 1839"
+  },
+  {
+   "name": "results sheet is open with the same text",
+   "ok": true
+  },
+  {
+   "name": "session restored (experiment, tick, hash, paused, quality mode, dynamics, v7 path)",
+   "ok": true,
+   "info": "{\"before\":{\"exp\":\"avalanche\",\"tick\":120,\"hash\":\"9b739854\",\"mode\":\"auto\",\"dyn\":true,\"v7\":true},\"after\":{\"exp\":\"avalanche\",\"tick\":120,\"hash\":\"9b739854\",\"mode\":\"auto\",\"dyn\":true,\"v7\":true,\"playing\":false}}"
+  },
+  {
+   "name": "Matter dynamics switch turns dynamics off and on and remembers it",
+   "ok": true,
+   "info": "{\"a\":\"true\",\"c\":\"false\",\"d1\":false,\"d2\":true,\"pref\":\"1\"}"
+  },
+  {
+   "name": "no page errors",
+   "ok": true,
+   "info": ""
+  }
+ ],
+ "text": "MORPH v8.1.0-exp.1 benchmark 2026-12-20 07:08 UTC\nDevice: (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/141.0.7390.0 Safari/537.36\nScreen 390x844 @2x, sim 1x, 9 s per run\nv8 effects 1839 (Studio lighting 100%, Tone and colour 100%, Soft bloom 100%, Mirror plate 70%, Crystal flashes 100%, Crystal optics 100%, Material models 100%, Bounce light 100%)\nScene               v7 High fps (p95 ms) | v8 High fps (p95 ms) | v8 Auto fps, settles at\nSelf-Healing Bridge   4.4 (250.0)       |   4.0 (250.0)       |   5.8  High 80%\nFire Lattice          4.0 (250.0)       |   4.0 (250.0)       |   5.1  High 90%\nAverage fps: v7 High 4.2, v8 High 4.0, v8 Auto 5.5",
+ "text8": "MORPH v8.1.0-exp.1 v8 effects benchmark 2026-12-20 07:09 UTC\nDevice: (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/141.0.7390.0 Safari/537.36\nScreen 390x844 @2x, sim 1x, 5 s per run\nv8 effects 1839 (Studio lighting 100%, Tone and colour 100%, Soft bloom 100%, Mirror plate 70%, Crystal flashes 100%, Crystal optics 100%, Material models 100%, Bounce light 100%)\nAll runs fixed High. fps (p95 frame ms) per run:\nScene               v7               | v8 all           | no materials     | no bounce        \nSelf-Healing Bridge   4.0 (250.0)    |   4.0 (250.0)    |   7.5 (250.0)    |   4.0 (250.0)    \nAverage fps: v7 4.0, v8 all 4.0, no materials 7.5, no bounce 4.0",
+ "errors": []
+}

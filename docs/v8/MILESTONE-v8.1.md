@@ -23,3 +23,21 @@ Work items (each with a prediction written before it is built; EMU vs device lab
 Consolidated owner milestone at the end: one run of "Benchmark v8 effects" plus a look; that sets the per-scene
 default configuration from device figures. Scenes below 55 FPS get targeted work by cause (shader complexity,
 bandwidth, resolution or frame scheduling), using the v7 debug overlay readings where needed.
+
+## Results (Dec 20 2026, v8.1.0-exp.1, EMU unless marked)
+1. Per-feature Benchmark: built (Menu > Run > Benchmark v8 effects: v7, v8 all, no materials, no bounce, fixed High,
+   order alternated per scene). Prediction: gives per-feature device cost in one owner run. Pending owner.
+2. Diffuse light from the cube: DEFERRED. MODEL: no efficiency gain (the v8 analytic diffuse is already ~10 ALU);
+   the gain would be consistency only. Kept for a later look-focused cycle.
+3. Shared crystal path: built. Prediction: crystal-garden cost -0..3%. Actual: +15% vs v7 after, +14% before
+   (interleaved, same run conditions): no measurable change, within the band, as predicted. Look: the red/orange
+   speckles from Crystal flashes' separate fringes are gone (artifacts: s81 comparison in cycle notes).
+4. Armed shedding: built (reuses v7.0.4's arming: 3 missed busy frames within 120 -> early busy resolution; while
+   it is on, Material models and Bounce light are skipped by uniform branch). Prediction: saves 3-6% of a busy frame.
+   Actual: with both at strength 0 (what shedding uploads) all eight cost +10% vs v7 instead of +14% (selection
+   pressure) and +6% instead of +10% (healing bridge): about 4% of a frame. Never active on a phone that keeps up.
+5. Motion qualification (orbit + still camera, v7 vs v8 all eight):
+   - Crystal garden: still camera 0 reversals both; orbit 466 (v7) vs 893 (v8) reversals per frame in the stone
+     mask: the clear stones scintillate (moving reflections), as recorded in cycle 1.
+   - Healing bridge (whole frame): still camera 0 reversals both, large jumps 118 vs 6 per frame (v8 steadier);
+     orbit 6491 vs 6074 reversals per frame (v8 6% fewer).

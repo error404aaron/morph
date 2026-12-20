@@ -62,3 +62,14 @@ Crystal flashes made stable (anti-aliased roughness). Details, predictions and r
   qualification; promotion to /morph/ needs his explicit yes (not given). /morph/ stays v7.0.4-exp.2.
 - Default configuration decision (from this evidence): all eight effects on at their default strengths, as shipped
   in exp.3. Revisit only with per-scene device figures (next consolidated milestone).
+
+## v8.1.0-exp.1 (Dec 20 2026, Aaron "Yes. Proceed with development")
+Integrated efficiency milestone (docs/v8/MILESTONE-v8.1.md): per-feature Benchmark, armed shedding of Material models
+and Bounce light on busy frames (only after missed frames), shared crystal path (optics + flashes), motion
+qualification. The eight features and their defaults are unchanged; all off = v7.
+
+### Consolidated iPhone 16e milestone (owner, one session)
+1. Open /morph/v8/, wait for "Offline cache ready", reload once.
+2. Menu > Run > Benchmark v8 effects; send the text (per scene: v7, v8 all, no materials, no bounce).
+3. Glance at Crystal Garden (zoom on a stone and pan slowly) for anything that blinks rather than glints.
+That run sets the per-scene default configuration from device figures; scenes under 55 FPS get targeted work.
