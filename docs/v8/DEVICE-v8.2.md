@@ -58,3 +58,27 @@ reason to switch Material models or Bounce light off by default. Fire Lattice st
 - About 7.5 minutes for the six scenes (10 runs of 7.5 s each per scene).
 - Analyser: scripts/v8-bench-analyse.mjs reads both formats, counts a cost only when it exceeds the two runs' spread,
   and names each scene's limit.
+
+## Second run of the old benchmark (OWNER-DEVICE, Dec 20 20:02 UTC, still v8.2.0-exp.1)
+The phone ran the cached v8.2.0-exp.1 (header and layout), not v8.2.1-exp.1 published at 19:56 (see below).
+artifacts/v8/device/bench-v8.2.0-exp.1-2026-12-20-run2.txt.
+
+| Scene | v7 run 1 / run 2 | v8 all run 1 / run 2 | no materials | no bounce |
+|---|---|---|---|---|
+| Crystal Garden | 57.4 / 36.8 | 60.1 / 29.9 | 31.7 / 30.1 | 60.1 / 58.0 |
+| Self-Healing Bridge | 45.9 / 27.1 | 60.1 / 38.0 | 31.5 / 38.3 | 33.2 / 49.7 |
+| Fire Lattice | 36.4 / 16.6 | 27.8 / 16.2 | 16.7 / 16.7 | 16.6 / 16.5 |
+| Replicator Soup | 15.2 / 15.3 | 15.2 / 15.2 | 15.5 / 14.9 | 15.4 / 15.0 |
+| Avalanche | 29.7 / 27.0 | 28.7 / 27.3 | 29.6 / 29.1 | 29.8 / 29.6 |
+| Selection Pressure | 14.7 / 14.7 | 14.6 / 14.7 | 14.9 / 14.9 | 14.8 / 14.9 |
+
+- The same configuration of the same build moved by up to 30 FPS between the two sessions (Crystal Garden v8 all
+  60.1 -> 29.9, v7 57.4 -> 36.8; Fire Lattice v7 36.4 -> 16.6). The busy scenes (Replicator Soup, Selection
+  Pressure, Avalanche) repeat within about 1-3 FPS.
+- So in the old benchmark the differences between columns on Crystal Garden, Bridge and Fire Lattice are smaller than
+  the run-to-run variation: they say nothing about the effects' costs. Run 2 also shows v8 all = v7 within noise.
+- Fire Lattice at ~16 FPS in every column of run 2 (run 1 started at 36 and fell): heat or a busy-frame state that
+  persists, not an effect cost.
+- Why the update did not reach the phone: the service worker serves the cached build first and installs a new one in
+  the background when the page loads; the page already open keeps the old code. A page opened before 19:56 (or opened
+  once since) shows v8.2.0-exp.1 until it is fully closed and opened again.
