@@ -502,7 +502,7 @@ class App {
     }
     $('#bench-btn', sheet).addEventListener('click', () => void this.runBenchmark());
     $('#bench8-btn', sheet).addEventListener('click', () => void this.runBenchmark({ effects: true }));
-    $('#prof8-btn', sheet).addEventListener('click', () => void this.runBenchmark({ profile: true, measure: 4000 }));
+    $('#prof8-btn', sheet).addEventListener('click', () => void this.runBenchmark({ profile: true, settle: 1000, measure: 4000 }));
     $('#reseed-btn', sheet).addEventListener('click', () => {
       this.loadExperiment(this.engine.experimentId, (Date.now() % 1_000_000) + 2);
       this.closeSheets();
@@ -957,10 +957,16 @@ class App {
     // Bounce light, so one run on the phone shows what each of the two heaviest per-pixel effects costs there
     // v8.2: also v8 at half the render resolution per axis (a quarter of the pixels): if a scene speeds up there it is
     // limited by pixel work or memory traffic; if not, by the CPU (simulation, uploads, draw calls) or by scheduling
-    const RUNS: { label: string; v7: boolean; fx: number; auto: boolean; scale?: number }[] = opts.profile
+    // v8.2.3 "Profile v8 frame": on iOS a 1x1 readPixels does not wait for the GPU, so a per-phase timing measures only
+    // CPU submission. Instead, take one part of the frame away at a time and read the frame interval: what it saves is
+    // that part's real cost (all eight effects, fixed High, adaptive held off, each run twice, mirrored)
+    const RUNS: { label: string; v7: boolean; fx: number; auto: boolean; scale?: number; skip?: string[] }[] = opts.profile
       ? [
-          { label: '100%', v7: true, fx: fx8On, auto: false },
-          { label: '50%', v7: true, fx: fx8On, auto: false, scale: 0.5 },
+          { label: 'full frame', v7: true, fx: fx8On, auto: false },
+          { label: 'cache held', v7: true, fx: fx8On, auto: false, skip: ['cache'] },
+          { label: 'no surface', v7: true, fx: fx8On, auto: false, skip: ['surface'] },
+          { label: 'no micro+shell', v7: true, fx: fx8On, auto: false, skip: ['micro', 'shell'] },
+          { label: 'no bloom', v7: true, fx: fx8On, auto: false, skip: ['bloom'] },
         ]
       : opts.effects
       ? [
@@ -981,7 +987,8 @@ class App {
     // configuration it names; run each configuration twice in a mirrored order (A..E, E..A) so steady warming cancels
     const held = opts.effects || opts.profile ? ['ebr', 'shed8'].filter((k) => !r.off7.has(k)) : [];
     for (const k8 of held) r.off7.add(k8);
-    const reps = opts.effects ? 2 : 1;
+    const reps = opts.effects || opts.profile ? 2 : 1;
+    let skipped: string[] = []; // parts taken away for the current profile run (restored even if the run is stopped)
     const total = scenes.length * RUNS.length * reps;
     let k = 0;
     try {
@@ -990,7 +997,7 @@ class App {
         rows.push(row);
         // alternate which path goes first, so a phone warming up during the run does not favour either one
         const fwd = RUNS.map((_, i) => i);
-        const order = opts.profile ? fwd : opts.effects ? [...fwd, ...fwd.slice().reverse()] : si % 2 === 0 ? [0, 1, 2] : [1, 0, 2];
+        const order = opts.effects || opts.profile ? [...fwd, ...fwd.slice().reverse()] : si % 2 === 0 ? [0, 1, 2] : [1, 0, 2];
         for (const ri of order) {
           const run = RUNS[ri];
           if (bench.stop) break;
@@ -1007,20 +1014,17 @@ class App {
           this.speedIdx = SPEEDS.indexOf(1);
           this.quality.setMode(run.auto ? 'auto' : 2, performance.now());
           this.quality.forceScale = run.scale;
+          skipped = (run.skip ?? []).filter((x) => !r.skip.has(x));
+          for (const x of skipped) r.skip.add(x);
           if (run.auto) this.quality.level = 2;
           await sleep(run.auto ? settle * 2 : settle);
           bench.rec = [];
           bench.work = [];
           // v8.2.2 frame profile: each phase is followed by a GPU sync (readPixels), so its time is that phase's CPU
           // submission plus its GPU work; frames are slower than unprofiled ones, the split is what counts
-          if (opts.profile) { r.phaseSum = {}; r.phaseFrames = 0; r.profile = true; }
           await sleep(measure);
-          if (opts.profile) {
-            r.profile = false;
-            const nf = Math.max(1, r.phaseFrames);
-            row.phases[ri] = Object.fromEntries(Object.entries(r.phaseSum ?? {}).map(([k8, v]) => [k8, v / nf]));
-            r.phaseSum = null;
-          }
+          for (const x of skipped) r.skip.delete(x);
+          skipped = [];
           const rec = bench.rec.slice(1), work = bench.work.slice(1);
           bench.rec = bench.work = null;
           const sum = rec.reduce((a, b) => a + b, 0);
@@ -1038,6 +1042,7 @@ class App {
       r.v7 = saved.v7;
       r.fx8 = saved.fx8;
       r.profile = false; r.phaseSum = null;
+      for (const x of skipped) r.skip.delete(x);
       for (const k8 of held) r.off7.delete(k8);
       this.quality.forceScale = undefined;
       this.quality.setMode(saved.mode, performance.now());
@@ -1061,18 +1066,19 @@ class App {
     const done = rows.filter((x) => RUNS.every((_, i) => x.fps[i] !== undefined));
     if (opts.profile) {
       lines[0] = lines[0].replace(' benchmark ', ' frame profile ');
-      lines.push('All eight effects, fixed High, busy-frame resolution drop and effect shedding held off.');
-      lines.push('ms per frame by phase (GPU sync after each phase, so frames run slower than normal). "wait" is the sync at the');
-      lines.push('start of a frame: the previous frame still being drawn and shown. Total = sum of phases:');
-      const PH = ['pre', 'upload', 'cache', 'bake8', 'surface', 'micro', 'shell', 'particles', 'post'];
-      const NAME: Record<string, string> = { pre: 'wait', particles: 'parts' };
-      lines.push(`Scene               res  | ${PH.map((x) => (NAME[x] ?? x).padStart(8)).join('')} |   total`);
-      for (const x of rows) RUNS.forEach((run, i) => {
-        const p = x.phases[i];
-        if (!p) return;
-        const tot = PH.reduce((a, k8) => a + (p[k8] ?? 0), 0);
-        lines.push(`${x.name.padEnd(19)} ${run.label.padEnd(4)} | ${PH.map((k8) => (p[k8] ?? 0).toFixed(1).padStart(8)).join('')} | ${tot.toFixed(1).padStart(7)}`);
-      });
+      const mean = (a: { fps: number; p95: number; work: number }[], k: 'fps' | 'p95' | 'work') => (a.length ? a.reduce((t, v) => t + v[k], 0) / a.length : -1);
+      const spread = (a: { fps: number }[]) => (a.length > 1 ? Math.abs(a[0].fps - a[a.length - 1].fps) / 2 : 0);
+      for (const x of rows) RUNS.forEach((_, i) => { if (x.reps[i].length) { x.fps[i] = mean(x.reps[i], 'fps'); x.p95[i] = mean(x.reps[i], 'p95'); x.work[i] = mean(x.reps[i], 'work'); } });
+      lines.push('All eight effects, fixed High, busy-frame resolution drop and effect shedding held off; each run twice (mirrored).');
+      lines.push('Each column takes one part of the frame away. Per cell: fps ± half the difference of the two runs (CPU ms per frame);');
+      lines.push('below each scene, the ms per frame that taking the part away saved (its cost):');
+      lines.push(`Scene               ${RUNS.map((x) => x.label.padEnd(17)).join('| ')}`);
+      const c1 = (v: number) => (v > 0 ? v.toFixed(1) : 'n/a');
+      for (const x of rows) {
+        lines.push(`${x.name.padEnd(19)} ${RUNS.map((_, i) => (x.reps[i].length ? `${c1(x.fps[i])}±${spread(x.reps[i]).toFixed(1)} (${c1(x.work[i])})` : 'n/a').padEnd(17)).join('| ')}`);
+        const base = x.fps[0] > 0 ? 1000 / x.fps[0] : NaN;
+        lines.push(`${'  saves ms'.padEnd(19)} ${RUNS.map((_, i) => (i === 0 ? `${c1(base)} ms frame` : x.fps[i] > 0 ? (base - 1000 / x.fps[i]).toFixed(1) : 'n/a').padEnd(17)).join('| ')}`);
+      }
       const text = lines.join('\n');
       $('#bench-out').textContent = text;
       this.openSheet('bench-sheet');

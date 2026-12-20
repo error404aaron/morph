@@ -949,6 +949,8 @@ export class EngineRenderer implements WorldRenderer {
       if (!this.texValid || jumped) { chg.field = chg.attr = chg.cls = chg.dyn = chg.occ = true; }
       // debug switches: turn one v7 saving off (the diff still runs, so switching back is seamless)
       if (this.off7.has('tiles')) { cacheAll = true; cacheSome = true; }
+      // v8.2.3 device profile: hold the surface cache as it is (no redraw) to measure what its redraw costs
+      if (this.skip.has('cache') && this.cacheValid && !jumped) { cacheAll = false; cacheSome = false; }
       if (this.off7.has('uploads')) { chg.field = chg.attr = chg.cls = chg.dyn = chg.phys = chg.occ = true; }
     }
     gl.activeTexture(gl.TEXTURE0);
@@ -1121,7 +1123,7 @@ export class EngineRenderer implements WorldRenderer {
       draws++;
     };
     const drawMicro = () => {
-      if (!(nano && nInst > 0)) return;
+      if (!(nano && nInst > 0) || this.skip.has('micro')) return;
       const p = this.P.nano;
       this.bindCommon(p);
       for (let k = 0; k < 6; k++) {
@@ -1178,7 +1180,7 @@ export class EngineRenderer implements WorldRenderer {
     // v5 organic membrane over living colonies (translucent, after the opaque scene)
     const shellP = this.P.shell;
     const org = shellP && lvl.detail > 0 && (this.style.shell ?? 0) > 0 ? this.organicRows() : null;
-    if (shellP && org) { // Low drops the membrane layer (a second mesh pass) to keep its frame budget
+    if (shellP && org && !this.skip.has('shell')) { // Low drops the membrane layer (a second mesh pass) to keep its frame budget
       this.bindCommon(shellP);
       gl.bindVertexArray(mesh.vao);
       gl.enable(gl.BLEND);

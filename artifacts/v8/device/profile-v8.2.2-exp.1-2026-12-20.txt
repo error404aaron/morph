@@ -1,0 +1,20 @@
+MORPH v8.2.2-exp.1 frame profile 2026-12-20 21:05 UTC
+Device: (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148
+Screen 390x844 @3x, sim 1x, 4 s per run
+v8 effects 1839 (Studio lighting 100%, Tone and colour 100%, Soft bloom 100%, Mirror plate 70%, Crystal flashes 100%, Crystal optics 100%, Material models 100%, Bounce light 100%)
+All eight effects, fixed High, busy-frame resolution drop and effect shedding held off.
+ms per frame by phase (GPU sync after each phase, so frames run slower than normal). "wait" is the sync at the
+start of a frame: the previous frame still being drawn and shown. Total = sum of phases:
+Scene               res  |     wait  upload   cache   bake8 surface   micro   shell   parts    post |   total
+Crystal Garden      100% |      0.0     3.4     0.1     0.1     0.1     0.1     0.0     0.0     0.2 |     4.1
+Crystal Garden      50%  |      0.1     3.5     0.1     0.1     0.1     0.1     0.0     0.1     0.2 |     4.3
+Self-Healing Bridge 100% |      0.2     4.1     0.2     0.1     0.2     0.3     0.1     0.0     0.3 |     5.5
+Self-Healing Bridge 50%  |      0.3     4.0     0.2     0.1     0.1     0.2     0.1     0.0     0.3 |     5.5
+Fire Lattice        100% |      0.4     6.1     0.3     0.2     0.2     0.3     0.1     0.1     0.3 |     8.0
+Fire Lattice        50%  |      0.3     5.2     0.2     0.1     0.2     0.3     0.0     0.1     0.4 |     6.8
+Replicator Soup     100% |      0.1     3.4     0.1     0.1     0.1     0.1     0.1     0.1     0.2 |     4.1
+Replicator Soup     50%  |      0.0     3.4     0.1     0.1     0.1     0.1     0.1     0.1     0.2 |     4.2
+Avalanche           100% |      0.2     3.2     0.1     0.0     0.2     0.4     0.1     0.0     0.3 |     4.4
+Avalanche           50%  |      0.3     3.2     0.1     0.0     0.2     0.4     0.0     0.0     0.4 |     4.6
+Selection Pressure  100% |      0.1     4.5     0.1     0.1     0.1     0.1     0.1     0.1     0.2 |     5.4
+Selection Pressure  50%  |      0.1     3.6     0.1     0.1     0.1     0.1     0.1     0.1     0.1 |     4.4

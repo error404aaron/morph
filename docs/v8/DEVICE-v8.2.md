@@ -121,3 +121,15 @@ two-point fit (frame = fixed + pixel x share of pixels; 50% resolution per axis 
 All eight on at default strengths, with armed shedding as built. Device cost at fixed High 1-4 ms; shedding switches
 Material models and Bounce light off on busy frames after missed frames, and the device shows removing either one
 removes that cost, so under load the default costs about what v7 costs while calm frames keep full fidelity.
+
+## Frame profile on the phone (OWNER-DEVICE, v8.2.2-exp.1, Dec 20 21:05 UTC)
+artifacts/v8/device/profile-v8.2.2-exp.1-2026-12-20.txt. The profiled phases total 4-8 ms per frame against 41-88 ms
+frames in the benchmark, and halving the resolution changes nothing. So the per-phase sync (a 1x1 readPixels from a
+separate RGBA8 target) does not wait for the GPU on iOS Safari 18.7: each phase reads only its CPU submission time.
+- DEVICE-MEASURED, valid as CPU time: submitting a frame costs 4-8 ms on the main thread, of which uploads are 3-6 ms
+  (field conversion to half float and the texture uploads); every other phase submits in under 0.5 ms.
+- Not measured: where the GPU's 41-88 ms go. Predictions P7a-c (cache share, surface halving, wait share) cannot be
+  tested from this text; the method failed on the device, not the predictions.
+- Fix (v8.2.3-exp.1): Profile v8 frame now takes one part of the frame away at a time (surface cache held, surface
+  not drawn, microstructures and membrane not drawn, bloom off), each run twice in mirrored order, and reads the frame
+  interval; the time a part's removal saves is its real cost, GPU included.
