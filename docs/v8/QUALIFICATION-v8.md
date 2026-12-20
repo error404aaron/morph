@@ -73,3 +73,6 @@ qualification. The eight features and their defaults are unchanged; all off = v7
 2. Menu > Run > Benchmark v8 effects; send the text (per scene: v7, v8 all, no materials, no bounce).
 3. Glance at Crystal Garden (zoom on a stone and pan slowly) for anything that blinks rather than glints.
 That run sets the per-scene default configuration from device figures; scenes under 55 FPS get targeted work.
+- Dec 20 10:05 UTC, OWNER-DEVICE (iPhone 16e, v8.1.0-exp.1): Crystal Garden zoom-and-pan check: "Glints" (stones glint, no
+  blinking reported). Confirms on device the motion qualification reading: the extra change in motion is
+  scintillation, not flicker. Benchmark v8 effects text still pending.
