@@ -83,3 +83,11 @@ That run sets the per-scene default configuration from device figures; scenes un
   milestone. Formal visual and performance acceptance remain outstanding.
 - Ready for his text: `node scripts/v8-bench-analyse.mjs <text>` classifies each scene by his FPS classes, gives the
   per-frame cost of Material models and Bounce light from the fps difference, and suggests a per-scene default.
+
+## v8.2.0-exp.1 (Dec 20 2026, live at /morph/v8/ 19:07 UTC on the owner's "Publish it")
+- Contents: cycle 5 (brushed-metal edge fix) and cycle 6 (baked bounce light); crystal rendering unchanged. See CYCLES.md.
+- EMU: bounce light 0-2% of the all-eight frame (was 7-9%); image within 2 levels of v8.1; all off = v7 24/24.
+- Checks: unit 65/65, Chromium 31/31, WebKit 15/15, menu 8/8, benchmark 6/6, coexist 13/13; gh-pages 2a9ea01, sw 4b5593b21b9d.
+- Milestone (owner, one session): Menu > Run > Benchmark v8 effects with all eight on; copy the results text. If a
+  scene reads under 55 FPS, retest it with Material models and Bounce light off. Analyse with
+  `node scripts/v8-bench-analyse.mjs <text>`. Results are OWNER-DEVICE; nothing above is device-measured.
