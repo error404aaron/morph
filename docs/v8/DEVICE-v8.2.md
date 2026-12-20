@@ -195,4 +195,7 @@ step change in the phone's state is not cancelled; their 40-49 ms are not credib
   instances), ~1 ms elsewhere; bloom 1-5 ms (Crystal Garden 8.5 with wide spread).
 - The CPU column rises with the frame (Replicator Soup 32 ms full, 17 ms Light): main-thread time includes waiting for
   the GPU queue, so it is not pure CPU work at these frame rates.
-- Visual: the owner's judgement of Light on the crystals is pending.
+- Visual (OWNER-OBSERVED, Dec 20 23:51 UTC): asked how the crystals looked on Light compared with Fine, the owner
+  answered "Looked the same" (a suggested reply he chose; no further detail). Not a pixel comparison; EMU shows Light
+  moves the relief silhouette slightly (artifacts/v8/cycle7/density-emu.json).
+- Proposed default (needs the owner's yes): Light, with Fine kept selectable.
