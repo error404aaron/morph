@@ -1,0 +1,185 @@
+{
+ "note": "SwiftShader, frozen High frame (seed 1, 300 ticks, paused), particles off, EBR off; 7 interleaved rounds; median draw+readback ms; relative only, never device numbers",
+ "rows": [
+  {
+   "exp": "healing-bridge",
+   "name": "all",
+   "fx": 1839,
+   "ms": 2315.6,
+   "min": 2253,
+   "max": 3756.7,
+   "vsFirst": 0
+  },
+  {
+   "exp": "healing-bridge",
+   "name": "no-env",
+   "fx": 1838,
+   "ms": 2278.1,
+   "min": 2143,
+   "max": 3883.9,
+   "vsFirst": -1.6
+  },
+  {
+   "exp": "healing-bridge",
+   "name": "no-tone",
+   "fx": 1837,
+   "ms": 2213.8,
+   "min": 2010.2,
+   "max": 4633.8,
+   "vsFirst": -4.4
+  },
+  {
+   "exp": "healing-bridge",
+   "name": "no-bloom",
+   "fx": 1835,
+   "ms": 2434.3,
+   "min": 2127.3,
+   "max": 3254.6,
+   "vsFirst": 5.1
+  },
+  {
+   "exp": "healing-bridge",
+   "name": "no-plate",
+   "fx": 1831,
+   "ms": 2414.6,
+   "min": 2203.1,
+   "max": 2674.5,
+   "vsFirst": 4.3
+  },
+  {
+   "exp": "healing-bridge",
+   "name": "no-fire",
+   "fx": 1807,
+   "ms": 2439.6,
+   "min": 2078.3,
+   "max": 2998.7,
+   "vsFirst": 5.4
+  },
+  {
+   "exp": "healing-bridge",
+   "name": "no-gem",
+   "fx": 1583,
+   "ms": 2363.3,
+   "min": 2041,
+   "max": 2757.6,
+   "vsFirst": 2.1
+  },
+  {
+   "exp": "healing-bridge",
+   "name": "no-mat",
+   "fx": 1327,
+   "ms": 2272.7,
+   "min": 2028.1,
+   "max": 2599.5,
+   "vsFirst": -1.9
+  },
+  {
+   "exp": "healing-bridge",
+   "name": "no-bounce",
+   "fx": 815,
+   "ms": 2116.1,
+   "min": 2007.5,
+   "max": 2387,
+   "vsFirst": -8.6
+  },
+  {
+   "exp": "healing-bridge",
+   "name": "v7",
+   "fx": 0,
+   "ms": 2130.4,
+   "min": 1874.1,
+   "max": 2452.7,
+   "vsFirst": -8
+  },
+  {
+   "exp": "selection-pressure",
+   "name": "all",
+   "fx": 1839,
+   "ms": 1995.4,
+   "min": 1840.5,
+   "max": 2288.2,
+   "vsFirst": 0
+  },
+  {
+   "exp": "selection-pressure",
+   "name": "no-env",
+   "fx": 1838,
+   "ms": 1895,
+   "min": 1845.3,
+   "max": 2286.1,
+   "vsFirst": -5
+  },
+  {
+   "exp": "selection-pressure",
+   "name": "no-tone",
+   "fx": 1837,
+   "ms": 2092.6,
+   "min": 1956.5,
+   "max": 2185.2,
+   "vsFirst": 4.9
+  },
+  {
+   "exp": "selection-pressure",
+   "name": "no-bloom",
+   "fx": 1835,
+   "ms": 2070.3,
+   "min": 1877.9,
+   "max": 2379.5,
+   "vsFirst": 3.8
+  },
+  {
+   "exp": "selection-pressure",
+   "name": "no-plate",
+   "fx": 1831,
+   "ms": 1943.4,
+   "min": 1853,
+   "max": 2560.4,
+   "vsFirst": -2.6
+  },
+  {
+   "exp": "selection-pressure",
+   "name": "no-fire",
+   "fx": 1807,
+   "ms": 1997.6,
+   "min": 1835.7,
+   "max": 2487.7,
+   "vsFirst": 0.1
+  },
+  {
+   "exp": "selection-pressure",
+   "name": "no-gem",
+   "fx": 1583,
+   "ms": 1991,
+   "min": 1803.3,
+   "max": 2160.4,
+   "vsFirst": -0.2
+  },
+  {
+   "exp": "selection-pressure",
+   "name": "no-mat",
+   "fx": 1327,
+   "ms": 2090.8,
+   "min": 1821.9,
+   "max": 2231.5,
+   "vsFirst": 4.8
+  },
+  {
+   "exp": "selection-pressure",
+   "name": "no-bounce",
+   "fx": 815,
+   "ms": 1816.7,
+   "min": 1756.7,
+   "max": 1985.2,
+   "vsFirst": -9
+  },
+  {
+   "exp": "selection-pressure",
+   "name": "v7",
+   "fx": 0,
+   "ms": 1839.8,
+   "min": 1565.2,
+   "max": 2455.5,
+   "vsFirst": -7.8
+  }
+ ]
+}

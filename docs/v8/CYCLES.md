@@ -101,3 +101,50 @@ Frozen High frame, draw + readback median, % vs v7 in the same run:
 - Incompatible combinations: none found in the sets tested (each alone, exp.2, all; plus the menu check switching
   them in sequence). The other on/off combinations were not each compiled and rendered. Plate, flashes, optics and materials use the baked cube when Studio lighting is on and
   v7's analytic studio when it is off.
+
+
+## Cycle 5 (Dec 20, device-free, after the owner's "Resume"; EMU unless marked)
+Scope: integrated efficiency and frame stability while the owner's Benchmark v8 effects text is pending; crystal
+rendering preserved (owner preliminary visual acceptance, Dec 20 10:12 UTC); no new preview, no owner asks.
+
+### Leave-one-out cost (scripts/v8-cost.mjs, v8.1.0-exp.1 build, 7 interleaved rounds, % vs all eight on)
+Prediction: not written before the run (recorded as a method miss; the remaining steps of this cycle wrote theirs first).
+
+| Scene | no studio | no tone | no bloom | no plate | no flashes | no optics | no materials | no bounce | v7 |
+|---|---|---|---|---|---|---|---|---|---|
+| Crystal garden | -1 | -2 | +3 | +5 | +1 | 0 | -6 | -7 | -16 |
+| Healing bridge | -2 | -4 | +5 | +4 | +5 | +2 | -2 | -9 | -8 |
+| Selection pressure | -5 | +5 | +4 | -3 | 0 | 0 | +5 | -9 | -8 |
+
+- Bounce light is most of what the eight cost together on the two busy scenes (removing it brings them to v7 level);
+  materials 6% at most; the other six are within the run-to-run band (about +-5% here). This supports the two extra
+  configurations already in Benchmark v8 effects (no materials, no bounce) as the right ones to read on the phone.
+
+### Bounce light early exit (tried, taken back out)
+- Change: skip the bounce fetches where coverage is 0 or the matter's own footprint is >= 0.9 (term exactly 0 there).
+- Prediction (written before the cost run): saves 2-4% on crystal garden, <= 2% on the busy scenes.
+- Result: bounce share after 13/6/6% vs 7/9/9% before (separate runs, within noise): no measurable saving. MISSED.
+  Likely cause: in SIMD execution an early exit only saves work when a whole group of pixels agrees, and plate pixels
+  near matter rarely do. DOT-003 ("do nothing" allowed): removed, the bounce code is as in v8.1.0-exp.1.
+
+### Run-to-run differences with all eight on (found and fixed for materials)
+- Found: the same build rendering the same frozen frame twice gave 30-1144 differing channel values per frame with all
+  eight on (0 of 11 frames identical); with all off it was exact. Bisect by effect: Material models (hundreds),
+  Crystal optics (3 pixels, 9-16 values). Bisect inside materials: brushed metal only; inside it, the specular
+  anti-aliasing derivative.
+- Cause: fwidth(N) taken inside per-material branches and after v7's empty-plate early return. GLSL ES 3.0 8.13.1:
+  derivatives are undefined when some pixels of the 2x2 quad don't execute them; the emulator reads stale values
+  there. On a GPU the same pixels can sparkle at metal borders and at the edge of matter.
+- Prediction: hoisting the derivative into uniform control flow and skipping the widening in quads that straddle the
+  matter edge makes Material models repeat exactly. Result: HELD in fire lattice and healing bridge (exact); crystal
+  garden 20 values (max 7), all on one lane of the quad; not resolved further.
+- Fix (metal only): g_dN8 = fwidth(N0) in main before any material branch; g_quad8 checks in uniform flow, before the
+  early return, that the whole quad takes the full path; degenerate tangent and bent normal guarded against normalize(0).
+- All eight on, same build twice: 16 of 24 frames identical (was 0 of 11); crystal garden 30-53 values and avalanche
+  5-7 values still differ (crystal optics' own 3 pixels plus the metal lane above).
+- Crystal rendering: crystal shader code unchanged (git diff touches only the metal block, two globals and one
+  helper); studio + flashes + optics, old build vs new: 10-25 values per frame, the same as the crystal path's own
+  run-to-run noise. All off vs v7 (253f831 build): 24 of 24 with 0 differing values (replicator soup Low: hash mismatch, 0 values differ, as before).
+- Visual effect: none away from metal borders; at the borders the widening that was undefined is now absent.
+- Method lesson: an exactness oracle for a configuration needs a same-build repeat control first; a cross-build
+  difference smaller than the control is noise, not a regression (scripts/v8-xbuild.mjs FX=, S6=, EXPS=, QS=, POS=).

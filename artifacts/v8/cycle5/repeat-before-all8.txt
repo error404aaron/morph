@@ -1,0 +1,20 @@
+{"exp":"crystal-garden","quality":"Low","buffer":"390x844","imageSame":false,"cacheSame":true,"channels":1316640,"channelsDiffer":301,"maxDiff":56}
+{"exp":"crystal-garden","quality":"Medium","buffer":"624x1350","imageSame":false,"cacheSame":true,"channels":3369600,"channelsDiffer":303,"maxDiff":34}
+{"exp":"crystal-garden","quality":"High","buffer":"780x1688","imageSame":false,"cacheSame":true,"channels":5266560,"channelsDiffer":251,"maxDiff":16}
+{"exp":"crystal-garden","quality":"Ultra","buffer":"780x1688","imageSame":false,"cacheSame":true,"channels":5266560,"channelsDiffer":333,"maxDiff":31}
+{"exp":"healing-bridge","quality":"Low","buffer":"390x844","imageSame":false,"cacheSame":true,"channels":1316640,"channelsDiffer":645,"maxDiff":39}
+{"exp":"healing-bridge","quality":"Medium","buffer":"624x1350","imageSame":false,"cacheSame":true,"channels":3369600,"channelsDiffer":427,"maxDiff":22}
+{"exp":"healing-bridge","quality":"High","buffer":"780x1688","imageSame":false,"cacheSame":true,"channels":5266560,"channelsDiffer":89,"maxDiff":7}
+{"exp":"healing-bridge","quality":"Ultra","buffer":"780x1688","imageSame":false,"cacheSame":true,"channels":5266560,"channelsDiffer":285,"maxDiff":16}
+{"exp":"fire-lattice","quality":"Low","buffer":"390x844","imageSame":false,"cacheSame":true,"channels":1316640,"channelsDiffer":1144,"maxDiff":18}
+{"exp":"fire-lattice","quality":"Medium","buffer":"624x1350","imageSame":false,"cacheSame":true,"channels":3369600,"channelsDiffer":597,"maxDiff":11}
+{"exp":"fire-lattice","quality":"High","buffer":"780x1688","imageSame":false,"cacheSame":true,"channels":5266560,"channelsDiffer":36,"maxDiff":20}
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+
+page.evaluate: Target page, context or browser has been closed
+    at render (/home/claude/morph/scripts/v8-xbuild.mjs:29:45)
+    at /home/claude/morph/scripts/v8-xbuild.mjs:47:67
+
+Node.js v22.24.0

@@ -273,6 +273,14 @@ vec3 envBRDFApprox(vec3 spec, float rough, float NoV) {
 // v8 material models: a material may bend the reflection normal before calling pbr (anisotropic brushed metal);
 // zero means unused
 vec3 g_bent8 = vec3(0.0);
+// v8.2: the screen-space change of the smooth body normal, taken once in the main body before any per-material
+// branch. A derivative taken inside a branch that only some pixels of a 2x2 quad enter is undefined (GLSL ES 3.0
+// 8.13.1): at metal borders and at the edge of matter that gave pixels that changed from run to run. Read by
+// brushed metal's specular AA.
+vec3 g_dN8 = vec3(0.0);
+// false where the 2x2 quad straddles the edge of matter, so some of its pixels left early by v7's empty-plate
+// shortcut and g_dN8 there would be undefined; brushed metal then skips its specular widening (deterministic)
+bool g_quad8 = true;
 // thin-film interference (soap-bubble / oxide colours): reflectance of a film of optical thickness d (in units of
 // ~500 nm) seen at cosine c, per RGB wavelength (650, 530, 440 nm); returns a tint around 1
 vec3 thinFilm8(float c, float d) {
@@ -370,6 +378,11 @@ float fieldAO(vec2 g, float h) {
 // highlights on facets or ridges smaller than a pixel fade smoothly instead of flickering as the view moves
 float specAA8(vec3 N, float rough) {
   vec3 dn = fwidth(N);
+  float v = min(dot(dn, dn) * 0.5, 0.18);
+  return sqrt(min(rough * rough + v, 1.0));
+}
+// the same, from a derivative taken earlier in uniform control flow
+float specAA8d(vec3 dn, float rough) {
   float v = min(dot(dn, dn) * 0.5, 0.18);
   return sqrt(min(rough * rough + v, 1.0));
 }

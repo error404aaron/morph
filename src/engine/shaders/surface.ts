@@ -244,13 +244,20 @@ vec3 shadeMetalV5(vec2 g, vec3 N, vec3 V, vec3 alb, float metal, float rough, fl
   // (straw, bronze, blue) before it glows
   if (u_fx8b.z > 0.0) { // uniform branch: skipped as a whole at strength 0 or while shedding
     vec3 T = normalize(vec3(mix(vec2(0.0, 1.0), vec2(1.0, 0.0), dirX), 0.0));
-    T = normalize(T - N * dot(N, T));
-    vec3 B = cross(N, T);
-    float an = 0.75 * wWall * u_fx8b.z;
-    vec3 aT = cross(B, V);
-    vec3 aN = cross(aT, B);
-    g_bent8 = normalize(mix(N, aN, an));
-    rgh = specAA8(N, rgh);
+    // v8.2: where the surface turns edge-on along the brushing direction (N parallel to T) the projected tangent,
+    // and at high strength the bent normal, can reach zero length; normalize(0) is NaN. Keep the plain normal there
+    // so a NaN never reaches the cube lookup or bloom.
+    vec3 Tp = T - N * dot(N, T);
+    if (dot(Tp, Tp) > 1e-8) {
+      T = normalize(Tp);
+      vec3 B = cross(N, T);
+      float an = 0.75 * wWall * u_fx8b.z;
+      vec3 aT = cross(B, V);
+      vec3 aN = cross(aT, B);
+      vec3 bn = mix(N, aN, an);
+      g_bent8 = dot(bn, bn) > 1e-8 ? normalize(bn) : N;
+    }
+    if (g_quad8) rgh = specAA8d(g_dN8, rgh); // N here is the main body's N0 (see g_dN8)
     float ox = smoothstep(0.08, 0.45, heatS) * u_fx8b.z;
     tint = mix(tint, thinFilm8(max(dot(N, V), 0.0), 0.35 + 0.9 * heatS) * 1.15, ox * 0.7);
   }
@@ -572,6 +579,15 @@ void main() {
   vec2 gp = v_g;   // plate position
   vec2 g = wp(gp); // material position (v6: the matter seen here came from g, deformed)
   vec4 F = fieldB(g);
+#if defined(V8_MAT) && defined(V7)
+  {
+    // v8.2: in uniform control flow, before the shortcut below: does the whole 2x2 quad take the full path?
+    // (first derivatives cover the pixel's row and column partners, the mixed one the diagonal)
+    float al8 = shapeOf(F.r) * inside(g) > 0.0 ? 1.0 : 0.0;
+    float dy8 = dFdy(al8);
+    g_quad8 = abs(dFdx(al8)) + abs(dy8) + abs(dFdx(dy8)) == 0.0;
+  }
+#endif
 #ifdef V7
   // v7: where no matter covers this point (coverage weight s = 0) the result is the bare plate. The full path's
   // material blend, dynamics fetches, grain and facet work all multiply into a weight of exactly 0 there, so
@@ -702,6 +718,9 @@ void main() {
 #endif
   }
   vec3 N0 = N;
+#ifdef V8_MAT
+  g_dN8 = fwidth(N0);
+#endif
   // crystal facets: quantise the normal to a few planar facets
   float facetTone = 1.0;
   if (wCrystal > 0.05) {
