@@ -269,6 +269,18 @@ vec3 envBRDFApprox(vec3 spec, float rough, float NoV) {
   return spec * AB.x + AB.y;
 }
 
+#ifdef V8_MAT
+// v8 material models: a material may bend the reflection normal before calling pbr (anisotropic brushed metal);
+// zero means unused
+vec3 g_bent8 = vec3(0.0);
+// thin-film interference (soap-bubble / oxide colours): reflectance of a film of optical thickness d (in units of
+// ~500 nm) seen at cosine c, per RGB wavelength (650, 530, 440 nm); returns a tint around 1
+vec3 thinFilm8(float c, float d) {
+  float ct = sqrt(1.0 - (1.0 - c * c) / (1.45 * 1.45));
+  vec3 ph = 6.2832 * 2.0 * 1.45 * d * ct / vec3(1.3, 1.06, 0.88);
+  return 0.5 + 0.5 * cos(ph);
+}
+#endif
 float D_GGX(float NoH, float a) { float a2 = a * a; float d = NoH * NoH * (a2 - 1.0) + 1.0; return a2 / (PI * d * d); }
 float V_Smith(float NoV, float NoL, float a) {
   float k = a * 0.5;
@@ -295,7 +307,12 @@ vec3 pbr(vec3 N, vec3 V, vec3 albedo, float metal, float rough, float shadow, fl
   vec3 ess = envBRDFApprox(F0, rough, NoV);
   vec3 comp = 1.0 + F0 * (1.0 / max(envBRDFApprox(vec3(1.0), rough, NoV), vec3(0.2)) - 1.0);
   float so = clamp(pow(NoV + ao, exp2(-16.0 * a - 1.0)) - 1.0 + ao, 0.0, 1.0);
+#ifdef V8_MAT
+  vec3 Rm = dot(g_bent8, g_bent8) > 0.0 ? reflect(-V, g_bent8) : R;
+  vec3 envS = envStudio(Rm, rough) * ess * comp;
+#else
   vec3 envS = envStudio(R, rough) * ess * comp;
+#endif
   vec3 envD = envDiffuse(N) * albedo * (1.0 - metal);
 #ifdef V8_COAT
   // C: a thin clear lacquer over everything (wet organic, coated metal); its own sharp reflection on top

@@ -36,3 +36,20 @@ Not included: wet coat, haze/light shafts (kept in code, off).
 4. Menu > Run > Benchmark: send the text (v7 High vs v8 High vs v8 Auto per scene).
 5. FPS bands (yours): 55-60 continue graphics, 45-54 minor optimisation, 30-44 engine optimisation, under 30 significant.
 6. Offline: airplane mode, reopen /morph/v8/ and /morph/.
+
+## v8.0.0-exp.3 (Dec 20 2026, Aaron's directive of 04:00 UTC)
+Three new switches (Menu > v8 rendering), all on by default, each with a strength slider:
+- Crystal optics (0-150%): clear absorbing stones, studio reflections in the facets, dispersed internal reflection,
+  light scattering, facet anti-aliasing, no time-based twinkle.
+- Material models (0-150%): brushed anisotropic metal with oxide colours when hot, organic subsurface light,
+  nanotech thin-film colour with travelling actuation ripples.
+- Bounce light (0-200%): coloured light from matter onto the plate.
+Crystal flashes made stable (anti-aliased roughness). Details, predictions and results: docs/v8/CYCLES.md.
+
+### Consolidated iPhone 16e milestone (owner, normal Safari) — one session covers exp.1 to exp.3
+1. Open /morph/v8/, wait for "Offline cache ready", reload once.
+2. Look: Crystal Garden zoomed on a stone, Healing Bridge, Fire Lattice, Replicator Soup; switch all eight off (= v7)
+   and on. Note anything that flickers while the view is still or moving slowly.
+3. Menu > Run > Benchmark with all on; send the text (v7 High vs v8 High vs v8 Auto per scene).
+4. Only if any v8 High scene is under 55 FPS: switch Material models and Bounce light off and run Benchmark again.
+5. Offline: airplane mode, reopen /morph/v8/ and /morph/.

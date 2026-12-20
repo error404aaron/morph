@@ -60,3 +60,44 @@ costliest parts. Then one preview and one consolidated iPhone milestone.
 - P2 (cost within +5%): HELD. Crystal garden +1% (two same-run pairs), selection pressure within noise.
 - Method lesson: a luminance-reversal count needs a fixed mask and the same reference across runs; with a
   colour-derived mask the counts shift by tens of percent between runs. Treat as relative within one run only.
+
+### Cycle 2 results (Dec 20, EMU)
+- Built: Material models switch (FX8.mat 512, strength u_fx8b.z). Metal: anisotropic reflection by bent normal across
+  the brushing (per panel direction), anti-aliased grain roughness, thin-film oxide colours on heated metal. Organic:
+  per-colour wrap (red wraps furthest), thin parts transmit key light (back lobe), dense cores darker and more
+  saturated. Nanotech: travelling actuation ripples tilt the carrier, first-order thin-film interference on carrier
+  and node shells (anodised gold/violet/blue; the first try at a thicker film read as an oil-slick rainbow).
+- P4 (distinct classes): HELD for metal and nanotech (clearly different highlights and colour); PARTLY for organic
+  (change visible only on close crops; top-lit thin colonies show little transmission).
+- P5 (cost within +8%): see cycle 4 matrix (single-shot timings in this cycle were +3..+8%, within the noise band).
+
+### Cycle 3 results (Dec 20, EMU)
+- Built: Bounce light switch (FX8.bounce 1024, strength u_fx8b.w): key light reflected from nearby matter onto the
+  plate in the matter's class colour, from existing class-weight and coverage mips (3 fetches, no pass).
+- First version (two footprints, 0.16 gain) was too faint for its cost; DOT-003 applied ("do nothing" allowed): kept
+  only after making it visible (single wide footprint, 0.45 gain, excluded under the matter's own footprint).
+- P7 (visible coloured bounce): HELD (violet under the nanotech lattice, teal between organic cells, warm/teal around
+  crystals). P8 (cost within +4%): see cycle 4 matrix; single-shot timings were too noisy (same setting varied 15%).
+- Method lesson: single-shot frozen-frame timings in this container vary up to 15% between identical runs; the cost
+  matrix interleaves all configurations in rounds and takes medians (scripts/v8-cost.mjs).
+
+### Cycle 4 results (Dec 20, EMU, scripts/v8-cost.mjs, 7 interleaved rounds, artifacts/v8/cost-matrix.json)
+Frozen High frame, draw + readback median, % vs v7 in the same run:
+
+| Scene | env | tone | bloom | plate | flashes | optics | materials | bounce | exp.2 (5 on) | all 8 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Crystal garden | -4 | -8 | -4 | -8 | -10 | -9 | -7 | -3 | -6 | +3 |
+| Healing bridge | -3 | -5 | -1 | +4 | 0 | -1 | -2 | +2 | +5 | +13 |
+| Selection pressure | +11 | +5 | +10 | +10 | +8 | +2 | +7 | +6 | +9 | +15 |
+
+- Each feature alone is within the run-to-run band (about +-10%); no single feature stands out as expensive.
+- The full set is the expensive combination: +3/+13/+15% vs v7, and the three new switches add about +6..+8% over
+  exp.2 on the two heavier scenes. Above the +10% emulated target in 2 of 3 scenes; whether that matters is a device
+  question (v7 on iPhone 16e: 55-60 FPS mostly with dips, OWNER-DEVICE), so the consolidated milestone asks for the
+  Benchmark with all on and, if under 55, with Material models and Bounce light off.
+- Quality scaling: Low (detail 0) skips the crystal dispersion block; other features are per-pixel and cheap.
+- No new render passes or render targets in any feature (all work inside existing passes); the only new GPU
+  resource is the 128 px RGBM studio cube (6 mips, ~0.4 MB), baked on light or strength change.
+- Incompatible combinations: none found in the sets tested (each alone, exp.2, all; plus the menu check switching
+  them in sequence). The other on/off combinations were not each compiled and rendered. Plate, flashes, optics and materials use the baked cube when Studio lighting is on and
+  v7's analytic studio when it is off.

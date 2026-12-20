@@ -1,22 +1,25 @@
 {
  "results": [
   {
-   "name": "fresh start: all five v8 effects on at default strengths",
+   "name": "fresh start: all eight v8 effects on at default strengths",
    "ok": true,
    "info": {
-    "fx": 47,
+    "fx": 1839,
     "s": [
      1,
      1,
      1,
      0.7,
+     1,
+     1,
+     1,
      1
     ],
     "env": true
    }
   },
   {
-   "name": "switching all five off gives fx8 = 0 (v7 shaders)",
+   "name": "switching all eight off gives fx8 = 0 (v7 shaders)",
    "ok": true,
    "info": {
     "fx": 0,
@@ -25,6 +28,9 @@
      1,
      1,
      0.7,
+     1,
+     1,
+     1,
      1
     ],
     "env": true
@@ -44,6 +50,9 @@
      1,
      1,
      0.4,
+     1,
+     1,
+     1,
      1
     ],
     "env": true
@@ -68,6 +77,9 @@
      1,
      1,
      0.4,
+     1,
+     1,
+     1,
      1
     ],
     "env": true

@@ -103,6 +103,18 @@ vec3 plateColor(vec2 g, vec3 V, float sh, float ao) {
 
   vec3 alb = vec3(u_plate.x) * (0.92 + br * 0.16);
   vec3 col = pbr(vec3(0.0, 0.0, 1.0), V, alb, u_plate.y, rough, sh, ao) * u_plate.w;
+#ifdef V8_BOUNCE
+  {
+    // v8 bounce light: the key light falling on nearby matter reflects onto the plate in that matter's colour.
+    // Read from the class-weight and coverage mips that already exist, so it costs three texture fetches and no
+    // extra pass. Class colours: organic, crystal, nanotech, metal.
+    vec4 cw = textureLod(u_cls, g / u_grid, 3.0);
+    float cv = fieldLin(g, 3.0).r;
+    mat4 cc = mat4(vec4(0.55, 0.85, 0.65, 0.0), vec4(0.35, 0.75, 0.95, 0.0), vec4(0.55, 0.5, 1.0, 0.0), vec4(1.0, 0.78, 0.45, 0.0));
+    // light reaching the plate falls off where matter stands right here (that is the matter's own footprint)
+    col += (cc * cw).rgb * cv * (1.0 - smoothstep(0.3, 0.9, fieldLin(g, 1.0).r)) * u_lightCol * 0.45 * u_fx8b.w * mix(0.7, 1.0, sh);
+  }
+#endif
 #ifdef V8_PLATE
   {
     // v8 mirror plate: a clear lacquer on the plate with its own sharp reflection of the studio
@@ -226,7 +238,27 @@ vec3 shadeMetalV5(vec2 g, vec3 N, vec3 V, vec3 alb, float metal, float rough, fl
   vec3 a = alb * mix(1.0, 0.86 + 0.24 * pv, wWall);
   // temper colours where metal heats, before it glows
   vec3 tint = mix(vec3(1.0), vec3(0.9, 0.6, 0.85), smoothstep(0.1, 0.5, heatS) * 0.6);
+#ifdef V8_MAT
+  // v8 brushed metal: reflections stretch across the brushing direction (anisotropic GGX approximated with a bent
+  // reflection normal), the brushed grain is anti-aliased, and heated metal shows thin-film oxide colours
+  // (straw, bronze, blue) before it glows
+  {
+    vec3 T = normalize(vec3(mix(vec2(0.0, 1.0), vec2(1.0, 0.0), dirX), 0.0));
+    T = normalize(T - N * dot(N, T));
+    vec3 B = cross(N, T);
+    float an = 0.75 * wWall * u_fx8b.z;
+    vec3 aT = cross(B, V);
+    vec3 aN = cross(aT, B);
+    g_bent8 = normalize(mix(N, aN, an));
+    rgh = specAA8(N, rgh);
+    float ox = smoothstep(0.08, 0.45, heatS) * u_fx8b.z;
+    tint = mix(tint, thinFilm8(max(dot(N, V), 0.0), 0.35 + 0.9 * heatS) * 1.15, ox * 0.7);
+  }
   vec3 m = pbr(N, V, a * tint, metal, rgh, sh, ao);
+  g_bent8 = vec3(0.0);
+#else
+  vec3 m = pbr(N, V, a * tint, metal, rgh, sh, ao);
+#endif
 #ifdef DYN
   // v6 volumetric plate: thick metal is laminated; steep faces (bevels, crack walls) show the layer lines
   {
@@ -327,6 +359,8 @@ vec3 shadeCrystalV5(vec2 g, vec3 N, vec3 V, float h, vec3 alb, float sh, float a
   trans += alb * 0.02 * facetTone; // a faint body tone so a stone never goes fully black
 #endif
 #ifdef V8_GEM
+  // (Low quality, detail 0, skips this block: three cube fetches per crystal pixel)
+  if (u_detail > 0.0)
   // internal reflection with dispersion: the refracted ray reflects off the stone's floor and leaves through the
   // facet at a slightly different angle per colour, so the coloured fire follows the cut, the light and the view
   {
@@ -394,7 +428,22 @@ vec3 shadeBioV5(vec2 g, vec3 N, vec3 V, vec4 F, float h, vec3 alb, float energy,
   // per-compartment variation keeps a colony from reading as one flat colour
   vec3 a = alb * (0.88 + 0.24 * hash12(cid + 4.0));
   vec3 deep = a * a * 0.9;
+#ifdef V8_MAT
+  // v8 subsurface scattering: red light travels further under the surface than blue, so the terminator softens
+  // per colour (wider wrap for red), and thin parts glow with key light passing through from behind
+  vec3 wr = mix(vec3(0.6), vec3(1.05, 0.62, 0.38), u_fx8b.z);
+  vec3 wrapC = max((vec3(dot(N, L)) + wr) / (1.0 + wr), 0.0);
+  vec3 body = mix(a * 1.05, deep, th * 0.7) * (wrapC * u_lightCol * 1.25 * mix(0.45, 1.0, sh) + envDiffuse(N) * 1.5) * ao;
+  {
+    float back = pow(clamp(dot(V, normalize(-L + N * 0.35)), 0.0, 1.0), 3.0);
+    vec3 sss = mix(a, a * a * vec3(1.3, 0.7, 0.55) * 2.0, 0.5);
+    // dense cores absorb (darker, more saturated); thin edges let light through (bright, glowing): jelly, not paint
+    body = mix(body, body * vec3(0.72, 0.68, 0.7), smoothstep(0.4, 1.0, th) * 0.6 * u_fx8b.z);
+    body += sss * u_lightCol * (back * 1.4 + 0.55) * (1.0 - th) * u_fx8b.z;
+  }
+#else
   vec3 body = mix(a * 1.05, deep, th * 0.7) * (wrap * u_lightCol * 1.25 * mix(0.45, 1.0, sh) + envDiffuse(N) * 1.5) * ao;
+#endif
   // light passing through the thin parts of the body
   float trans = (1.0 - th) * 0.35;
   body += a * trans * u_lightCol * 0.5;
@@ -439,7 +488,22 @@ vec3 shadeNanoV5(vec2 g, vec3 N, vec3 V, vec3 alb, float energy, float sh, float
   float chan = smoothstep(0.07, 0.03, min(abs(c.x), abs(c.y))) * smoothstep(0.25, 0.32, r);
   vec3 Np = normalize(N + vec3(c * socket * 0.9, 0.0));
   vec3 base = vec3(0.075, 0.075, 0.095) + alb * 0.03;
+#ifdef V8_MAT
+  // v8 nanotech: a programmable surface. Actuation ripples travel across the lattice (the carrier's surface
+  // tilts under them), and a thin dielectric film on the carrier shows interference colours that shift with the
+  // view angle and with the ripples' local film thickness, so the material looks engineered, not painted
+  float k8 = u_fx8b.z;
+  float wv = sin(dot(g, vec2(0.55, 0.32)) - u_time * 2.4) + 0.6 * sin(dot(g, vec2(-0.27, 0.61)) - u_time * 1.7 + energy * 3.0);
+  vec2 wg = vec2(0.55, 0.32) * cos(dot(g, vec2(0.55, 0.32)) - u_time * 2.4) + 0.6 * vec2(-0.27, 0.61) * cos(dot(g, vec2(-0.27, 0.61)) - u_time * 1.7 + energy * 3.0);
+  Np = normalize(Np + vec3(wg * 0.08 * k8, 0.0));
+  // first-order film (thin, like anodised titanium): gold, violet and blue, not an oil-slick rainbow
+  vec3 film = thinFilm8(max(dot(Np, V), 0.0), 0.3 + 0.05 * wv + 0.08 * energy);
+  base = mix(base, base * 0.7 + film * 0.14, k8);
   vec3 m = pbr(Np, V, base, 0.8, mix(0.3, 0.18, socket), sh, ao);
+  m += film * envStudio(reflect(-V, Np), 0.2) * 0.12 * k8;
+#else
+  vec3 m = pbr(Np, V, base, 0.8, mix(0.3, 0.18, socket), sh, ao);
+#endif
   float flow = smoothstep(0.8, 1.0, fract(dot(floor(g), vec2(0.13, 0.07)) * 3.0 - u_time * 0.6));
   vec3 glow = mix(alb, vec3(0.55, 0.75, 1.0), 0.35);
   m += glow * (chan * (0.05 + energy * 0.8 + flow * 0.5) + socket * (0.03 + energy * 0.25)) * u_detail;

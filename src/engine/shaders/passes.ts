@@ -122,6 +122,10 @@ void main() {
     vec3 gm = vec3(0.50, 0.52, 0.58);
     float flow = smoothstep(0.75, 1.0, fract(v_wp.x * 0.13 - v_wp.y * 0.07 - u_time * 0.6));
     if (u_kind == 2) {
+#ifdef V8_MAT
+      // v8 nanotech nodes: thin-film shells whose colour shifts with view angle and pulses with stored energy
+      gm = mix(gm, gm * 0.6 + thinFilm8(max(dot(N, V), 0.0), 0.3 + v_i1.y * 0.12 + 0.03 * sin(u_time * 2.0 + v_wp.x * 0.5)) * 0.35, u_fx8b.z);
+#endif
       col = pbr(N, V, gm, 1.0, 0.24, mix(0.35, 1.0, sh), ao);
       float core = smoothstep(0.24, 0.12, length(v_lp.xy)) * step(0.0, v_lp.z);
       col += alb * core * (0.4 + v_i1.y * 2.5);

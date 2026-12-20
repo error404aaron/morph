@@ -103,9 +103,11 @@
    "exp": "replicator-soup",
    "quality": "Low",
    "buffer": "390x844",
-   "imageSame": true,
+   "imageSame": false,
    "cacheSame": true,
-   "channels": 1316640
+   "channels": 1316640,
+   "channelsDiffer": 0,
+   "maxDiff": 0
   },
   {
    "exp": "replicator-soup",

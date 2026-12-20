@@ -47,6 +47,8 @@ const FX8_ROWS = [
   { bit: FX8.plate, idx: 3, name: 'Mirror plate', max: 100, def: 70 },
   { bit: FX8.fire, idx: 4, name: 'Crystal flashes', max: 200, def: 100 },
   { bit: FX8.gem, idx: 5, name: 'Crystal optics', max: 150, def: 100 },
+  { bit: FX8.mat, idx: 6, name: 'Material models', max: 150, def: 100 },
+  { bit: FX8.bounce, idx: 7, name: 'Bounce light', max: 200, def: 100 },
 ];
 const FX8_ALL = FX8_ROWS.reduce((a, r) => a | r.bit, 0);
 function readFx8(): { fx: number; s: number[] } {
