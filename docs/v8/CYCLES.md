@@ -148,3 +148,40 @@ Prediction: not written before the run (recorded as a method miss; the remaining
 - Visual effect: none away from metal borders; at the borders the widening that was undefined is now absent.
 - Method lesson: an exactness oracle for a configuration needs a same-build repeat control first; a cross-build
   difference smaller than the control is noise, not a regression (scripts/v8-xbuild.mjs FX=, S6=, EXPS=, QS=, POS=).
+
+
+## Cycle 6 (Dec 20, device-free, after the owner's second "Resume"; EMU unless marked)
+Target from cycle 5: Bounce light carries most of the combined cost. Technique: baked illumination / shared calculation
+(owner's research list, Dec 20 06:38): the bounce term is view independent apart from the shadow factor, so it is
+baked once per field or class change into a small texture and the plate reads it with one fetch.
+
+### Predictions (written before measuring)
+- P6a: bounce share of the all-eight frame drops from 7-9% to 4% or less (interleaved, bake forced every frame).
+- P6b: image vs the cycle 5 build with all eight on: at most 4 levels; crystal configurations unchanged within the
+  crystal path's own run-to-run noise.
+- P6c: all off = v7, 24 of 24.
+
+### Built
+- BOUNCE8_BAKE_FS: class colour x coarse coverage x falloff under the matter's own footprint, the same expression as
+  before, evaluated per texel of a grid-resolution texture (RGBA16F where float targets work, else RGBA8). One small
+  pass after the uploads, only when the field or class textures changed (bake8Always test hook), skipped while
+  shedding. Plate: one textureLod (explicit LOD, because plateColor also runs inside per-pixel branches).
+- Resolution sweep (bounce only, High, max difference vs cycle 5): 1 texel per cell 10-12 levels (5% of values),
+  2 per cell 5 levels, 4 per cell 2 levels (under 0.5% of values). Kept 4 per cell (128 x 176 grid -> 512 x 704,
+  about 2.9 MB written per bake at half float).
+
+### Results
+- P6a HELD: bounce share with the bake every frame 2/2/0% (crystal garden / healing bridge / selection pressure),
+  was 7/9/9% (cycle 5 leave-one-out) and 13/6/6% (cycle 5 early-exit run). All eight vs v7 in the same run:
+  +11/+9/+10%.
+- P6b HELD: healing bridge, fire lattice, selection pressure within 2 levels (selection pressure and replicator soup
+  identical). Crystal garden and avalanche Low also show values up to 15-17 levels, but only as many over 2 levels
+  as the same build shows against itself (crystal garden 13 vs 14, avalanche 3 vs 3; THR=2): those are the pixels
+  that already vary run to run, not the bake.
+  Crystal-only configurations do not include bounce, so their shader code is unchanged.
+- P6c HELD: all off = v7 24 of 24 (replicator soup Low hash mismatch with 0 values differing, as before).
+- Suites: unit 65/65, typecheck, WebKit 15/15, Chromium 31/31 (a first run had one button-tap timeout while the
+  image checks loaded the machine; 31/31 alone).
+- Device question: the bake trades per-pixel fetches for one small pass per field change. On a busy scene the field
+  changes every frame, so the phone pays the pass every frame; emulation says that is cheaper, the iPhone has not
+  measured it (Benchmark v8 effects at the next milestone).

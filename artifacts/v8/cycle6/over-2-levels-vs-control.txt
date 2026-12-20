@@ -1,0 +1,6 @@
+d82-d82 {"exp":"crystal-garden","quality":"Low","buffer":"390x844","imageSame":false,"cacheSame":true,"channels":1316640,"channelsDiffer":34,"maxDiff":9,"over":14}
+d82-d82 {"exp":"avalanche","quality":"Low","buffer":"390x844","imageSame":false,"cacheSame":true,"channels":1316640,"channelsDiffer":6,"maxDiff":6,"over":3}
+d82-d83r4 {"exp":"crystal-garden","quality":"Low","buffer":"390x844","imageSame":false,"cacheSame":true,"channels":1316640,"channelsDiffer":6624,"maxDiff":17,"over":13}
+d82-d83r4 {"exp":"avalanche","quality":"Low","buffer":"390x844","imageSame":false,"cacheSame":true,"channels":1316640,"channelsDiffer":1566,"maxDiff":16,"over":3}
+
+[exited with code 0]

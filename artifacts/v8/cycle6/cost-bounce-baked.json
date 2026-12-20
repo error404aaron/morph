@@ -1,0 +1,113 @@
+{
+ "note": "SwiftShader, frozen High frame (seed 1, 300 ticks, paused), particles off, EBR off; 7 interleaved rounds; median draw+readback ms; relative only, never device numbers",
+ "rows": [
+  {
+   "exp": "crystal-garden",
+   "name": "all",
+   "fx": 1839,
+   "ms": 1482.7,
+   "min": 1475,
+   "max": 1493.8,
+   "vsFirst": 0
+  },
+  {
+   "exp": "crystal-garden",
+   "name": "no-bounce",
+   "fx": 815,
+   "ms": 1449.9,
+   "min": 1418.8,
+   "max": 1507.2,
+   "vsFirst": -2.2
+  },
+  {
+   "exp": "crystal-garden",
+   "name": "no-mat",
+   "fx": 1327,
+   "ms": 1459.9,
+   "min": 1432.8,
+   "max": 1473.4,
+   "vsFirst": -1.5
+  },
+  {
+   "exp": "crystal-garden",
+   "name": "v7",
+   "fx": 0,
+   "ms": 1341.1,
+   "min": 1334.6,
+   "max": 1362.6,
+   "vsFirst": -9.6
+  },
+  {
+   "exp": "healing-bridge",
+   "name": "all",
+   "fx": 1839,
+   "ms": 1877.8,
+   "min": 1858.7,
+   "max": 1976.9,
+   "vsFirst": 0
+  },
+  {
+   "exp": "healing-bridge",
+   "name": "no-bounce",
+   "fx": 815,
+   "ms": 1841.6,
+   "min": 1814.6,
+   "max": 1896.3,
+   "vsFirst": -1.9
+  },
+  {
+   "exp": "healing-bridge",
+   "name": "no-mat",
+   "fx": 1327,
+   "ms": 1829.5,
+   "min": 1812,
+   "max": 1894.6,
+   "vsFirst": -2.6
+  },
+  {
+   "exp": "healing-bridge",
+   "name": "v7",
+   "fx": 0,
+   "ms": 1722.1,
+   "min": 1696.6,
+   "max": 1809.5,
+   "vsFirst": -8.3
+  },
+  {
+   "exp": "selection-pressure",
+   "name": "all",
+   "fx": 1839,
+   "ms": 1713.6,
+   "min": 1702.8,
+   "max": 1790.4,
+   "vsFirst": 0
+  },
+  {
+   "exp": "selection-pressure",
+   "name": "no-bounce",
+   "fx": 815,
+   "ms": 1705.9,
+   "min": 1632.7,
+   "max": 1772.3,
+   "vsFirst": -0.4
+  },
+  {
+   "exp": "selection-pressure",
+   "name": "no-mat",
+   "fx": 1327,
+   "ms": 1692.5,
+   "min": 1657.1,
+   "max": 1960.7,
+   "vsFirst": -1.2
+  },
+  {
+   "exp": "selection-pressure",
+   "name": "v7",
+   "fx": 0,
+   "ms": 1562.5,
+   "min": 1543,
+   "max": 1650.7,
+   "vsFirst": -8.8
+  }
+ ]
+}

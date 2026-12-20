@@ -552,3 +552,20 @@ void main() {
   m = ceil(m * 255.0) / 255.0;
   o = vec4(c / (m * 8.0), m);
 }`;
+
+/** v8.2 bounce light bake: the view-independent part of the bounce term (class colour x nearby coverage x falloff
+ *  under the matter's own footprint), once per grid cell, whenever the field or class textures change. The plate
+ *  then reads it with one filtered fetch per sample instead of three fetches and a colour matrix. Texel centres
+ *  are the grid positions i + 0.5 that the plate samples with g / u_grid. Organic, crystal, nanotech, metal. */
+export const BOUNCE8_BAKE_FS = `${HEADER}
+uniform sampler2D u_field;
+uniform sampler2D u_cls;
+uniform vec2 u_grid;
+out vec4 o;
+void main() {
+  vec2 uv = gl_FragCoord.xy / u_grid;
+  vec4 cw = textureLod(u_cls, uv, 3.0);
+  float cv = textureLod(u_field, uv, 3.0).r;
+  mat4 cc = mat4(vec4(0.55, 0.85, 0.65, 0.0), vec4(0.35, 0.75, 0.95, 0.0), vec4(0.55, 0.5, 1.0, 0.0), vec4(1.0, 0.78, 0.45, 0.0));
+  o = vec4((cc * cw).rgb * cv * (1.0 - smoothstep(0.3, 0.9, textureLod(u_field, uv, 1.0).r)), 1.0);
+}`;

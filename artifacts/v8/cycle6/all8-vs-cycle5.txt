@@ -1,0 +1,12 @@
+{"exp":"crystal-garden","quality":"Low","buffer":"390x844","imageSame":false,"cacheSame":true,"channels":1316640,"channelsDiffer":6626,"maxDiff":14}
+{"exp":"crystal-garden","quality":"High","buffer":"780x1688","imageSame":false,"cacheSame":true,"channels":5266560,"channelsDiffer":23349,"maxDiff":15}
+{"exp":"healing-bridge","quality":"Low","buffer":"390x844","imageSame":false,"cacheSame":true,"channels":1316640,"channelsDiffer":2812,"maxDiff":2}
+{"exp":"healing-bridge","quality":"High","buffer":"780x1688","imageSame":false,"cacheSame":true,"channels":5266560,"channelsDiffer":11241,"maxDiff":2}
+{"exp":"fire-lattice","quality":"Low","buffer":"390x844","imageSame":false,"cacheSame":true,"channels":1316640,"channelsDiffer":6407,"maxDiff":2}
+{"exp":"fire-lattice","quality":"High","buffer":"780x1688","imageSame":false,"cacheSame":true,"channels":5266560,"channelsDiffer":25589,"maxDiff":2}
+{"exp":"replicator-soup","quality":"Low","buffer":"390x844","imageSame":true,"cacheSame":true,"channels":1316640}
+{"exp":"replicator-soup","quality":"High","buffer":"780x1688","imageSame":true,"cacheSame":true,"channels":5266560}
+{"exp":"avalanche","quality":"Low","buffer":"390x844","imageSame":false,"cacheSame":true,"channels":1316640,"channelsDiffer":1567,"maxDiff":12}
+{"exp":"avalanche","quality":"High","buffer":"780x1688","imageSame":false,"cacheSame":true,"channels":5266560,"channelsDiffer":6225,"maxDiff":2}
+{"exp":"selection-pressure","quality":"Low","buffer":"390x844","imageSame":true,"cacheSame":true,"channels":1316640}
+{"exp":"selection-pressure","quality":"High","buffer":"780x1688","imageSame":true,"cacheSame":true,"channels":5266560}

@@ -82,6 +82,9 @@ vec4 g_ph = vec4(0.0); // displacement xy, stress, damage
 vec4 g_fl = vec4(0.0); // energy, thermal front, heal, melt
 #endif
 
+#ifdef V8_BOUNCE
+uniform sampler2D u_bounce8;
+#endif
 vec3 plateColor(vec2 g, vec3 V, float sh, float ao) {
   float ins = inside(g);
   vec2 e = max(-g, g - u_grid);
@@ -106,13 +109,10 @@ vec3 plateColor(vec2 g, vec3 V, float sh, float ao) {
 #ifdef V8_BOUNCE
   if (u_fx8b.w > 0.0) { // uniform branch: skipped as a whole at strength 0 or while shedding
     // v8 bounce light: the key light falling on nearby matter reflects onto the plate in that matter's colour.
-    // Read from the class-weight and coverage mips that already exist, so it costs three texture fetches and no
-    // extra pass. Class colours: organic, crystal, nanotech, metal.
-    vec4 cw = textureLod(u_cls, g / u_grid, 3.0);
-    float cv = fieldLin(g, 3.0).r;
-    mat4 cc = mat4(vec4(0.55, 0.85, 0.65, 0.0), vec4(0.35, 0.75, 0.95, 0.0), vec4(0.55, 0.5, 1.0, 0.0), vec4(1.0, 0.78, 0.45, 0.0));
-    // light reaching the plate falls off where matter stands right here (that is the matter's own footprint)
-    col += (cc * cw).rgb * cv * (1.0 - smoothstep(0.3, 0.9, fieldLin(g, 1.0).r)) * u_lightCol * 0.45 * u_fx8b.w * mix(0.7, 1.0, sh);
+    // v8.2: the view-independent part (class colour x nearby coverage x falloff under the matter's own footprint)
+    // is baked once per field change into u_bounce8 (BOUNCE8_BAKE_FS), so a plate sample costs one fetch.
+    // textureLod, not texture: plateColor is also called inside per-pixel branches (no implicit derivatives there).
+    col += textureLod(u_bounce8, g / u_grid, 0.0).rgb * u_lightCol * 0.45 * u_fx8b.w * mix(0.7, 1.0, sh);
   }
 #endif
 #ifdef V8_PLATE

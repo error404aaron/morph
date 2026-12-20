@@ -21,7 +21,7 @@ import { surfaceVS, surfaceFS } from './shaders/surface';
 import { CACHE_VS, cacheFS } from './shaders/cache';
 import { SHELL_VS, SHELL_FS } from './shaders/shell';
 import { NANO_VS, NANO_FS, PART_VS, SPARK_FS, SHARD_FS, QUAD_VS, BG_VS, BG_FS, BRIGHT_FS, BLUR_FS, COMPOSITE_FS } from './shaders/passes';
-import { ENV8_BAKE_FS } from './shaders/common';
+import { ENV8_BAKE_FS, BOUNCE8_BAKE_FS } from './shaders/common';
 
 export interface EngineLevel {
   name: string;
@@ -213,6 +213,16 @@ export class EngineRenderer implements WorldRenderer {
   private env8Tex: WebGLTexture | null = null;
   private env8Fb: WebGLFramebuffer | null = null;
   private env8Prog: Program | null = null;
+  /** v8.2 baked bounce light (grid resolution, see BOUNCE8_BAKE_FS); dirty when the field or class textures change */
+  private bnc8Tex: WebGLTexture | null = null;
+  private bnc8Fb: WebGLFramebuffer | null = null;
+  private bnc8Prog: Program | null = null;
+  private bnc8Dirty = true;
+  /** test hook: rebake every frame (cost measurements with a frozen frame, where nothing else would trigger it) */
+  bake8Always = false;
+  bnc8Bakes = 0;
+  /** bake texels per grid cell along each axis */
+  bnc8Res = 4;
   private env8Key = '';
   /** v7 diagnostics: cells whose cache inputs changed last frame, by cause, and whether the cache was redrawn whole. */
   readonly why7 = { field: 0, cls: 0, dyn: 0, phys: 0, occ: 0, shell: 0, touch: 0, full: 0, tiles: 0, b2a: 0, ebr: 0 };
@@ -392,6 +402,7 @@ export class EngineRenderer implements WorldRenderer {
     this.scene = null;
     this.syncFb = null;
     this.env8Tex = null; this.env8Fb = null; this.env8Prog = null; this.env8Key = '';
+    this.bnc8Tex = null; this.bnc8Fb = null; this.bnc8Prog = null; this.bnc8Dirty = true;
     this.bloomA = [];
     this.bloomB = [];
   }
@@ -843,6 +854,7 @@ export class EngineRenderer implements WorldRenderer {
         gl.uniformMatrix3fv(u.u_rim8, false, e.rim);
         gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_CUBE_MAP, this.env8Tex); gl.uniform1i(u.u_env8, 9);
       }
+      if (u.u_bounce8 && this.bnc8Tex) { gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_2D, this.bnc8Tex); gl.uniform1i(u.u_bounce8, 10); }
     }
     gl.uniform1f(u.u_detail, lvl.detail);
     gl.uniform1i(u.u_shadowSteps, lvl.shadowSteps);
@@ -969,6 +981,7 @@ export class EngineRenderer implements WorldRenderer {
       } else skipped++;
     }
     this.uploadsSkipped = skipped;
+    if (chg.field || chg.cls) this.bnc8Dirty = true;
     {
       const n = this.gw * this.gh;
       let b = 0;
@@ -1071,6 +1084,9 @@ export class EngineRenderer implements WorldRenderer {
       tp = this.mark('cache', tp);
     }
 
+    // v8.2: bake bounce light after the uploads (it reads their mips); the scene pass sets its own state after this
+    // (not while shedding: the plate skips bounce then; the bake stays dirty and runs once shedding ends)
+    if ((this.fx8 & FX8.bounce) && !this.shed8 && (this.bnc8Dirty || this.bake8Always || !this.bnc8Tex)) { this.bakeBounce8(); draws0++; }
     // ---- scene
     const tgt = this.scene;
     gl.bindFramebuffer(gl.FRAMEBUFFER, tgt ? tgt.fb : null);
@@ -1387,6 +1403,39 @@ export class EngineRenderer implements WorldRenderer {
     }
     gl.bindVertexArray(null);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+
+  /** v8.2: bake the view-independent bounce term into a grid-resolution texture (half float where the context can
+   *  render to float targets, else 8-bit; values are 0..1). One small pass, only when the field or classes changed. */
+  private bakeBounce8(): void {
+    const gl = this.gl;
+    if (!this.bnc8Prog) this.bnc8Prog = program(gl, QUAD_VS, BOUNCE8_BAKE_FS, 'bounce8-bake');
+    if (!this.bnc8Tex) {
+      this.bnc8Tex = gl.createTexture()!;
+      gl.bindTexture(gl.TEXTURE_2D, this.bnc8Tex);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, this.hdr ? gl.RGBA16F : gl.RGBA8, this.gw * this.bnc8Res, this.gh * this.bnc8Res);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      this.bnc8Fb = gl.createFramebuffer()!;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.bnc8Fb);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.bnc8Tex, 0);
+    }
+    const p = this.bnc8Prog, u = p.u;
+    gl.useProgram(p.prog);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.bnc8Fb);
+    gl.viewport(0, 0, this.gw * this.bnc8Res, this.gh * this.bnc8Res);
+    gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.disable(gl.SCISSOR_TEST);
+    gl.uniform2f(u.u_grid, this.gw * this.bnc8Res, this.gh * this.bnc8Res); // uv = fragment / (grid x res)
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.texField); gl.uniform1i(u.u_field, 0);
+    gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, this.texCls); gl.uniform1i(u.u_cls, 3);
+    gl.bindVertexArray(this.quad);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.bindVertexArray(null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    this.bnc8Dirty = false;
+    this.bnc8Bakes++;
   }
 
   readCache(): Float32Array[] | null {

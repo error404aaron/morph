@@ -45,8 +45,8 @@ for (const exp of (process.env.EXPS || 'crystal-garden,healing-bridge,fire-latti
     const row = { exp, quality: a.quality, buffer: a.buffer, imageSame: a.img === b.img, cacheSame: a.cache === b.cache, channels: a.n };
     if (!row.imageSame) {
       const [A, B] = [await render(pages[0], exp, q, true), await render(pages[1], exp, q, true)];
-      let d = 0, mx = 0; for (let i = 0; i < A.img.length; i++) { const e = Math.abs(A.img[i] - B.img[i]); if (e) { d++; mx = Math.max(mx, e); } }
-      Object.assign(row, { channelsDiffer: d, maxDiff: mx });
+      let d = 0, mx = 0, over = 0; const THR = Number(process.env.THR || 255); for (let i = 0; i < A.img.length; i++) { const e = Math.abs(A.img[i] - B.img[i]); if (e) { d++; mx = Math.max(mx, e); if (e > THR) over++; } }
+      Object.assign(row, { channelsDiffer: d, maxDiff: mx }); if (process.env.THR) row.over = over;
       if (process.env.POS) { const W = Number(a.buffer.split('x')[0]); const pos = []; for (let i = 0; i < A.img.length && pos.length < 12; i += 4) if (A.img[i] !== B.img[i] || A.img[i + 1] !== B.img[i + 1] || A.img[i + 2] !== B.img[i + 2]) pos.push([(i / 4) % W, Math.floor(i / 4 / W), A.img.slice(i, i + 3).join('/'), B.img.slice(i, i + 3).join('/')]); row.pos = pos; }
     }
     rows.push(row); console.log(JSON.stringify(row));

@@ -25,11 +25,11 @@ await page.goto(`http://127.0.0.1:${PORT}/?renderer=engine`);
 await page.waitForFunction(() => window.__morph && window.__morph.debug().tick > 5, null, { timeout: 120000 });
 const out = { note: `SwiftShader, frozen High frame (seed 1, 300 ticks, paused), particles off, EBR off; ${ROUNDS} interleaved rounds; median draw+readback ms; relative only, never device numbers`, rows: [] };
 for (const exp of (process.env.EXPS || 'crystal-garden,healing-bridge,selection-pressure').split(',')) {
-  const r = await page.evaluate(async ([exp, cfg, ROUNDS]) => {
+  const r = await page.evaluate(async ([exp, cfg, ROUNDS, BAKE]) => {
     const m = window.__morph, r = m.renderer;
     m.loadExperiment(exp, 1); for (let i = 0; i < 300; i++) m.engine.tick();
     m.playing = false; m.syncControls(); m.setQuality(2);
-    r.v7 = true; r.skip.add('particles'); r.off7.add('ebr'); r.snap(); r.view.camera.reset(true);
+    r.v7 = true; r.skip.add('particles'); r.off7.add('ebr'); r.bake8Always = BAKE; r.snap(); r.view.camera.reset(true);
     const w = m.engine.world, now = 100000;
     const vsU = r.vs.update, phU = r.dyn6?.update;
     r.draw(w, now, 0);
@@ -41,7 +41,7 @@ for (const exp of (process.env.EXPS || 'crystal-garden,healing-bridge,selection-
     r.vs.update = vsU; if (r.dyn6) r.dyn6.update = phU; r.skip.delete('particles');
     const med = (a) => { const b = a.slice().sort((x, y) => x - y); return b[Math.floor(b.length / 2)]; };
     return cfg.map((c, i) => ({ name: c.n, fx: c.fx, ms: +med(t[i]).toFixed(1), min: +Math.min(...t[i]).toFixed(1), max: +Math.max(...t[i]).toFixed(1) }));
-  }, [exp, CFG, ROUNDS]);
+  }, [exp, CFG, ROUNDS, !!process.env.BAKE]);
   const base = r[0].ms;
   for (const x of r) { x.vsFirst = +((x.ms / base - 1) * 100).toFixed(1); out.rows.push({ exp, ...x }); }
   console.log(exp, r.map((x) => `${x.name} ${x.ms} (${((x.ms / base - 1) * 100).toFixed(0)}%)`).join(' | '));
