@@ -1,0 +1,117 @@
+{
+  "note": "SwiftShader frozen frames. drawMs = CPU wall time of one draw incl. readback-free GPU sync via readFrame; relative only.",
+  "rows": [
+    {
+      "exp": "crystal-garden",
+      "name": "exp2",
+      "fx": 47,
+      "strengths": [
+        1,
+        1,
+        1,
+        0.7
+      ],
+      "w": 780,
+      "h": 1688,
+      "medianDrawMs": 1283.8
+    },
+    {
+      "exp": "crystal-garden",
+      "name": "gem",
+      "fx": 303,
+      "strengths": [
+        1,
+        1,
+        1,
+        0.7
+      ],
+      "w": 780,
+      "h": 1688,
+      "medianDrawMs": 1409.5
+    },
+    {
+      "exp": "crystal-garden",
+      "name": "exp2b",
+      "fx": 47,
+      "strengths": [
+        1,
+        1,
+        1,
+        0.7
+      ],
+      "w": 780,
+      "h": 1688,
+      "medianDrawMs": 1352.4
+    },
+    {
+      "exp": "crystal-garden",
+      "name": "gemb",
+      "fx": 303,
+      "strengths": [
+        1,
+        1,
+        1,
+        0.7
+      ],
+      "w": 780,
+      "h": 1688,
+      "medianDrawMs": 1248.4
+    },
+    {
+      "exp": "selection-pressure",
+      "name": "exp2",
+      "fx": 47,
+      "strengths": [
+        1,
+        1,
+        1,
+        0.7
+      ],
+      "w": 780,
+      "h": 1688,
+      "medianDrawMs": 1624.8
+    },
+    {
+      "exp": "selection-pressure",
+      "name": "gem",
+      "fx": 303,
+      "strengths": [
+        1,
+        1,
+        1,
+        0.7
+      ],
+      "w": 780,
+      "h": 1688,
+      "medianDrawMs": 1609
+    },
+    {
+      "exp": "selection-pressure",
+      "name": "exp2b",
+      "fx": 47,
+      "strengths": [
+        1,
+        1,
+        1,
+        0.7
+      ],
+      "w": 780,
+      "h": 1688,
+      "medianDrawMs": 1810.8
+    },
+    {
+      "exp": "selection-pressure",
+      "name": "gemb",
+      "fx": 303,
+      "strengths": [
+        1,
+        1,
+        1,
+        0.7
+      ],
+      "w": 780,
+      "h": 1688,
+      "medianDrawMs": 1571.4
+    }
+  ]
+}

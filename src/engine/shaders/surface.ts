@@ -254,7 +254,14 @@ vec3 shadeCrystalV5(vec2 g, vec3 N, vec3 V, float h, vec3 alb, float sh, float a
   vec3 R = reflect(-V, N);
   float Fr = 0.05 + 0.95 * pow(1.0 - NoV, 5.0);
   vec3 Hh = normalize(u_lightDir + V);
+#ifdef V8_GEM
+  // v8 crystal optics: the key highlight is the studio's own softbox seen in the facet (from the baked cube), at a
+  // roughness widened by how fast the facet normal changes across the pixel, so sub-pixel facets do not sparkle
+  float aaR = specAA8(N, 0.03);
+  vec3 refl = envStudio(R, aaR) * mix(0.6, 1.0, sh);
+#else
   vec3 refl = envStudio(R, 0.03) + u_lightCol * D_GGX(max(dot(N, Hh), 0.0), 0.04) * 0.06 * sh;
+#endif
   vec3 Tg = refract(-V, N, 1.0 / 1.55);
   vec3 Tb = refract(-V, N, 1.0 / 1.62);
   float depth = max(h, 0.2);
@@ -271,6 +278,14 @@ vec3 shadeCrystalV5(vec2 g, vec3 N, vec3 V, float h, vec3 alb, float sh, float a
   float path = depth / tz;
   vec3 sigma = (1.0 - clamp(alb, 0.0, 1.0)) * 0.85;
   vec3 trans = behind * exp(-sigma * path);
+#ifdef V8_GEM
+  // v8 crystal optics: a clear, deep stone instead of a lit glow. Absorption follows the stone's colour
+  // (Beer-Lambert from -log(albedo)), the plate is seen through it unboosted, and brightness comes from the facets:
+  // what each facet reflects or sends back out of the stone (below), so the cut reads as light and dark planes.
+  vec3 sig8 = -log(clamp(alb, 0.04, 0.97)) * 0.75;
+  trans = vec3(bG.r, mix(bG.g, bB.g, 0.5), bB.b) * 1.2 * exp(-sig8 * path);
+  sigma = sig8;
+#endif
   // inclusions: fine flecks and soft veils at three depths, lit through the stone
   vec3 inc = vec3(0.0);
   for (int k = 1; k <= 3; k++) {
@@ -303,19 +318,56 @@ vec3 shadeCrystalV5(vec2 g, vec3 N, vec3 V, float h, vec3 alb, float sh, float a
   }
 #endif
   trans += inc * (0.35 + 0.65 * sh) * u_detail;
+#ifndef V8_GEM
   // light scattered inside: brighter body facing the key light
   trans += alb * (0.04 + 0.2 * max(dot(N, u_lightDir), 0.0) * sh) * facetTone;
   // the stone's own colour glows deeper where it is thick (light trapped by total internal reflection)
   trans += alb * alb * smoothstep(0.5, 3.0, depth) * 0.35;
+#else
+  trans += alb * 0.02 * facetTone; // a faint body tone so a stone never goes fully black
+#endif
+#ifdef V8_GEM
+  // internal reflection with dispersion: the refracted ray reflects off the stone's floor and leaves through the
+  // facet at a slightly different angle per colour, so the coloured fire follows the cut, the light and the view
+  {
+    vec3 up = vec3(0.0, 0.0, 1.0);
+    vec3 ex[3];
+    float ior[3] = float[3](1.51, 1.55, 1.61);
+    for (int k = 0; k < 3; k++) {
+      vec3 t = refract(-V, N, 1.0 / ior[k]);
+      vec3 b = reflect(t, up);                 // off the floor, now travelling up inside the stone
+      // leaving through the facet. Near the critical angle more and more light is reflected back inside (total
+      // internal reflection beyond it); blend toward the internal reflection smoothly, so the exit direction never
+      // jumps (a jump here reads as a flicker line moving across the stone)
+      float ci = dot(-N, b);
+      float kk = 1.0 - ior[k] * ior[k] * (1.0 - ci * ci);
+      vec3 o = kk > 0.0 ? refract(b, -N, ior[k]) : vec3(0.0, 0.0, 1.0);
+      ex[k] = mix(reflect(b, -N), o, smoothstep(0.0, 0.35, kk));
+    }
+    float rr = max(aaR, 0.06);
+    vec3 fire = vec3(envStudio(normalize(ex[0]), rr).r, envStudio(normalize(ex[1]), rr).g, envStudio(normalize(ex[2]), rr).b);
+    float thick = smoothstep(0.3, 2.5, depth);
+    trans += fire * mix(alb, vec3(1.0), 0.4) * (0.5 + 0.5 * thick) * exp(-sigma * path * 0.5) * 0.85 * u_fx8b.y;
+    // directional scattering: the body lights up toward the key light (Henyey-Greenstein phase, g = 0.55),
+    // strongest where the stone is thin enough for light to reach through
+    float cth = dot(-u_lightDir, -V);
+    float hg = (1.0 - 0.3025) / pow(1.3025 - 1.1 * cth, 1.5) * 0.0796;
+    trans += alb * u_lightCol * hg * (0.6 + 0.4 * sh) * (1.0 - 0.6 * thick) * 0.35 * u_fx8b.y;
+  }
+#endif
   vec3 m = mix(trans, refl, Fr);
 #ifdef V8_FIRE
   m += crystalFire8(N, V, g) * u_detail;
 #endif
+#ifndef V8_GEM
   float facetId = hash12(floor(vec2(atan(N.y, N.x) * 3.0, length(N.xy) * 4.0)) + floor(g * 0.5));
   float spark = pow(max(dot(R, normalize(u_lightDir + vec3(0.0, 0.0, 0.3))), 0.0), 80.0) * step(0.55, facetId);
   float twinkle = 0.55 + 0.45 * sin(u_time * 5.0 + facetId * 40.0);
   m += mix(vec3(1.0), alb + 0.5, 0.3) * spark * 3.5 * twinkle * u_detail * sh;
   m += emitC * 0.6;
+#else
+  m += emitC * 0.2;
+#endif
   return m;
 }
 
@@ -588,25 +640,54 @@ void main() {
     float ang = length(cg) > 1e-4 ? atan(-cg.y, -cg.x) : atan(N.y, N.x);
     float qa = floor(ang / (PI / 3.0) + 0.5) * (PI / 3.0);
     float tl = length(N.xy);
+#ifdef V8_GEM
+    // v8 facet anti-aliasing: at each facet edge blend to the neighbouring facet across about one pixel, so edges
+    // do not jump between two normals (and two very different reflections) as the view moves
+    float fa = ang / (PI / 3.0);
+    float fd = fract(fa + 0.5) - 0.5;
+    float wa = 0.5 * (1.0 - smoothstep(0.0, clamp(fwidth(fa), 1e-4, 0.5), 0.5 - abs(fd)));
+    float qa2 = qa + sign(fd) * (PI / 3.0);
+    float ftl = fwidth(tl) + 1e-4;
+    float qt = 0.42 * smoothstep(0.18 - ftl, 0.18 + ftl, tl) + 0.43 * smoothstep(0.55 - ftl, 0.55 + ftl, tl);
+    vec3 Nf = normalize(mix(vec3(cos(qa) * qt, sin(qa) * qt, 1.0), vec3(cos(qa2) * qt, sin(qa2) * qt, 1.0), wa));
+#else
     float qt = tl < 0.18 ? 0.0 : tl < 0.55 ? 0.42 : 0.85;
     vec3 Nf = normalize(vec3(cos(qa) * qt, sin(qa) * qt, 1.0));
+#endif
     N = normalize(mix(N, Nf, wCrystal * 0.9));
     // cut-gem table: planar facets from a coarse Voronoi pattern, each cell tilted its own way,
     // strongest on the flat top where the bevel facets do not reach
     vec2 cp = g * 0.3;
     vec2 ci = floor(cp);
     float bd = 9.0; vec2 bid = ci;
+#ifdef V8_GEM
+    float bd2 = 9.0; vec2 bid2 = ci;
+#endif
     for (int j = -1; j <= 1; j++) for (int i2 = -1; i2 <= 1; i2++) {
       vec2 o2 = ci + vec2(float(i2), float(j));
       vec2 pt = o2 + 0.2 + 0.6 * vec2(hash12(o2), hash12(o2 + 17.3));
       float d2 = dot(cp - pt, cp - pt);
+#ifdef V8_GEM
+      if (d2 < bd) { bd2 = bd; bid2 = bid; bd = d2; bid = o2; } else if (d2 < bd2) { bd2 = d2; bid2 = o2; }
+#else
       if (d2 < bd) { bd = d2; bid = o2; }
+#endif
     }
     float ta = hash12(bid + 3.1) * 6.2832;
     float tt = 0.14 + 0.26 * hash12(bid + 9.7);
     float top = 1.0 - smoothstep(0.1, 0.35, tl);
+#ifdef V8_GEM
+    // the table facets are anti-aliased the same way: blend to the second-nearest cell's tilt at the shared edge
+    vec2 tv1 = vec2(cos(ta), sin(ta)) * tt;
+    float ta2 = hash12(bid2 + 3.1) * 6.2832;
+    vec2 tv2 = vec2(cos(ta2), sin(ta2)) * (0.14 + 0.26 * hash12(bid2 + 9.7));
+    float wv = 0.5 * (1.0 - smoothstep(0.0, length(fwidth(cp)) + 1e-4, sqrt(bd2) - sqrt(bd)));
+    N = normalize(N + vec3(mix(tv1, tv2, wv), 0.0) * top * wCrystal * u_detail);
+    facetTone = mix(1.0, 0.7 + 0.6 * mix(hash12(bid + 5.5), hash12(bid2 + 5.5), wv), top * wCrystal);
+#else
     N = normalize(N + vec3(cos(ta), sin(ta), 0.0) * tt * top * wCrystal * u_detail);
     facetTone = mix(1.0, 0.7 + 0.6 * hash12(bid + 5.5), top * wCrystal);
+#endif
   }
 
   float heatS = F.b;

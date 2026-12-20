@@ -1,0 +1,98 @@
+{
+ "note": "orbit yaw step 0.004 rad, zoom 3, High, pop = luminance jump > 48/255 between consecutive frames",
+ "exp": "crystal-garden",
+ "rows": [
+  {
+   "name": "exp2",
+   "fx": 47,
+   "W": 780,
+   "H": 1688,
+   "spikes": 2413,
+   "spikesPerFrame": 302,
+   "maskPx": 88535,
+   "pops": 10231,
+   "popsPerFrame": 1137,
+   "popShare": 1.284,
+   "per": [
+    2999,
+    1467,
+    1094,
+    966,
+    866,
+    731,
+    744,
+    732,
+    632
+   ]
+  },
+  {
+   "name": "gem",
+   "fx": 303,
+   "W": 780,
+   "H": 1688,
+   "spikes": 4423,
+   "spikesPerFrame": 553,
+   "maskPx": 88535,
+   "pops": 14963,
+   "popsPerFrame": 1663,
+   "popShare": 1.8779,
+   "per": [
+    3528,
+    1962,
+    1628,
+    1461,
+    1390,
+    1277,
+    1288,
+    1239,
+    1190
+   ]
+  },
+  {
+   "name": "gemNoFl",
+   "fx": 271,
+   "W": 780,
+   "H": 1688,
+   "spikes": 3866,
+   "spikesPerFrame": 483,
+   "maskPx": 88535,
+   "pops": 14925,
+   "popsPerFrame": 1658,
+   "popShare": 1.8731,
+   "per": [
+    3524,
+    1973,
+    1613,
+    1491,
+    1353,
+    1267,
+    1278,
+    1259,
+    1167
+   ]
+  },
+  {
+   "name": "v7",
+   "fx": 0,
+   "W": 780,
+   "H": 1688,
+   "spikes": 1845,
+   "spikesPerFrame": 231,
+   "maskPx": 88535,
+   "pops": 10903,
+   "popsPerFrame": 1211,
+   "popShare": 1.3683,
+   "per": [
+    3202,
+    1573,
+    1126,
+    985,
+    947,
+    791,
+    797,
+    776,
+    706
+   ]
+  }
+ ]
+}

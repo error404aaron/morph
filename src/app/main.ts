@@ -46,6 +46,7 @@ const FX8_ROWS = [
   { bit: FX8.bloom, idx: 2, name: 'Soft bloom', max: 200, def: 100 },
   { bit: FX8.plate, idx: 3, name: 'Mirror plate', max: 100, def: 70 },
   { bit: FX8.fire, idx: 4, name: 'Crystal flashes', max: 200, def: 100 },
+  { bit: FX8.gem, idx: 5, name: 'Crystal optics', max: 150, def: 100 },
 ];
 const FX8_ALL = FX8_ROWS.reduce((a, r) => a | r.bit, 0);
 function readFx8(): { fx: number; s: number[] } {
@@ -53,9 +54,10 @@ function readFx8(): { fx: number; s: number[] } {
   try {
     const j = JSON.parse(readPref(PREF_FX8) ?? 'null');
     if (j && typeof j.fx === 'number' && Array.isArray(j.s) && j.s.length >= 4) {
-      // settings saved before crystal flashes existed (4 strengths) get them switched on at the default strength
+      // settings saved by an earlier preview get the effects added since then switched on at their default strength
       const s = FX8_ROWS.map((r, i) => (i < j.s.length ? Math.min(r.max / 100, Math.max(0, Number(j.s[i]) || 0)) : r.def / 100));
-      return { fx: (j.fx | (j.s.length < FX8_ROWS.length ? FX8.fire : 0)) & FX8_ALL, s };
+      const added = FX8_ROWS.reduce((a, r, i) => (i >= j.s.length ? a | r.bit : a), 0);
+      return { fx: (j.fx | added) & FX8_ALL, s };
     }
   } catch { /* defaults */ }
   return d;
@@ -477,7 +479,7 @@ class App {
       writePref(PREF_DYNAMICS, r.dynamics ? '1' : '0');
       this.syncMenu();
     });
-    const saveFx8 = (r: EngineRenderer) => writePref(PREF_FX8, JSON.stringify({ fx: r.fx8, s: Array.from(r.s8) }));
+    const saveFx8 = (r: EngineRenderer) => writePref(PREF_FX8, JSON.stringify({ fx: r.fx8, s: FX8_ROWS.map((x) => +r.s8[x.idx].toFixed(2)) }));
     for (const row of FX8_ROWS) {
       $(`#fx8-${row.bit}`, sheet).addEventListener('click', () => {
         if (this.renderer.kind !== 'engine') return;

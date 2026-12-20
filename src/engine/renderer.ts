@@ -43,7 +43,7 @@ export const ENGINE_LEVELS: EngineLevel[] = [
 ];
 
 /** v8 effects. Each is compiled in only while on, so with none on every shader is the v7 shader exactly. */
-export const FX8 = { env: 1, tone: 2, bloom: 4, plate: 8, coat: 16, fire: 32, haze: 64, agx: 128 } as const;
+export const FX8 = { env: 1, tone: 2, bloom: 4, plate: 8, coat: 16, fire: 32, haze: 64, agx: 128, gem: 256, mat: 512, bounce: 1024 } as const;
 export function fx8Defines(fx: number): string {
   if (!fx) return '';
   let d = '#define V8 1\n#define FX8_U 1\nuniform vec4 u_fx8;\nuniform vec4 u_fx8b;\n';
@@ -192,11 +192,12 @@ export class EngineRenderer implements WorldRenderer {
   /** v8 effects (bit mask of FX8). 0 = the v7 image exactly: no v8 code is compiled in. */
   fx8 = 0;
   private fx8Built = 0;
-  /** v8 effect strengths: studio lighting, tone and colour, bloom, plate polish, crystal flashes (u_fx8 = 0..3, u_fx8b.x = 4). */
-  readonly s8 = new Float32Array([1, 1, 1, 0.7, 1]);
+  /** v8 effect strengths: studio lighting, tone and colour, bloom, plate polish (u_fx8), then crystal flashes,
+   *  crystal optics, material models, bounce light (u_fx8b). */
+  readonly s8 = new Float32Array([1, 1, 1, 0.7, 1, 1, 1, 1]);
   private setFx8(u: Program['u']): void {
     this.gl.uniform4fv(u.u_fx8, this.s8.subarray(0, 4));
-    this.gl.uniform4f(u.u_fx8b, this.s8[4], 0, 0, 0);
+    this.gl.uniform4fv(u.u_fx8b, this.s8.subarray(4, 8));
   }
   private env8Tex: WebGLTexture | null = null;
   private env8Fb: WebGLFramebuffer | null = null;

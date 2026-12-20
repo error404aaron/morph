@@ -348,17 +348,41 @@ float fieldAO(vec2 g, float h) {
   return clamp(1.0 - occ, 0.25, 1.0);
 }
 
+#if defined(V8_GEM) || defined(V8_FIRE) || defined(V8_MAT)
+// v8 specular anti-aliasing (Tokuyoshi-Kaplanyan): widen roughness by the normal's change across the pixel, so
+// highlights on facets or ridges smaller than a pixel fade smoothly instead of flickering as the view moves
+float specAA8(vec3 N, float rough) {
+  vec3 dn = fwidth(N);
+  float v = min(dot(dn, dn) * 0.5, 0.18);
+  return sqrt(min(rough * rough + v, 1.0));
+}
+#endif
 #ifdef V8_FIRE
 // v8 crystal flashes: dispersion ("fire") of a cut stone: the studio seen back through the stone at three refractive indices,
 // so each colour leaves a facet in a slightly different direction; plus sparse sharp glints
 vec3 crystalFire8(vec3 N, vec3 V, vec2 g) {
   vec3 R = reflect(-V, N);
-  vec3 f = vec3(envStudio(normalize(R + N * 0.07), 0.04).r, envStudio(R, 0.04).g, envStudio(normalize(R - N * 0.07), 0.04).b);
+#ifdef V8_ENV
+  // fringes at an anti-aliased roughness: sharp where the facet is wide on screen, softer where it is not, so the
+  // colour edges do not shimmer as the view moves
+  float fr = specAA8(N, 0.08);
+#else
+  float fr = 0.04;
+#endif
+  vec3 f = vec3(envStudio(normalize(R + N * 0.07), fr).r, envStudio(R, fr).g, envStudio(normalize(R - N * 0.07), fr).b);
   f = max(f - envStudio(R, 0.3) * 0.6, 0.0); // keep only the colour fringes, not a second copy of the reflection
   vec2 cell = floor(g * 2.3);
   vec3 jn = normalize(N + vec3(hash12(cell) - 0.5, hash12(cell + 7.7) - 0.5, 0.0) * 0.5);
+#ifdef V8_ENV
+  // stable glint: the studio's softbox reflected in a tilted micro-facet, from the cube at an anti-aliased roughness
+  // (fades in and out as the view moves instead of switching on and off)
+  vec3 gc = envStudio(reflect(-V, jn), specAA8(jn, 0.07));
+  float gl = max(dot(gc, vec3(0.3333)) - 1.2, 0.0) * step(0.7, hash12(cell + 3.3));
+  return (f * 0.35 + u_lightCol * gl * 2.5) * u_fx8b.x; // strength from the menu slider
+#else
   float gl = pow(max(dot(reflect(-V, jn), normalize(u_lightDir + vec3(0.0, 0.0, 0.18))), 0.0), 400.0) * step(0.7, hash12(cell + 3.3));
   return (f * 0.35 + u_lightCol * gl * 6.0) * u_fx8b.x; // strength from the menu slider
+#endif
 }
 #endif
 vec3 blackbody(float t) {
@@ -461,7 +485,7 @@ vec3 env8A(vec3 r, float rough) {
     float panel = 1.0 - smoothstep(-blur, blur, length(max(q, 0.0)) + min(max(q.x, q.y), 0.0));
     if (a < 0.5 && panel > 0.0) {
       vec2 gq = abs(fract(p / vec2(0.633, 0.62) + 0.5) - 0.5);
-      panel *= mix(1.0, smoothstep(0.012, 0.03 + blur * 0.5, min(gq.x * 0.633, gq.y * 0.62)), 1.0 - smoothstep(0.1, 0.5, a));
+      panel *= mix(1.0, smoothstep(0.02, 0.065 + blur * 0.5, min(gq.x * 0.633, gq.y * 0.62)), 1.0 - smoothstep(0.1, 0.5, a)); // gaps several cube texels wide: thinner ones alias in the 128 px cube and shimmer in reflections
     }
     c += u_fx8.x * vec3(0.78, 0.82, 0.9) * 0.95 * panel * dim;
   }
