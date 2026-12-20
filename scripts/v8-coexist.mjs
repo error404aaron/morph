@@ -42,7 +42,7 @@ for (const p of OLD) { await open(p); await page.reload(); await ready(); }
 const before = await page.evaluate(() => caches.keys());
 await check('before: four addresses installed', async () => { assert(['morph-main-', 'morph-v7ebr-', 'morph-v7-', 'morph-v6-'].every((p) => before.some((x) => x.startsWith(p))), before.join()); return before; });
 await open('/morph/v8/'); await page.reload(); await ready();
-await check('V1 /morph/v8/ opens v8.1.0-exp.1 under its own worker, v8 effects on', async () => { const i = await info(); const fx = await page.evaluate(() => window.__morph.renderer.fx8); assert(i.ctl === '/morph/v8/sw.js' && i.ver === 'v8.1.0-exp.1' && fx === 1839, JSON.stringify({ ...i, fx })); return { ...i, fx }; });
+await check('V1 /morph/v8/ opens v8.2.0-exp.1 under its own worker, v8 effects on', async () => { const i = await info(); const fx = await page.evaluate(() => window.__morph.renderer.fx8); assert(i.ctl === '/morph/v8/sw.js' && i.ver === 'v8.2.0-exp.1' && fx === 1839, JSON.stringify({ ...i, fx })); return { ...i, fx }; });
 await check('V2 a separate cache family and registration; the other caches untouched', async () => {
   const k = await page.evaluate(() => caches.keys());
   const r = await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).map((x) => new URL(x.scope).pathname).sort());
