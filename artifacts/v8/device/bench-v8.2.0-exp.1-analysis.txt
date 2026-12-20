@@ -1,0 +1,6 @@
+Crystal Garden: v7 57.4 (acceptable), v8 all 60.1 (optimal), p95 18 ms vs v7 24 ms; materials cost inconsistent (run without it was 14.9 ms slower), bounce cost 0.00 ms per frame; suggested default: all eight
+Self-Healing Bridge: v7 45.9 (optimisation required), v8 all 60.1 (optimal), p95 18 ms vs v7 39 ms; materials cost inconsistent (run without it was 15.1 ms slower), bounce cost inconsistent (run without it was 13.5 ms slower) per frame; suggested default: all 
+Fire Lattice: v7 36.4 (significant optimisation), v8 all 27.8 (unacceptable), p95 62 ms vs v7 38 ms; materials cost inconsistent (run without it was 23.9 ms slower), bounce cost inconsistent (run without it was 24.3 ms slower) per frame; suggested default: ret
+Replicator Soup: v7 15.2 (unacceptable), v8 all 15.2 (unacceptable), p95 67 ms vs v7 67 ms; materials cost 1.27 ms, bounce cost 0.85 ms per frame; suggested default: retest with both off; targeted work needed
+Avalanche: v7 29.7 (unacceptable), v8 all 28.7 (unacceptable), p95 48 ms vs v7 39 ms; materials cost 1.06 ms, bounce cost 1.29 ms per frame; suggested default: retest with both off; targeted work needed
+Selection Pressure: v7 14.7 (unacceptable), v8 all 14.6 (unacceptable), p95 70 ms vs v7 70 ms; materials cost 1.38 ms, bounce cost 0.93 ms per frame; suggested default: retest with both off; targeted work needed

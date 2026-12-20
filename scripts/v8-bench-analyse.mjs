@@ -14,7 +14,13 @@ for (const line of text.split('\n')) {
 }
 if (!rows.length) { console.log('No benchmark rows found (expects the "Benchmark v8 effects" text).'); process.exit(1); }
 for (const r of rows) {
-  const cost = (a, b) => (isFinite(a) && isFinite(b) ? `${(((1000 / a) - (1000 / b))).toFixed(2)} ms` : 'n/a');
+  // a negative cost means the run without the effect was slower: that run did not measure the effect (run order,
+  // heat, busy-frame resolution or frame-rate steps), so it is flagged instead of reported as a saving
+  const cost = (a, b) => {
+    if (!isFinite(a) || !isFinite(b)) return 'n/a';
+    const ms = (1000 / a) - (1000 / b);
+    return ms < -0.5 ? `inconsistent (run without it was ${(-ms).toFixed(1)} ms slower)` : `${ms.toFixed(2)} ms`;
+  };
   let pick = 'all eight';
   if (r.all < 55) pick = r.noMat >= 55 && r.noMat >= r.noBounce ? 'without Material models' : r.noBounce >= 55 ? 'without Bounce light' : 'retest with both off; targeted work needed';
   console.log(`${r.scene}: v7 ${r.v7} (${cls(r.v7)}), v8 all ${r.all} (${cls(r.all)}), p95 ${r.allp95} ms vs v7 ${r.v7p95} ms; materials cost ${cost(r.all, r.noMat)}, bounce cost ${cost(r.all, r.noBounce)} per frame; suggested default: ${pick}`);
