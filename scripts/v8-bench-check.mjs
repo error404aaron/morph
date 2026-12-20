@@ -30,6 +30,9 @@ const before = await page.evaluate(() => { const m = window.__morph; m.loadExper
 const text = await page.evaluate(() => window.__morph.runBenchmark({ settle: 3000, measure: 9000, scenes: ['healing-bridge', 'fire-lattice'] }));
 const after = await page.evaluate(() => { const m = window.__morph; const d = m.debug(); return { exp: d.experiment, tick: d.tick, hash: d.hash, mode: m.quality.mode, dyn: d.render.dynamics, v7: d.render.v7, playing: m.playing }; });
 check('benchmark returns v7 High, v8 High and v8 Auto per scene', /Healing Bridge/.test(text) && /Fire Lattice/.test(text) && /Average fps: v7 High [0-9.]+, v8 High [0-9.]+, v8 Auto [0-9.]+/.test(text) && /(Low|Medium|High|Ultra)( [0-9]+%)?\s*$/m.test(text), text);
+const text8 = await page.evaluate(() => window.__morph.runBenchmark({ settle: 2000, measure: 5000, scenes: ['healing-bridge'], effects: true }));
+const fxAfter = await page.evaluate(() => window.__morph.renderer.fx8);
+check('Benchmark v8 effects returns v7, v8 all, no materials and no bounce per scene, effects restored', /v8 effects benchmark/.test(text8) && /Healing Bridge/.test(text8) && /Average fps: v7 [0-9.]+, v8 all [0-9.]+, no materials [0-9.]+, no bounce [0-9.]+/.test(text8) && fxAfter === 1839, text8 + ' fx ' + fxAfter);
 check('results sheet is open with the same text', await page.evaluate(() => document.getElementById('bench-sheet').classList.contains('open') && document.getElementById('bench-out').textContent.length > 100));
 check('session restored (experiment, tick, hash, paused, quality mode, dynamics, v7 path)', before.exp === after.exp && before.tick === after.tick && before.hash === after.hash && before.mode === after.mode && before.dyn === after.dyn && before.v7 === true && after.v7 === true && after.playing === false, JSON.stringify({ before, after }));
 mkdirSync('artifacts/v8', { recursive: true });
@@ -39,6 +42,6 @@ await page.evaluate(() => window.__morph.closeSheets());
 const sw = await page.evaluate(() => { const m = window.__morph; m.openSheet('menu-sheet'); const b = document.getElementById('dyn-view'); const a = b.getAttribute('aria-checked'); b.click(); const c = b.getAttribute('aria-checked'); const d1 = m.debug().render.dynamics; b.click(); return { a, c, d1, d2: m.debug().render.dynamics, pref: localStorage.getItem('morph.v7.dynamics') }; });
 check('Matter dynamics switch turns dynamics off and on and remembers it', sw.a === 'true' && sw.c === 'false' && sw.d1 === false && sw.d2 === true && sw.pref === '1', JSON.stringify(sw));
 check('no page errors', errors.length === 0, errors.join('; '));
-writeFileSync('artifacts/v8/bench-check.json', JSON.stringify({ results, text, errors }, null, 1));
+writeFileSync('artifacts/v8/bench-check.json', JSON.stringify({ results, text, text8, errors }, null, 1));
 await browser.close(); srv.close();
 process.exit(results.every((r) => r.ok) ? 0 : 1);

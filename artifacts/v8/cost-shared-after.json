@@ -1,0 +1,41 @@
+{
+ "note": "SwiftShader, frozen High frame (seed 1, 300 ticks, paused), particles off, EBR off; 7 interleaved rounds; median draw+readback ms; relative only, never device numbers",
+ "rows": [
+  {
+   "exp": "crystal-garden",
+   "name": "v7",
+   "fx": 0,
+   "ms": 1813.2,
+   "min": 1758.6,
+   "max": 1866.7,
+   "vsFirst": 0
+  },
+  {
+   "exp": "crystal-garden",
+   "name": "all",
+   "fx": 1839,
+   "ms": 2086.1,
+   "min": 2051.7,
+   "max": 2147.8,
+   "vsFirst": 15.1
+  },
+  {
+   "exp": "healing-bridge",
+   "name": "v7",
+   "fx": 0,
+   "ms": 2400.7,
+   "min": 2355.3,
+   "max": 2456.7,
+   "vsFirst": 0
+  },
+  {
+   "exp": "healing-bridge",
+   "name": "all",
+   "fx": 1839,
+   "ms": 2641.3,
+   "min": 2576.2,
+   "max": 2683,
+   "vsFirst": 10
+  }
+ ]
+}

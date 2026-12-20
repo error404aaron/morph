@@ -1,0 +1,52 @@
+{
+ "note": "orbit yaw step 0.004 rad, zoom 3, High, pop = luminance jump > 48/255 between consecutive frames",
+ "exp": "crystal-garden",
+ "rows": [
+  {
+   "name": "v7",
+   "fx": 0,
+   "W": 780,
+   "H": 1688,
+   "spikes": 3731,
+   "spikesPerFrame": 466,
+   "maskPx": 99791,
+   "pops": 18114,
+   "popsPerFrame": 2013,
+   "popShare": 2.0169,
+   "per": [
+    4310,
+    2912,
+    2185,
+    1810,
+    1639,
+    1450,
+    1344,
+    1264,
+    1200
+   ]
+  },
+  {
+   "name": "exp3",
+   "fx": 1839,
+   "W": 780,
+   "H": 1688,
+   "spikes": 7141,
+   "spikesPerFrame": 893,
+   "maskPx": 99791,
+   "pops": 19433,
+   "popsPerFrame": 2159,
+   "popShare": 2.1637,
+   "per": [
+    3780,
+    2732,
+    2278,
+    2036,
+    1864,
+    1778,
+    1710,
+    1626,
+    1629
+   ]
+  }
+ ]
+}

@@ -7,7 +7,7 @@ import { createServer } from 'node:http';
 import { readFileSync, existsSync, statSync, writeFileSync } from 'node:fs';
 import { join, extname, resolve } from 'node:path';
 const DIR = resolve(process.argv[2]); const OUT = resolve(process.argv[3]);
-const CFG = process.argv[4].split(',').map((x) => { const [n, fx] = x.split('='); return { n, fx: Number(fx) }; });
+const CFG = process.argv[4].split(',').map((x) => { const [n, rest] = x.split('='); const [fx, st] = rest.split(':'); return { n, fx: Number(fx), s: st ? st.split('/').map(Number) : [1, 1, 1, 0.7, 1, 1, 1, 1] }; });
 const ROUNDS = Number(process.env.ROUNDS || 7), PORT = 4421;
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
 const srv = createServer((req, res) => {
@@ -34,10 +34,10 @@ for (const exp of (process.env.EXPS || 'crystal-garden,healing-bridge,selection-
     const vsU = r.vs.update, phU = r.dyn6?.update;
     r.draw(w, now, 0);
     r.vs.update = () => false; if (r.dyn6) r.dyn6.update = () => {};
-    const draw = (fx) => { r.fx8 = fx; r.time = 12.5; r.invalidate7?.(); const t0 = performance.now(); r.draw(w, now, 0); r.readFrame(); return performance.now() - t0; };
-    for (const c of cfg) { draw(c.fx); draw(c.fx); } // compile and warm every configuration first
+    const draw = (c) => { r.fx8 = c.fx; r.s8?.set(c.s); r.time = 12.5; r.invalidate7?.(); const t0 = performance.now(); r.draw(w, now, 0); r.readFrame(); return performance.now() - t0; };
+    for (const c of cfg) { draw(c); draw(c); } // compile and warm every configuration first
     const t = cfg.map(() => []);
-    for (let k = 0; k < ROUNDS; k++) for (let i = 0; i < cfg.length; i++) { const j = (i + k) % cfg.length; draw(cfg[j].fx); t[j].push(draw(cfg[j].fx)); }
+    for (let k = 0; k < ROUNDS; k++) for (let i = 0; i < cfg.length; i++) { const j = (i + k) % cfg.length; draw(cfg[j]); t[j].push(draw(cfg[j])); }
     r.vs.update = vsU; if (r.dyn6) r.dyn6.update = phU; r.skip.delete('particles');
     const med = (a) => { const b = a.slice().sort((x, y) => x - y); return b[Math.floor(b.length / 2)]; };
     return cfg.map((c, i) => ({ name: c.n, fx: c.fx, ms: +med(t[i]).toFixed(1), min: +Math.min(...t[i]).toFixed(1), max: +Math.max(...t[i]).toFixed(1) }));

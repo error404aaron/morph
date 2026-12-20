@@ -386,8 +386,14 @@ vec3 crystalFire8(vec3 N, vec3 V, vec2 g) {
 #else
   float fr = 0.04;
 #endif
+#ifdef V8_GEM
+  // v8.1 shared crystal path: with Crystal optics on, the colour fire already comes from the optics' three dispersed
+  // lookups (scaled up there by this switch's strength); only the glints are added here (4 fewer cube fetches)
+  vec3 f = vec3(0.0);
+#else
   vec3 f = vec3(envStudio(normalize(R + N * 0.07), fr).r, envStudio(R, fr).g, envStudio(normalize(R - N * 0.07), fr).b);
   f = max(f - envStudio(R, 0.3) * 0.6, 0.0); // keep only the colour fringes, not a second copy of the reflection
+#endif
   vec2 cell = floor(g * 2.3);
   vec3 jn = normalize(N + vec3(hash12(cell) - 0.5, hash12(cell + 7.7) - 0.5, 0.0) * 0.5);
 #ifdef V8_ENV

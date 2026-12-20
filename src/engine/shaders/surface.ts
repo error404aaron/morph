@@ -104,7 +104,7 @@ vec3 plateColor(vec2 g, vec3 V, float sh, float ao) {
   vec3 alb = vec3(u_plate.x) * (0.92 + br * 0.16);
   vec3 col = pbr(vec3(0.0, 0.0, 1.0), V, alb, u_plate.y, rough, sh, ao) * u_plate.w;
 #ifdef V8_BOUNCE
-  {
+  if (u_fx8b.w > 0.0) { // uniform branch: skipped as a whole at strength 0 or while shedding
     // v8 bounce light: the key light falling on nearby matter reflects onto the plate in that matter's colour.
     // Read from the class-weight and coverage mips that already exist, so it costs three texture fetches and no
     // extra pass. Class colours: organic, crystal, nanotech, metal.
@@ -242,7 +242,7 @@ vec3 shadeMetalV5(vec2 g, vec3 N, vec3 V, vec3 alb, float metal, float rough, fl
   // v8 brushed metal: reflections stretch across the brushing direction (anisotropic GGX approximated with a bent
   // reflection normal), the brushed grain is anti-aliased, and heated metal shows thin-film oxide colours
   // (straw, bronze, blue) before it glows
-  {
+  if (u_fx8b.z > 0.0) { // uniform branch: skipped as a whole at strength 0 or while shedding
     vec3 T = normalize(vec3(mix(vec2(0.0, 1.0), vec2(1.0, 0.0), dirX), 0.0));
     T = normalize(T - N * dot(N, T));
     vec3 B = cross(N, T);
@@ -381,7 +381,12 @@ vec3 shadeCrystalV5(vec2 g, vec3 N, vec3 V, float h, vec3 alb, float sh, float a
     float rr = max(aaR, 0.06);
     vec3 fire = vec3(envStudio(normalize(ex[0]), rr).r, envStudio(normalize(ex[1]), rr).g, envStudio(normalize(ex[2]), rr).b);
     float thick = smoothstep(0.3, 2.5, depth);
-    trans += fire * mix(alb, vec3(1.0), 0.4) * (0.5 + 0.5 * thick) * exp(-sigma * path * 0.5) * 0.85 * u_fx8b.y;
+#ifdef V8_FIRE
+    float fireK = u_fx8b.y + 0.45 * u_fx8b.x; // shared path: Crystal flashes strengthen the optics' fire (see crystalFire8)
+#else
+    float fireK = u_fx8b.y;
+#endif
+    trans += fire * mix(alb, vec3(1.0), 0.4) * (0.5 + 0.5 * thick) * exp(-sigma * path * 0.5) * 0.85 * fireK;
     // directional scattering: the body lights up toward the key light (Henyey-Greenstein phase, g = 0.55),
     // strongest where the stone is thin enough for light to reach through
     float cth = dot(-u_lightDir, -V);
@@ -434,7 +439,7 @@ vec3 shadeBioV5(vec2 g, vec3 N, vec3 V, vec4 F, float h, vec3 alb, float energy,
   vec3 wr = mix(vec3(0.6), vec3(1.05, 0.62, 0.38), u_fx8b.z);
   vec3 wrapC = max((vec3(dot(N, L)) + wr) / (1.0 + wr), 0.0);
   vec3 body = mix(a * 1.05, deep, th * 0.7) * (wrapC * u_lightCol * 1.25 * mix(0.45, 1.0, sh) + envDiffuse(N) * 1.5) * ao;
-  {
+  if (u_fx8b.z > 0.0) {
     float back = pow(clamp(dot(V, normalize(-L + N * 0.35)), 0.0, 1.0), 3.0);
     vec3 sss = mix(a, a * a * vec3(1.3, 0.7, 0.55) * 2.0, 0.5);
     // dense cores absorb (darker, more saturated); thin edges let light through (bright, glowing): jelly, not paint
@@ -493,14 +498,17 @@ vec3 shadeNanoV5(vec2 g, vec3 N, vec3 V, vec3 alb, float energy, float sh, float
   // tilts under them), and a thin dielectric film on the carrier shows interference colours that shift with the
   // view angle and with the ripples' local film thickness, so the material looks engineered, not painted
   float k8 = u_fx8b.z;
+  vec3 film = vec3(0.0);
+  if (k8 > 0.0) { // uniform branch: skipped as a whole at strength 0 or while shedding
   float wv = sin(dot(g, vec2(0.55, 0.32)) - u_time * 2.4) + 0.6 * sin(dot(g, vec2(-0.27, 0.61)) - u_time * 1.7 + energy * 3.0);
   vec2 wg = vec2(0.55, 0.32) * cos(dot(g, vec2(0.55, 0.32)) - u_time * 2.4) + 0.6 * vec2(-0.27, 0.61) * cos(dot(g, vec2(-0.27, 0.61)) - u_time * 1.7 + energy * 3.0);
   Np = normalize(Np + vec3(wg * 0.08 * k8, 0.0));
   // first-order film (thin, like anodised titanium): gold, violet and blue, not an oil-slick rainbow
-  vec3 film = thinFilm8(max(dot(Np, V), 0.0), 0.3 + 0.05 * wv + 0.08 * energy);
+  film = thinFilm8(max(dot(Np, V), 0.0), 0.3 + 0.05 * wv + 0.08 * energy);
   base = mix(base, base * 0.7 + film * 0.14, k8);
+  }
   vec3 m = pbr(Np, V, base, 0.8, mix(0.3, 0.18, socket), sh, ao);
-  m += film * envStudio(reflect(-V, Np), 0.2) * 0.12 * k8;
+  if (k8 > 0.0) m += film * envStudio(reflect(-V, Np), 0.2) * 0.12 * k8;
 #else
   vec3 m = pbr(Np, V, base, 0.8, mix(0.3, 0.18, socket), sh, ao);
 #endif

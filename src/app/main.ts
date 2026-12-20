@@ -439,6 +439,7 @@ class App {
       <div class="row-between"><span>Heat overlay</span><button class="switch" id="heat-view" role="switch" aria-checked="false" aria-label="Heat overlay"></button></div>
       <h3>Run</h3>
       <div class="btn-row"><button class="btn" id="reseed-btn">New random seed</button><button class="btn" id="bench-btn">Benchmark</button></div>
+      <div class="btn-row"><button class="btn" id="bench8-btn">Benchmark v8 effects</button></div>
       <p class="muted" id="about"></p>
     </div>`);
     $('#save-btn', sheet).addEventListener('click', () => void this.saveSlot());
@@ -499,6 +500,7 @@ class App {
       });
     }
     $('#bench-btn', sheet).addEventListener('click', () => void this.runBenchmark());
+    $('#bench8-btn', sheet).addEventListener('click', () => void this.runBenchmark({ effects: true }));
     $('#reseed-btn', sheet).addEventListener('click', () => {
       this.loadExperiment(this.engine.experimentId, (Date.now() % 1_000_000) + 2);
       this.closeSheets();
@@ -558,6 +560,7 @@ class App {
       $(`#fx8v-${row.bit}`).textContent = on ? `${pct}%` : 'off';
     }
     ($('#bench-btn') as HTMLButtonElement).disabled = kind !== 'engine';
+    ($('#bench8-btn') as HTMLButtonElement).disabled = kind !== 'engine';
     const gl = kind !== 'classic';
     const active = kind === 'engine' ? 'engine' : kind === 'living' ? 'living' : kind === 'gl' ? 'enhanced' : 'classic';
     document.querySelectorAll<HTMLElement>('#rend [data-r]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.r === active)));
@@ -930,7 +933,7 @@ class App {
    * the sim plays at 1x. The
    * person's own session is put aside and restored afterwards; autosave is held while it runs.
    */
-  async runBenchmark(opts: { settle?: number; measure?: number; scenes?: string[] } = {}): Promise<string> {
+  async runBenchmark(opts: { settle?: number; measure?: number; scenes?: string[]; effects?: boolean } = {}): Promise<string> {
     if (this.bench || this.renderer.kind !== 'engine' || this.replay) return '';
     const settle = opts.settle ?? 1500, measure = opts.measure ?? 6000;
     const scenes = EXPERIMENTS.filter((e) => !opts.scenes || opts.scenes.includes(e.id));
@@ -947,11 +950,20 @@ class App {
     const sleep = (ms: number) => new Promise<void>((res) => setTimeout(res, ms));
     // v8: each scene three ways on identical state: v7 (effects off) and v8 (effects on) at fixed High, then v8
     // under automatic quality (which level and resolution it settles on is the stable-performance answer)
-    const RUNS = [
-      { label: 'v7 High', v7: true, fx: 0, auto: false },
-      { label: 'v8 High', v7: true, fx: fx8On, auto: false },
-      { label: 'v8 Auto', v7: true, fx: fx8On, auto: true },
-    ];
+    // "Benchmark v8 effects": every run at fixed High; v8 with all its effects, then without Material models and without
+    // Bounce light, so one run on the phone shows what each of the two heaviest per-pixel effects costs there
+    const RUNS = opts.effects
+      ? [
+          { label: 'v7', v7: true, fx: 0, auto: false },
+          { label: 'v8 all', v7: true, fx: fx8On, auto: false },
+          { label: 'no materials', v7: true, fx: fx8On & ~FX8.mat, auto: false },
+          { label: 'no bounce', v7: true, fx: fx8On & ~FX8.bounce, auto: false },
+        ]
+      : [
+          { label: 'v7 High', v7: true, fx: 0, auto: false },
+          { label: 'v8 High', v7: true, fx: fx8On, auto: false },
+          { label: 'v8 Auto', v7: true, fx: fx8On, auto: true },
+        ];
     type Row = { id: string; name: string; fps: number[]; p95: number[]; work: number[]; settled: string };
     const rows: Row[] = [];
     const total = scenes.length * RUNS.length;
@@ -961,7 +973,7 @@ class App {
         const row: Row = { id: ex.id, name: ex.name, fps: [], p95: [], work: [], settled: '' };
         rows.push(row);
         // alternate which path goes first, so a phone warming up during the run does not favour either one
-        const order = si % 2 === 0 ? [0, 1, 2] : [1, 0, 2];
+        const order = opts.effects ? (si % 2 === 0 ? [0, 1, 2, 3] : [3, 2, 1, 0]) : si % 2 === 0 ? [0, 1, 2] : [1, 0, 2];
         for (const ri of order) {
           const run = RUNS[ri];
           if (bench.stop) break;
@@ -1013,9 +1025,23 @@ class App {
       `Device: ${navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 110)}`,
       `Screen ${screen.width}x${screen.height} @${devicePixelRatio}x, sim 1x, ${measure / 1000} s per run`,
       `v8 effects ${fx8On} (${FX8_ROWS.map((x) => `${x.name} ${Math.round(r.s8[x.idx] * 100)}%`).join(', ')})`,
-      'Scene               v7 High fps (p95 ms) | v8 High fps (p95 ms) | v8 Auto fps, settles at',
     ];
     const done = rows.filter((x) => RUNS.every((_, i) => x.fps[i] !== undefined));
+    if (opts.effects) {
+      lines[0] = lines[0].replace(' benchmark ', ' v8 effects benchmark ');
+      lines.push('All runs fixed High. fps (p95 frame ms) per run:');
+      lines.push(`Scene               ${RUNS.map((x) => x.label.padEnd(17)).join('| ')}`);
+      for (const x of rows) lines.push(`${x.name.padEnd(19)} ${RUNS.map((_, i) => `${f1(x.fps[i])} (${f1(x.p95[i])})`.padEnd(17)).join('| ')}`);
+      if (done.length) {
+        const avg = (i: number) => done.reduce((a, x) => a + x.fps[i], 0) / done.length;
+        lines.push(`Average fps: ${RUNS.map((x, i) => `${x.label} ${avg(i).toFixed(1)}`).join(', ')}`);
+      }
+      const text = lines.join('\n');
+      $('#bench-out').textContent = text;
+      this.openSheet('bench-sheet');
+      return text;
+    }
+    lines.push('Scene               v7 High fps (p95 ms) | v8 High fps (p95 ms) | v8 Auto fps, settles at');
     for (const x of rows) lines.push(`${x.name.padEnd(19)} ${f1(x.fps[0])} (${f1(x.p95[0])})       | ${f1(x.fps[1])} (${f1(x.p95[1])})       | ${f1(x.fps[2])}  ${x.settled}`);
     if (done.length) {
       const avg = (i: number) => done.reduce((a, x) => a + x.fps[i], 0) / done.length;

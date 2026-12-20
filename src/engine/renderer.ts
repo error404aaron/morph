@@ -195,9 +195,20 @@ export class EngineRenderer implements WorldRenderer {
   /** v8 effect strengths: studio lighting, tone and colour, bloom, plate polish (u_fx8), then crystal flashes,
    *  crystal optics, material models, bounce light (u_fx8b). */
   readonly s8 = new Float32Array([1, 1, 1, 0.7, 1, 1, 1, 1]);
+  private readonly s8shed = new Float32Array(4);
   private setFx8(u: Program['u']): void {
     this.gl.uniform4fv(u.u_fx8, this.s8.subarray(0, 4));
-    this.gl.uniform4fv(u.u_fx8b, this.s8.subarray(4, 8));
+    if (this.shed8) {
+      // armed shedding: on busy frames of a phone that has missed frames, Material models and Bounce light (the
+      // costliest per-pixel v8 terms, each behind a uniform branch) are skipped before anything else
+      this.s8shed.set(this.s8.subarray(4, 8));
+      this.s8shed[2] = 0; this.s8shed[3] = 0;
+      this.gl.uniform4fv(u.u_fx8b, this.s8shed);
+    } else this.gl.uniform4fv(u.u_fx8b, this.s8.subarray(4, 8));
+  }
+  /** v8.1 armed shedding is active this frame: early busy resolution is on (armed by missed busy frames, v7.0.4). */
+  get shed8(): boolean {
+    return this.ebrOn && !this.off7.has('shed8') && (this.fx8 & (FX8.mat | FX8.bounce)) !== 0;
   }
   private env8Tex: WebGLTexture | null = null;
   private env8Fb: WebGLFramebuffer | null = null;
@@ -1409,6 +1420,7 @@ export class EngineRenderer implements WorldRenderer {
       renderer: 'engine',
       engine: this.v7 ? 'v7' : 'v6',
       fx8: this.fx8,
+      shed8: this.shed8,
       v7: this.v7,
       cacheShare: +this.cacheShare.toFixed(3),
       uploadsSkipped: this.uploadsSkipped,

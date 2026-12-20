@@ -1,0 +1,59 @@
+{
+ "note": "SwiftShader, frozen High frame (seed 1, 300 ticks, paused), particles off, EBR off; 7 interleaved rounds; median draw+readback ms; relative only, never device numbers",
+ "rows": [
+  {
+   "exp": "selection-pressure",
+   "name": "v7",
+   "fx": 0,
+   "ms": 2029.5,
+   "min": 1998.6,
+   "max": 2163.7,
+   "vsFirst": 0
+  },
+  {
+   "exp": "selection-pressure",
+   "name": "all",
+   "fx": 1839,
+   "ms": 2323.2,
+   "min": 2283.4,
+   "max": 2523,
+   "vsFirst": 14.5
+  },
+  {
+   "exp": "selection-pressure",
+   "name": "shed",
+   "fx": 1839,
+   "ms": 2240.7,
+   "min": 2209.5,
+   "max": 2421.9,
+   "vsFirst": 10.4
+  },
+  {
+   "exp": "healing-bridge",
+   "name": "v7",
+   "fx": 0,
+   "ms": 2310.4,
+   "min": 2213.4,
+   "max": 2380.7,
+   "vsFirst": 0
+  },
+  {
+   "exp": "healing-bridge",
+   "name": "all",
+   "fx": 1839,
+   "ms": 2547,
+   "min": 2364,
+   "max": 2644.9,
+   "vsFirst": 10.2
+  },
+  {
+   "exp": "healing-bridge",
+   "name": "shed",
+   "fx": 1839,
+   "ms": 2447.3,
+   "min": 2302.8,
+   "max": 2562.8,
+   "vsFirst": 5.9
+  }
+ ]
+}

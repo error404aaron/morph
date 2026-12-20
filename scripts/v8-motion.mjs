@@ -1,6 +1,8 @@
 // v8 temporal stability (SwiftShader, relative only): a slow orbit over a zoomed view, frozen sim and time; counts
 // pixels whose luminance jumps by more than POP/255 between consecutive frames ("pops": glints switching on or off).
-// Usage: node scripts/v8-motion.mjs <dist> <outdir> name=fx[:s0/../s7],... ; env EXP (default crystal-garden), N (frames), ZOOM
+// Usage: node scripts/v8-motion.mjs <dist> <outdir> name=fx[:s0/../s7],... ; env EXP (default crystal-garden), N (frames), ZOOM,
+// FX/FY (zoom point as plate fractions), STATIC=1 (camera still, time runs), MASK=all (whole frame; default crystal colours).
+// The mask is taken from the FIRST configuration listed and reused for the others: list the reference (v7) first.
 import { chromium } from '@playwright/test';
 import sc from '@sparticuz/chromium';
 import { createServer } from 'node:http';
@@ -26,7 +28,7 @@ await page.goto(`http://127.0.0.1:${PORT}/?renderer=engine`);
 await page.waitForFunction(() => window.__morph && window.__morph.debug().tick > 5, null, { timeout: 120000 });
 const rows = [];
 for (const { n, fx, s } of LOOKS) {
-  const d = await page.evaluate(([exp, fx, s, N, POP, ZOOM, SPIKE, FX, FY, STATIC]) => {
+  const d = await page.evaluate(([exp, fx, s, N, POP, ZOOM, SPIKE, FX, FY, STATIC, MASKALL]) => {
     const m = window.__morph, r = m.renderer;
     m.loadExperiment(exp, 1); for (let i = 0; i < 300; i++) m.engine.tick();
     m.playing = false; m.syncControls(); m.setQuality(2);
@@ -38,7 +40,7 @@ for (const { n, fx, s } of LOOKS) {
     const lum = (px) => { const L = new Float32Array(px.length / 4); for (let i = 0; i < L.length; i++) L[i] = 0.2126 * px[i * 4] + 0.7152 * px[i * 4 + 1] + 0.0722 * px[i * 4 + 2]; return L; };
     // crystal mask (crystal-garden): blue, teal, violet and white stones; the bronze grain and grey plate are excluded
     let mask = null;
-    const mk = (px) => { const M = new Uint8Array(px.length / 4); for (let i = 0; i < M.length; i++) { const R = px[i * 4], G = px[i * 4 + 1], B = px[i * 4 + 2]; M[i] = B - R > 12 || (Math.min(R, G, B) > 170 && B >= R - 6) ? 1 : 0; } return M; };
+    const mk = (px) => { const M = new Uint8Array(px.length / 4); for (let i = 0; i < M.length; i++) { const R = px[i * 4], G = px[i * 4 + 1], B = px[i * 4 + 2]; M[i] = MASKALL ? 1 : B - R > 12 || (Math.min(R, G, B) > 170 && B >= R - 6) ? 1 : 0; } return M; };
     let first = null, smap = null, prev = null, prevD = null, pops = 0, small = 0, total = 0, spikes = 0;
     const per = [];
     for (let k = 0; k < N; k++) {
@@ -67,7 +69,7 @@ for (const { n, fx, s } of LOOKS) {
     const img = b64(first), spk = b64(smap), W = r.canvas.width, H = r.canvas.height;
     r.skip.delete('particles'); r.view.orbit.yaw = 0; r.view.camera.reset(true);
     return { img, spk, W, H, spikes, spikesPerFrame: Math.round(spikes / (N - 2)), maskPx: mask.reduce((a, b) => a + b, 0), pops, popsPerFrame: Math.round(pops / (N - 1)), popShare: +(pops / total * 100).toFixed(4), per };
-  }, [process.env.EXP || 'crystal-garden', fx, s, N, POP, ZOOM, SPIKE, Number(process.env.FX || 0.72), Number(process.env.FY || 0.37), process.env.STATIC === '1']);
+  }, [process.env.EXP || 'crystal-garden', fx, s, N, POP, ZOOM, SPIKE, Number(process.env.FX || 0.72), Number(process.env.FY || 0.37), process.env.STATIC === '1', process.env.MASK === 'all']);
   writeFileSync(join(OUT, `${n}-first.rgba`), Buffer.from(d.img, 'base64')); writeFileSync(join(OUT, `${n}-spikes.u8`), Buffer.from(d.spk, 'base64'));
   const { img, spk, ...rest } = d; rows.push({ name: n, fx, ...rest }); console.log(n, JSON.stringify(rest).slice(0, 200));
 }

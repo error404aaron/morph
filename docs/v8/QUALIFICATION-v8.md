@@ -53,3 +53,12 @@ Crystal flashes made stable (anti-aliased roughness). Details, predictions and r
 3. Menu > Run > Benchmark with all on; send the text (v7 High vs v8 High vs v8 Auto per scene).
 4. Only if any v8 High scene is under 55 FPS: switch Material models and Bounce light off and run Benchmark again.
 5. Offline: airplane mode, reopen /morph/v8/ and /morph/.
+
+### Owner result for v8.0.0-exp.3 (Dec 20 2026 06:38 UTC, OWNER-DEVICE, iPhone 16e)
+- Aaron: "Scenes are consistent with v7 in regards to fps". No Benchmark text or per-scene figures were shared.
+  v7 on the same phone was reported as 55-60 FPS mostly with occasional dips (about 40-49). So v8 with all eight
+  effects is reported as no slower than v7; any scene-level dip below 55 is not identified.
+- Aaron's disposition: "Ready for consolidated physical acceptance". v8 accepted for consolidated physical
+  qualification; promotion to /morph/ needs his explicit yes (not given). /morph/ stays v7.0.4-exp.2.
+- Default configuration decision (from this evidence): all eight effects on at their default strengths, as shipped
+  in exp.3. Revisit only with per-scene device figures (next consolidated milestone).

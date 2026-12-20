@@ -1,0 +1,52 @@
+{
+ "note": "orbit yaw step 0.004 rad, zoom 3, High, pop = luminance jump > 48/255 between consecutive frames",
+ "exp": "healing-bridge",
+ "rows": [
+  {
+   "name": "v7",
+   "fx": 0,
+   "W": 780,
+   "H": 1688,
+   "spikes": 0,
+   "spikesPerFrame": 0,
+   "maskPx": 1316640,
+   "pops": 1063,
+   "popsPerFrame": 118,
+   "popShare": 0.009,
+   "per": [
+    114,
+    133,
+    111,
+    122,
+    122,
+    121,
+    109,
+    99,
+    132
+   ]
+  },
+  {
+   "name": "exp3",
+   "fx": 1839,
+   "W": 780,
+   "H": 1688,
+   "spikes": 0,
+   "spikesPerFrame": 0,
+   "maskPx": 1316640,
+   "pops": 57,
+   "popsPerFrame": 6,
+   "popShare": 0.0005,
+   "per": [
+    9,
+    13,
+    1,
+    6,
+    4,
+    9,
+    2,
+    0,
+    13
+   ]
+  }
+ ]
+}
