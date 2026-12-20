@@ -133,3 +133,32 @@ separate RGBA8 target) does not wait for the GPU on iOS Safari 18.7: each phase 
 - Fix (v8.2.3-exp.1): Profile v8 frame now takes one part of the frame away at a time (surface cache held, surface
   not drawn, microstructures and membrane not drawn, bloom off), each run twice in mirrored order, and reads the frame
   interval; the time a part's removal saves is its real cost, GPU included.
+
+## Take-one-part-away profile (OWNER-DEVICE, v8.2.3-exp.1, Dec 20 21:54 UTC)
+artifacts/v8/device/profile-v8.2.3-exp.1-2026-12-20.txt. Readable where the two runs agree (Bridge, Fire Lattice: all
+spreads <= 0.8 FPS; Selection Pressure "no surface" pinned at 60). Crystal Garden and Replicator Soup repeats differ by
+8-16 FPS (the phone's state changed between the two runs), so their savings, including negative ones, are not usable.
+Avalanche ran at 60 FPS in every column (fits the frame on a rested phone; earlier sessions read 24-30).
+
+| Part taken away | Bridge | Fire Lattice | Selection Pressure |
+|---|---|---|---|
+| surface cache redraw | 0.0 ms | 0.6 ms | (spread too wide) |
+| surface (relief mesh) | 15.9 ms | 27.0 ms | >= 11.2 ms (hits 60) |
+| microstructures + membrane | 14.7 ms | 13.6 ms | (spread too wide) |
+| bloom | 1.0 ms | 0.7 ms | (spread too wide) |
+| rest (frame minus the above) | 18.3 ms | 19.8 ms | |
+
+- DEVICE-MEASURED: the surface cache redraw is not the cost (0-0.6 ms). Prediction P7a MISSED.
+- DEVICE-MEASURED: drawing the relief surface (16-27 ms) and the microstructures plus membrane (14 ms) are most of
+  the frame on the scenes that could be read.
+- EMU + INFERENCE: the relief mesh is 221k triangles at High (2 vertices per cell; 442k with the membrane pass;
+  plus 36 per nanotech instance, 2.5k-9k instances), about 6 pixels per triangle at 780x1688. Shading runs in 2x2
+  pixel quads, so small triangles waste work, and at half resolution they shrink to ~1.5 pixels: that explains why a
+  quarter of the pixels gave only x1.5 (the "fixed" half is mostly triangle count, not a resolution-free pass).
+
+## Cycle 7 candidate: relief mesh at 1 vertex per cell (EMU, scripts/v8-density.mjs, artifacts/v8/cycle7)
+- Triangles: surface 221k -> 55k; with the membrane pass 442k -> 111k (Replicator Soup); Bridge 478k -> 312k.
+- EMU frame cost (frozen High, all eight, interleaved): -28% Crystal Garden, -18% Bridge, -26% Replicator Soup.
+- Image: close-ups look the same (density-crystal-closeup.jpg), but silhouettes move by about a pixel, so a large
+  share of values differ (up to 37% of channels, max 248 at edges). Crystal edges included: under the owner's crystal
+  preservation rule this needs his visual judgement before it ships, not a silent change.

@@ -1,0 +1,41 @@
+{
+ "note": "SwiftShader, frozen High frame, all eight on, adaptive off; density 2 (shipping) vs 1; control = density 2 drawn twice",
+ "rows": [
+  {
+   "exp": "crystal-garden",
+   "channels": 5266560,
+   "differ": 1946951,
+   "over2": 991480,
+   "maxDiff": 248,
+   "control": 37,
+   "msDensity2": 1300,
+   "msDensity1": 927,
+   "tris2": 221184,
+   "tris1": 55296
+  },
+  {
+   "exp": "healing-bridge",
+   "channels": 5266560,
+   "differ": 810126,
+   "over2": 362133,
+   "maxDiff": 228,
+   "control": 0,
+   "msDensity2": 1745,
+   "msDensity1": 1434,
+   "tris2": 477784,
+   "tris1": 311896
+  },
+  {
+   "exp": "replicator-soup",
+   "channels": 5266560,
+   "differ": 1892902,
+   "over2": 1000905,
+   "maxDiff": 236,
+   "control": 13,
+   "msDensity2": 1543,
+   "msDensity1": 1135,
+   "tris2": 442368,
+   "tris1": 110592
+  }
+ ]
+}
