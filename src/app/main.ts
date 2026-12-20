@@ -440,6 +440,7 @@ class App {
       <h3>Run</h3>
       <div class="btn-row"><button class="btn" id="reseed-btn">New random seed</button><button class="btn" id="bench-btn">Benchmark</button></div>
       <div class="btn-row"><button class="btn" id="bench8-btn">Benchmark v8 effects</button></div>
+      <div class="btn-row"><button class="btn" id="prof8-btn">Profile v8 frame</button></div>
       <p class="muted" id="about"></p>
     </div>`);
     $('#save-btn', sheet).addEventListener('click', () => void this.saveSlot());
@@ -501,6 +502,7 @@ class App {
     }
     $('#bench-btn', sheet).addEventListener('click', () => void this.runBenchmark());
     $('#bench8-btn', sheet).addEventListener('click', () => void this.runBenchmark({ effects: true }));
+    $('#prof8-btn', sheet).addEventListener('click', () => void this.runBenchmark({ profile: true, measure: 4000 }));
     $('#reseed-btn', sheet).addEventListener('click', () => {
       this.loadExperiment(this.engine.experimentId, (Date.now() % 1_000_000) + 2);
       this.closeSheets();
@@ -561,6 +563,7 @@ class App {
     }
     ($('#bench-btn') as HTMLButtonElement).disabled = kind !== 'engine';
     ($('#bench8-btn') as HTMLButtonElement).disabled = kind !== 'engine';
+    ($('#prof8-btn') as HTMLButtonElement).disabled = kind !== 'engine';
     const gl = kind !== 'classic';
     const active = kind === 'engine' ? 'engine' : kind === 'living' ? 'living' : kind === 'gl' ? 'enhanced' : 'classic';
     document.querySelectorAll<HTMLElement>('#rend [data-r]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.r === active)));
@@ -933,7 +936,7 @@ class App {
    * the sim plays at 1x. The
    * person's own session is put aside and restored afterwards; autosave is held while it runs.
    */
-  async runBenchmark(opts: { settle?: number; measure?: number; scenes?: string[]; effects?: boolean } = {}): Promise<string> {
+  async runBenchmark(opts: { settle?: number; measure?: number; scenes?: string[]; effects?: boolean; profile?: boolean } = {}): Promise<string> {
     if (this.bench || this.renderer.kind !== 'engine' || this.replay) return '';
     const settle = opts.settle ?? 1500, measure = opts.measure ?? 6000;
     const scenes = EXPERIMENTS.filter((e) => !opts.scenes || opts.scenes.includes(e.id));
@@ -954,7 +957,12 @@ class App {
     // Bounce light, so one run on the phone shows what each of the two heaviest per-pixel effects costs there
     // v8.2: also v8 at half the render resolution per axis (a quarter of the pixels): if a scene speeds up there it is
     // limited by pixel work or memory traffic; if not, by the CPU (simulation, uploads, draw calls) or by scheduling
-    const RUNS: { label: string; v7: boolean; fx: number; auto: boolean; scale?: number }[] = opts.effects
+    const RUNS: { label: string; v7: boolean; fx: number; auto: boolean; scale?: number }[] = opts.profile
+      ? [
+          { label: '100%', v7: true, fx: fx8On, auto: false },
+          { label: '50%', v7: true, fx: fx8On, auto: false, scale: 0.5 },
+        ]
+      : opts.effects
       ? [
           { label: 'v7', v7: true, fx: 0, auto: false },
           { label: 'v8 all', v7: true, fx: fx8On, auto: false },
@@ -967,22 +975,22 @@ class App {
           { label: 'v8 High', v7: true, fx: fx8On, auto: false },
           { label: 'v8 Auto', v7: true, fx: fx8On, auto: true },
         ];
-    type Row = { id: string; name: string; fps: number[]; p95: number[]; work: number[]; settled: string; reps: { fps: number; p95: number; work: number }[][] };
+    type Row = { id: string; name: string; fps: number[]; p95: number[]; work: number[]; settled: string; reps: { fps: number; p95: number; work: number }[][]; phases: Record<string, number>[] };
     const rows: Row[] = [];
     // v8.2 effects benchmark: hold v7's busy-frame resolution drop (EBR) and v8's shedding off, so every run draws the
     // configuration it names; run each configuration twice in a mirrored order (A..E, E..A) so steady warming cancels
-    const held = opts.effects ? ['ebr', 'shed8'].filter((k) => !r.off7.has(k)) : [];
+    const held = opts.effects || opts.profile ? ['ebr', 'shed8'].filter((k) => !r.off7.has(k)) : [];
     for (const k8 of held) r.off7.add(k8);
     const reps = opts.effects ? 2 : 1;
     const total = scenes.length * RUNS.length * reps;
     let k = 0;
     try {
       for (const [si, ex] of scenes.entries()) {
-        const row: Row = { id: ex.id, name: ex.name, fps: [], p95: [], work: [], settled: '', reps: RUNS.map(() => []) };
+        const row: Row = { id: ex.id, name: ex.name, fps: [], p95: [], work: [], settled: '', reps: RUNS.map(() => []), phases: [] };
         rows.push(row);
         // alternate which path goes first, so a phone warming up during the run does not favour either one
         const fwd = RUNS.map((_, i) => i);
-        const order = opts.effects ? [...fwd, ...fwd.slice().reverse()] : si % 2 === 0 ? [0, 1, 2] : [1, 0, 2];
+        const order = opts.profile ? fwd : opts.effects ? [...fwd, ...fwd.slice().reverse()] : si % 2 === 0 ? [0, 1, 2] : [1, 0, 2];
         for (const ri of order) {
           const run = RUNS[ri];
           if (bench.stop) break;
@@ -1003,7 +1011,16 @@ class App {
           await sleep(run.auto ? settle * 2 : settle);
           bench.rec = [];
           bench.work = [];
+          // v8.2.2 frame profile: each phase is followed by a GPU sync (readPixels), so its time is that phase's CPU
+          // submission plus its GPU work; frames are slower than unprofiled ones, the split is what counts
+          if (opts.profile) { r.phaseSum = {}; r.phaseFrames = 0; r.profile = true; }
           await sleep(measure);
+          if (opts.profile) {
+            r.profile = false;
+            const nf = Math.max(1, r.phaseFrames);
+            row.phases[ri] = Object.fromEntries(Object.entries(r.phaseSum ?? {}).map(([k8, v]) => [k8, v / nf]));
+            r.phaseSum = null;
+          }
           const rec = bench.rec.slice(1), work = bench.work.slice(1);
           bench.rec = bench.work = null;
           const sum = rec.reduce((a, b) => a + b, 0);
@@ -1020,6 +1037,7 @@ class App {
       this.engine = saved.engine;
       r.v7 = saved.v7;
       r.fx8 = saved.fx8;
+      r.profile = false; r.phaseSum = null;
       for (const k8 of held) r.off7.delete(k8);
       this.quality.forceScale = undefined;
       this.quality.setMode(saved.mode, performance.now());
@@ -1041,6 +1059,25 @@ class App {
       `v8 effects ${fx8On} (${FX8_ROWS.map((x) => `${x.name} ${Math.round(r.s8[x.idx] * 100)}%`).join(', ')})`,
     ];
     const done = rows.filter((x) => RUNS.every((_, i) => x.fps[i] !== undefined));
+    if (opts.profile) {
+      lines[0] = lines[0].replace(' benchmark ', ' frame profile ');
+      lines.push('All eight effects, fixed High, busy-frame resolution drop and effect shedding held off.');
+      lines.push('ms per frame by phase (GPU sync after each phase, so frames run slower than normal). "wait" is the sync at the');
+      lines.push('start of a frame: the previous frame still being drawn and shown. Total = sum of phases:');
+      const PH = ['pre', 'upload', 'cache', 'bake8', 'surface', 'micro', 'shell', 'particles', 'post'];
+      const NAME: Record<string, string> = { pre: 'wait', particles: 'parts' };
+      lines.push(`Scene               res  | ${PH.map((x) => (NAME[x] ?? x).padStart(8)).join('')} |   total`);
+      for (const x of rows) RUNS.forEach((run, i) => {
+        const p = x.phases[i];
+        if (!p) return;
+        const tot = PH.reduce((a, k8) => a + (p[k8] ?? 0), 0);
+        lines.push(`${x.name.padEnd(19)} ${run.label.padEnd(4)} | ${PH.map((k8) => (p[k8] ?? 0).toFixed(1).padStart(8)).join('')} | ${tot.toFixed(1).padStart(7)}`);
+      });
+      const text = lines.join('\n');
+      $('#bench-out').textContent = text;
+      this.openSheet('bench-sheet');
+      return text;
+    }
     if (opts.effects) {
       lines[0] = lines[0].replace(' benchmark ', ' v8 effects benchmark ');
       // mean of the repeats; the spread (half the difference) shows how far one run can be trusted

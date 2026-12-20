@@ -113,6 +113,9 @@ export class EngineRenderer implements WorldRenderer {
   /** Profiling: when true, the frame is split with gl.finish() so each phase's CPU+GPU time is measured (slows the frame). */
   profile = false;
   phases: Record<string, number> = {};
+  /** v8.2.2: when set, profile mode also sums each phase's ms here (frame profile on the device), with a frame count */
+  phaseSum: Record<string, number> | null = null;
+  phaseFrames = 0;
   private syncPx = new Uint8Array(4);
   /** Debug build: bytes sent to the GPU this frame (textures, instances), and GPU timer queries per phase. */
   dbgUpBytes = 0;
@@ -143,6 +146,7 @@ export class EngineRenderer implements WorldRenderer {
     gl.bindFramebuffer(gl.FRAMEBUFFER, prev);
     const n = performance.now();
     this.phases[name] = (this.phases[name] ?? 0) * 0.8 + (n - t) * 0.2;
+    if (this.phaseSum) { this.phaseSum[name] = (this.phaseSum[name] ?? 0) + (n - t); if (name === 'pre') this.phaseFrames++; }
     return n;
   }
   // GPU
@@ -1086,7 +1090,7 @@ export class EngineRenderer implements WorldRenderer {
 
     // v8.2: bake bounce light after the uploads (it reads their mips); the scene pass sets its own state after this
     // (not while shedding: the plate skips bounce then; the bake stays dirty and runs once shedding ends)
-    if ((this.fx8 & FX8.bounce) && !this.shed8 && (this.bnc8Dirty || this.bake8Always || !this.bnc8Tex)) { this.bakeBounce8(); draws0++; }
+    if ((this.fx8 & FX8.bounce) && !this.shed8 && (this.bnc8Dirty || this.bake8Always || !this.bnc8Tex)) { this.bakeBounce8(); draws0++; tp = this.mark('bake8', tp); }
     // ---- scene
     const tgt = this.scene;
     gl.bindFramebuffer(gl.FRAMEBUFFER, tgt ? tgt.fb : null);
