@@ -40,6 +40,9 @@ const PREF_QUALITY = 'morph.quality';
 const PREF_DYNAMICS = 'morph.v7.dynamics';
 // v8 rendering effects: each can be switched off (all off = the v7 image) and has a strength slider
 const PREF_FX8 = 'morph.v8.fx';
+// v8.2.4 Surface mesh: Fine = the level's relief mesh (2 vertices per cell at High), Light = 1 vertex per cell
+// (a quarter of the surface triangles; edges move by about a pixel). Fine is the default.
+const PREF_MESH8 = 'morph.v8.mesh';
 const FX8_ROWS = [
   { bit: FX8.env, idx: 0, name: 'Studio lighting', max: 150, def: 100 },
   { bit: FX8.tone, idx: 1, name: 'Tone and colour', max: 100, def: 100 },
@@ -188,6 +191,7 @@ class App {
         const f8 = readFx8();
         g.fx8 = f8.fx;
         g.s8.set(f8.s);
+        g.forceDensity = readPref(PREF_MESH8) === 'light' ? 1 : undefined;
         g.onLost = () => this.onGpuLost(g, 'engine');
         g.onRestored = () => {
           window.clearTimeout(this.restoreTimer);
@@ -436,6 +440,7 @@ class App {
       <h3>v8 rendering</h3>
       ${FX8_ROWS.map((r) => `<div class="row-between"><span>${r.name} <span class="muted small" id="fx8v-${r.bit}"></span></span><button class="switch" id="fx8-${r.bit}" role="switch" aria-checked="true" aria-label="${r.name}"></button></div>
       <input class="range" id="fx8s-${r.bit}" type="range" min="0" max="${r.max}" step="5" aria-label="${r.name} strength" />`).join('')}
+      <div class="row-between"><span>Surface mesh</span><div class="seg" id="mesh8" style="min-width:150px"><button data-m="fine">Fine</button><button data-m="light">Light</button></div></div>
       <div class="row-between"><span>Heat overlay</span><button class="switch" id="heat-view" role="switch" aria-checked="false" aria-label="Heat overlay"></button></div>
       <h3>Run</h3>
       <div class="btn-row"><button class="btn" id="reseed-btn">New random seed</button><button class="btn" id="bench-btn">Benchmark</button></div>
@@ -483,6 +488,13 @@ class App {
       writePref(PREF_DYNAMICS, r.dynamics ? '1' : '0');
       this.syncMenu();
     });
+    sheet.querySelectorAll<HTMLElement>('#mesh8 [data-m]').forEach((b) => b.addEventListener('click', () => {
+      if (this.renderer.kind !== 'engine') return;
+      const light = b.dataset.m === 'light';
+      (this.renderer as EngineRenderer).forceDensity = light ? 1 : undefined;
+      writePref(PREF_MESH8, light ? 'light' : 'fine');
+      this.syncMenu();
+    }));
     const saveFx8 = (r: EngineRenderer) => writePref(PREF_FX8, JSON.stringify({ fx: r.fx8, s: FX8_ROWS.map((x) => +r.s8[x.idx].toFixed(2)) }));
     for (const row of FX8_ROWS) {
       $(`#fx8-${row.bit}`, sheet).addEventListener('click', () => {
@@ -549,6 +561,10 @@ class App {
     const dynBtn = $('#dyn-view') as HTMLButtonElement;
     dynBtn.setAttribute('aria-checked', String(kind === 'engine' && (this.renderer as EngineRenderer).dynamics));
     dynBtn.disabled = kind !== 'engine';
+    {
+      const light = kind === 'engine' && (this.renderer as EngineRenderer).forceDensity === 1;
+      document.querySelectorAll<HTMLButtonElement>('#mesh8 [data-m]').forEach((b) => { b.setAttribute('aria-pressed', String((b.dataset.m === 'light') === light)); b.disabled = kind !== 'engine'; });
+    }
     for (const row of FX8_ROWS) {
       const r = kind === 'engine' ? (this.renderer as EngineRenderer) : null;
       const on = !!r && (r.fx8 & row.bit) !== 0;
@@ -943,7 +959,8 @@ class App {
     await this.autosave();
     this.closeSheets();
     const r = this.renderer as EngineRenderer;
-    const saved = { engine: this.engine, playing: this.playing, speedIdx: this.speedIdx, mode: this.quality.mode, v7: r.v7, fx8: r.fx8 };
+    const saved = { engine: this.engine, playing: this.playing, speedIdx: this.speedIdx, mode: this.quality.mode, v7: r.v7, fx8: r.fx8, mesh: r.forceDensity };
+    const meshName = r.forceDensity === 1 ? 'Light' : 'Fine';
     // v8: the effects as set in the menu (all four if every one is off, so the comparison still means something)
     const fx8On = r.fx8 || FX8_ALL;
     const bench: { rec: number[] | null; work: number[] | null; stop: boolean } = (this.bench = { rec: null, work: null, stop: false });
@@ -960,13 +977,14 @@ class App {
     // v8.2.3 "Profile v8 frame": on iOS a 1x1 readPixels does not wait for the GPU, so a per-phase timing measures only
     // CPU submission. Instead, take one part of the frame away at a time and read the frame interval: what it saves is
     // that part's real cost (all eight effects, fixed High, adaptive held off, each run twice, mirrored)
-    const RUNS: { label: string; v7: boolean; fx: number; auto: boolean; scale?: number; skip?: string[] }[] = opts.profile
+    const RUNS: { label: string; v7: boolean; fx: number; auto: boolean; scale?: number; skip?: string[]; mesh?: 'fine' | 'light' }[] = opts.profile
       ? [
-          { label: 'full frame', v7: true, fx: fx8On, auto: false },
-          { label: 'cache held', v7: true, fx: fx8On, auto: false, skip: ['cache'] },
-          { label: 'no surface', v7: true, fx: fx8On, auto: false, skip: ['surface'] },
-          { label: 'no micro+shell', v7: true, fx: fx8On, auto: false, skip: ['micro', 'shell'] },
-          { label: 'no bloom', v7: true, fx: fx8On, auto: false, skip: ['bloom'] },
+          { label: 'full frame', v7: true, fx: fx8On, auto: false, mesh: 'fine' },
+          { label: 'light mesh', v7: true, fx: fx8On, auto: false, mesh: 'light' },
+          { label: 'cache held', v7: true, fx: fx8On, auto: false, skip: ['cache'], mesh: 'fine' },
+          { label: 'no surface', v7: true, fx: fx8On, auto: false, skip: ['surface'], mesh: 'fine' },
+          { label: 'no micro+shell', v7: true, fx: fx8On, auto: false, skip: ['micro', 'shell'], mesh: 'fine' },
+          { label: 'no bloom', v7: true, fx: fx8On, auto: false, skip: ['bloom'], mesh: 'fine' },
         ]
       : opts.effects
       ? [
@@ -1014,6 +1032,7 @@ class App {
           this.speedIdx = SPEEDS.indexOf(1);
           this.quality.setMode(run.auto ? 'auto' : 2, performance.now());
           this.quality.forceScale = run.scale;
+          r.forceDensity = run.mesh ? (run.mesh === 'light' ? 1 : undefined) : saved.mesh;
           skipped = (run.skip ?? []).filter((x) => !r.skip.has(x));
           for (const x of skipped) r.skip.add(x);
           if (run.auto) this.quality.level = 2;
@@ -1041,6 +1060,7 @@ class App {
       this.engine = saved.engine;
       r.v7 = saved.v7;
       r.fx8 = saved.fx8;
+      r.forceDensity = saved.mesh;
       r.profile = false; r.phaseSum = null;
       for (const x of skipped) r.skip.delete(x);
       for (const k8 of held) r.off7.delete(k8);
@@ -1061,7 +1081,7 @@ class App {
       `MORPH v${__APP_VERSION__} benchmark ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC${bench.stop ? ' (stopped early)' : ''}`,
       `Device: ${navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 110)}`,
       `Screen ${screen.width}x${screen.height} @${devicePixelRatio}x, sim 1x, ${measure / 1000} s per run`,
-      `v8 effects ${fx8On} (${FX8_ROWS.map((x) => `${x.name} ${Math.round(r.s8[x.idx] * 100)}%`).join(', ')})`,
+      `v8 effects ${fx8On} (${FX8_ROWS.map((x) => `${x.name} ${Math.round(r.s8[x.idx] * 100)}%`).join(', ')}); surface mesh ${opts.profile ? 'Fine unless a column says light' : meshName}`,
     ];
     const done = rows.filter((x) => RUNS.every((_, i) => x.fps[i] !== undefined));
     if (opts.profile) {

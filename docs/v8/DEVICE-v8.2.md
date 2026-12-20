@@ -162,3 +162,14 @@ Avalanche ran at 60 FPS in every column (fits the frame on a rested phone; earli
 - Image: close-ups look the same (density-crystal-closeup.jpg), but silhouettes move by about a pixel, so a large
   share of values differ (up to 37% of channels, max 248 at edges). Crystal edges included: under the owner's crystal
   preservation rule this needs his visual judgement before it ships, not a silent change.
+
+## Surface mesh switch (v8.2.4-exp.1, owner: "Add the switch", Dec 20 22:05 UTC)
+- Menu > v8 rendering > Surface mesh: Fine (the level's mesh, 2 vertices per cell at High; default) or Light
+  (1 vertex per cell, a quarter of the surface and membrane triangles). Remembered (morph.v8.mesh).
+- Profile v8 frame: new "light mesh" column (all other columns on Fine), so one run measures the saving on the phone.
+- Benchmark headers name the mesh in use.
+- EMU checks: Fine image vs v8.2.3-exp.1 identical apart from the known run-to-run pixels (crystal garden 34 values,
+  avalanche 7); all off = v7 24/24; menu 10/10; benchmark+profile 9/9; unit 65/65; Chromium 31/31; WebKit 15/15;
+  coexist 13/13.
+- Prediction (before the device run): Light saves at least half of the "no surface" saving on Bridge and Fire Lattice
+  (>= 8 and >= 13 ms per frame), crystal edges look the same to the owner at normal viewing distance.

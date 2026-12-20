@@ -1,7 +1,7 @@
 {
  "results": [
   {
-   "name": "fresh start: all eight v8 effects on at default strengths",
+   "name": "fresh start: all eight v8 effects on at default strengths, Surface mesh Fine",
    "ok": true,
    "info": {
     "fx": 1839,
@@ -15,7 +15,10 @@
      1,
      1
     ],
-    "env": true
+    "env": true,
+    "mesh": "fine",
+    "fine": null,
+    "light": null
    }
   },
   {
@@ -33,7 +36,10 @@
      1,
      1
     ],
-    "env": true
+    "env": true,
+    "mesh": "fine",
+    "fine": "true",
+    "light": "false"
    }
   },
   {
@@ -55,7 +61,10 @@
      1,
      1
     ],
-    "env": true
+    "env": true,
+    "mesh": "fine",
+    "fine": "true",
+    "light": "false"
    }
   },
   {
@@ -68,7 +77,37 @@
    ]
   },
   {
-   "name": "settings persist across a reload",
+   "name": "Surface mesh shows Fine pressed by default",
+   "ok": true,
+   "info": "true,false"
+  },
+  {
+   "name": "Surface mesh Light: 1 vertex per cell, fewer triangles, button pressed, remembered",
+   "ok": true,
+   "info": {
+    "s": {
+     "fx": 9,
+     "s": [
+      1.3,
+      1,
+      1,
+      0.4,
+      1,
+      1,
+      1,
+      1
+     ],
+     "env": true,
+     "mesh": 1,
+     "fine": "false",
+     "light": "true"
+    },
+    "triFine": 221430,
+    "triLight": 55508
+   }
+  },
+  {
+   "name": "settings persist across a reload (effects, strengths, Surface mesh Light)",
    "ok": true,
    "info": {
     "fx": 9,
@@ -82,7 +121,10 @@
      1,
      1
     ],
-    "env": true
+    "env": true,
+    "mesh": 1,
+    "fine": null,
+    "light": null
    }
   },
   {
