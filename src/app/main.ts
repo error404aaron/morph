@@ -952,28 +952,37 @@ class App {
     // under automatic quality (which level and resolution it settles on is the stable-performance answer)
     // "Benchmark v8 effects": every run at fixed High; v8 with all its effects, then without Material models and without
     // Bounce light, so one run on the phone shows what each of the two heaviest per-pixel effects costs there
-    const RUNS = opts.effects
+    // v8.2: also v8 at half the render resolution per axis (a quarter of the pixels): if a scene speeds up there it is
+    // limited by pixel work or memory traffic; if not, by the CPU (simulation, uploads, draw calls) or by scheduling
+    const RUNS: { label: string; v7: boolean; fx: number; auto: boolean; scale?: number }[] = opts.effects
       ? [
           { label: 'v7', v7: true, fx: 0, auto: false },
           { label: 'v8 all', v7: true, fx: fx8On, auto: false },
           { label: 'no materials', v7: true, fx: fx8On & ~FX8.mat, auto: false },
           { label: 'no bounce', v7: true, fx: fx8On & ~FX8.bounce, auto: false },
+          { label: 'v8 all 50% res', v7: true, fx: fx8On, auto: false, scale: 0.5 },
         ]
       : [
           { label: 'v7 High', v7: true, fx: 0, auto: false },
           { label: 'v8 High', v7: true, fx: fx8On, auto: false },
           { label: 'v8 Auto', v7: true, fx: fx8On, auto: true },
         ];
-    type Row = { id: string; name: string; fps: number[]; p95: number[]; work: number[]; settled: string };
+    type Row = { id: string; name: string; fps: number[]; p95: number[]; work: number[]; settled: string; reps: { fps: number; p95: number; work: number }[][] };
     const rows: Row[] = [];
-    const total = scenes.length * RUNS.length;
+    // v8.2 effects benchmark: hold v7's busy-frame resolution drop (EBR) and v8's shedding off, so every run draws the
+    // configuration it names; run each configuration twice in a mirrored order (A..E, E..A) so steady warming cancels
+    const held = opts.effects ? ['ebr', 'shed8'].filter((k) => !r.off7.has(k)) : [];
+    for (const k8 of held) r.off7.add(k8);
+    const reps = opts.effects ? 2 : 1;
+    const total = scenes.length * RUNS.length * reps;
     let k = 0;
     try {
       for (const [si, ex] of scenes.entries()) {
-        const row: Row = { id: ex.id, name: ex.name, fps: [], p95: [], work: [], settled: '' };
+        const row: Row = { id: ex.id, name: ex.name, fps: [], p95: [], work: [], settled: '', reps: RUNS.map(() => []) };
         rows.push(row);
         // alternate which path goes first, so a phone warming up during the run does not favour either one
-        const order = opts.effects ? (si % 2 === 0 ? [0, 1, 2, 3] : [3, 2, 1, 0]) : si % 2 === 0 ? [0, 1, 2] : [1, 0, 2];
+        const fwd = RUNS.map((_, i) => i);
+        const order = opts.effects ? [...fwd, ...fwd.slice().reverse()] : si % 2 === 0 ? [0, 1, 2] : [1, 0, 2];
         for (const ri of order) {
           const run = RUNS[ri];
           if (bench.stop) break;
@@ -989,6 +998,7 @@ class App {
           this.playing = true;
           this.speedIdx = SPEEDS.indexOf(1);
           this.quality.setMode(run.auto ? 'auto' : 2, performance.now());
+          this.quality.forceScale = run.scale;
           if (run.auto) this.quality.level = 2;
           await sleep(run.auto ? settle * 2 : settle);
           bench.rec = [];
@@ -1001,6 +1011,8 @@ class App {
           row.fps[ri] = rec.length ? (rec.length * 1000) / sum : 0;
           row.p95[ri] = sorted[Math.floor(sorted.length * 0.95)] ?? 0;
           row.work[ri] = work.length ? work.reduce((a, b) => a + b, 0) / work.length : 0;
+          row.reps[ri].push({ fps: row.fps[ri], p95: row.p95[ri], work: row.work[ri] });
+          this.quality.forceScale = undefined;
           if (run.auto) row.settled = `${ENGINE_LEVELS[this.quality.level].name}${this.quality.scale < 1 ? ` ${Math.round(this.quality.scale * 100)}%` : ''}`;
         }
       }
@@ -1008,6 +1020,8 @@ class App {
       this.engine = saved.engine;
       r.v7 = saved.v7;
       r.fx8 = saved.fx8;
+      for (const k8 of held) r.off7.delete(k8);
+      this.quality.forceScale = undefined;
       this.quality.setMode(saved.mode, performance.now());
       this.playing = saved.playing;
       this.speedIdx = saved.speedIdx;
@@ -1029,9 +1043,15 @@ class App {
     const done = rows.filter((x) => RUNS.every((_, i) => x.fps[i] !== undefined));
     if (opts.effects) {
       lines[0] = lines[0].replace(' benchmark ', ' v8 effects benchmark ');
-      lines.push('All runs fixed High. fps (p95 frame ms) per run:');
-      lines.push(`Scene               ${RUNS.map((x) => x.label.padEnd(17)).join('| ')}`);
-      for (const x of rows) lines.push(`${x.name.padEnd(19)} ${RUNS.map((_, i) => `${f1(x.fps[i])} (${f1(x.p95[i])})`.padEnd(17)).join('| ')}`);
+      // mean of the repeats; the spread (half the difference) shows how far one run can be trusted
+      const mean = (a: { fps: number; p95: number; work: number }[], k: 'fps' | 'p95' | 'work') => (a.length ? a.reduce((t, v) => t + v[k], 0) / a.length : -1);
+      const spread = (a: { fps: number }[]) => (a.length > 1 ? Math.abs(a[0].fps - a[a.length - 1].fps) / 2 : 0);
+      for (const x of rows) RUNS.forEach((_, i) => { if (x.reps[i].length) { x.fps[i] = mean(x.reps[i], 'fps'); x.p95[i] = mean(x.reps[i], 'p95'); x.work[i] = mean(x.reps[i], 'work'); } });
+      lines.push(`All runs fixed High, each twice (A..E then E..A); busy-frame resolution drop and effect shedding held off.`);
+      lines.push('Per cell: fps ± half the difference of the two runs (p95 frame ms, CPU ms per frame):');
+      lines.push(`Scene               ${RUNS.map((x) => x.label.padEnd(21)).join('| ')}`);
+      const c1 = (v: number) => (v > 0 ? v.toFixed(1) : 'n/a');
+      for (const x of rows) lines.push(`${x.name.padEnd(19)} ${RUNS.map((_, i) => (x.reps[i].length ? `${c1(x.fps[i])}±${spread(x.reps[i]).toFixed(1)} (${Math.round(x.p95[i])}, ${c1(x.work[i])})` : 'n/a').padEnd(21)).join('| ')}`);
       if (done.length) {
         const avg = (i: number) => done.reduce((a, x) => a + x.fps[i], 0) / done.length;
         lines.push(`Average fps: ${RUNS.map((x, i) => `${x.label} ${avg(i).toFixed(1)}`).join(', ')}`);

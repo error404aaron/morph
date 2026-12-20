@@ -45,3 +45,16 @@ reason to switch Material models or Bounce light off by default. Fire Lattice st
 2. CPU work per run is measured but not printed.
 3. One run per configuration: no repeat to tell a refresh-step jump from a real cost.
 4. The analyser reported negative costs as numbers; it now flags them as inconsistent.
+
+## Benchmark fix (v8.2.1-exp.1, owner: "Fix the benchmark", Dec 20 19:20 UTC)
+- Busy-frame resolution drop (EBR) and v8 shedding are held off during every run of Benchmark v8 effects and restored
+  afterwards (off7 'ebr' and 'shed8'), so each run draws exactly the configuration it names.
+- Each configuration runs twice, in mirrored order (v7, all, no materials, no bounce, 50%, then back), so steady
+  warming affects both ends equally; each cell shows the mean and half the difference of its two runs.
+- CPU time per frame (simulation step + draw submission on the main thread) is printed next to fps and p95.
+- New run "v8 all 50% res": all eight at half the render resolution per axis (a quarter of the pixels, via a
+  benchmark-only quality.forceScale). If a scene speeds up a lot there, pixel work or memory traffic limits it; if it
+  does not and CPU time fills the frame, the CPU limits it; otherwise scheduling or GPU work that resolution does not scale.
+- About 7.5 minutes for the six scenes (10 runs of 7.5 s each per scene).
+- Analyser: scripts/v8-bench-analyse.mjs reads both formats, counts a cost only when it exceeds the two runs' spread,
+  and names each scene's limit.

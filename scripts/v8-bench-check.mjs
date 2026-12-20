@@ -30,9 +30,18 @@ const before = await page.evaluate(() => { const m = window.__morph; m.loadExper
 const text = await page.evaluate(() => window.__morph.runBenchmark({ settle: 3000, measure: 9000, scenes: ['healing-bridge', 'fire-lattice'] }));
 const after = await page.evaluate(() => { const m = window.__morph; const d = m.debug(); return { exp: d.experiment, tick: d.tick, hash: d.hash, mode: m.quality.mode, dyn: d.render.dynamics, v7: d.render.v7, playing: m.playing }; });
 check('benchmark returns v7 High, v8 High and v8 Auto per scene', /Healing Bridge/.test(text) && /Fire Lattice/.test(text) && /Average fps: v7 High [0-9.]+, v8 High [0-9.]+, v8 Auto [0-9.]+/.test(text) && /(Low|Medium|High|Ultra)( [0-9]+%)?\s*$/m.test(text), text);
-const text8 = await page.evaluate(() => window.__morph.runBenchmark({ settle: 2000, measure: 5000, scenes: ['healing-bridge'], effects: true }));
+// v8.2.1: during the effects benchmark, sample what the renderer really does each run (held switches, buffer size)
+await page.evaluate(() => { const m = window.__morph, r = m.renderer; window.__probe = []; const iv = setInterval(() => { if (!m.bench) return; window.__probe.push({ ebr: r.off7.has('ebr'), shed: r.off7.has('shed8'), shed8: r.shed8, scale: m.quality.scale, buf: r.stats().buffer.join('x'), fx: r.fx8 }); }, 250); window.__probeStop = () => clearInterval(iv); });
+const off7Before = await page.evaluate(() => [...window.__morph.renderer.off7].sort().join(','));
+const text8 = await page.evaluate(() => window.__morph.runBenchmark({ settle: 2000, measure: 4000, scenes: ['healing-bridge'], effects: true }));
+const probe = await page.evaluate(() => { window.__probeStop(); return window.__probe; });
 const fxAfter = await page.evaluate(() => window.__morph.renderer.fx8);
-check('Benchmark v8 effects returns v7, v8 all, no materials and no bounce per scene, effects restored', /v8 effects benchmark/.test(text8) && /Healing Bridge/.test(text8) && /Average fps: v7 [0-9.]+, v8 all [0-9.]+, no materials [0-9.]+, no bounce [0-9.]+/.test(text8) && fxAfter === 1839, text8 + ' fx ' + fxAfter);
+const off7After = await page.evaluate(() => [...window.__morph.renderer.off7].sort().join(','));
+const scaleAfter = await page.evaluate(() => window.__morph.quality.scale);
+check('Benchmark v8 effects returns v7, v8 all, no materials, no bounce and 50% resolution per scene, each run twice, with CPU time; effects restored', /v8 effects benchmark/.test(text8) && /Healing Bridge\s+[0-9.]+±[0-9.]+ \([0-9]+, [0-9.]+\)/.test(text8) && /Average fps: v7 [0-9.]+, v8 all [0-9.]+, no materials [0-9.]+, no bounce [0-9.]+, v8 all 50% res [0-9.]+/.test(text8) && fxAfter === 1839, text8 + ' fx ' + fxAfter);
+const bufs = [...new Set(probe.map((p) => p.buf))];
+check('during the runs busy-frame resolution drop and shedding are held off, and the 50% run draws a smaller buffer', probe.length > 10 && probe.every((p) => p.ebr && p.shed && !p.shed8) && probe.some((p) => p.scale === 0.5) && bufs.length >= 2, JSON.stringify({ n: probe.length, bufs, scales: [...new Set(probe.map((p) => p.scale))] }));
+check('held switches and resolution are restored afterwards', off7After === off7Before && scaleAfter === 1, JSON.stringify({ off7Before, off7After, scaleAfter }));
 check('results sheet is open with the same text', await page.evaluate(() => document.getElementById('bench-sheet').classList.contains('open') && document.getElementById('bench-out').textContent.length > 100));
 check('session restored (experiment, tick, hash, paused, quality mode, dynamics, v7 path)', before.exp === after.exp && before.tick === after.tick && before.hash === after.hash && before.mode === after.mode && before.dyn === after.dyn && before.v7 === true && after.v7 === true && after.playing === false, JSON.stringify({ before, after }));
 mkdirSync('artifacts/v8', { recursive: true });

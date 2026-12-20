@@ -69,8 +69,10 @@ export class QualityController {
 
   /** Render-resolution factor for the current level (1 unless fine mode stepped it down). */
   get scale(): number {
-    return this.fine ? SCALES[this.scaleIdx] : 1;
+    return this.fine ? (this.forceScale ?? SCALES[this.scaleIdx]) : 1;
   }
+  /** v8.2: benchmark-only render-resolution factor for one run (undefined in normal use). */
+  forceScale: number | undefined = undefined;
 
   /** Feed one frame interval. Returns true when the level changed. */
   sample(dt: number, now: number): boolean {
