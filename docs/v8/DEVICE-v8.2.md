@@ -173,3 +173,26 @@ Avalanche ran at 60 FPS in every column (fits the frame on a rested phone; earli
   coexist 13/13.
 - Prediction (before the device run): Light saves at least half of the "no surface" saving on Bridge and Fire Lattice
   (>= 8 and >= 13 ms per frame), crystal edges look the same to the owner at normal viewing distance.
+
+## Light mesh on the phone (OWNER-DEVICE, v8.2.4-exp.1 profile, Dec 20 23:50 UTC)
+artifacts/v8/device/profile-v8.2.4-exp.1-2026-12-20.txt. Crystal Garden repeats differ by 6-13 FPS: not usable.
+Selection Pressure's "no micro+shell" (±5.8) and "no bloom" columns sit in the middle of the mirrored order, where a
+step change in the phone's state is not cancelled; their 40-49 ms are not credible (bloom is 1-5 ms elsewhere).
+
+| Scene | full frame | Light mesh | saved | faster by | prediction |
+|---|---|---|---|---|---|
+| Self-Healing Bridge | 18.7 FPS (53.5 ms) | 24.7 FPS | 13.1 ms | 32% | >= 8 ms: HELD |
+| Fire Lattice | 15.3 FPS (65.4 ms) | 18.0 FPS | 9.8 ms | 18% | >= 13 ms: MISSED |
+| Replicator Soup | 11.9 FPS (84.3 ms) | 17.5 FPS | 27.0 ms | 47% | (none) |
+| Selection Pressure | 11.8 FPS (85.0 ms) | 16.6 FPS | 24.8 ms | 41% | (none) |
+| Avalanche | 28.6 FPS (34.9 ms) | 31.5 FPS | 3.2 ms | 10% | (none) |
+
+- DEVICE-MEASURED: Light saves 3-27 ms per frame, most on the two slowest scenes, where the surface is drawn twice
+  (relief + membrane). The triangle-count reading (finding 30) holds on the device.
+- Fire Lattice saved less than predicted: its surface cost (31 ms) is mostly shading of many small lattice features,
+  not triangles; Light leaves its 9k nanotech instances (microstructures, 15.8 ms) untouched.
+- Also confirmed: cache redraw 0-7 ms; microstructures + membrane 15-17 ms on Bridge and Fire Lattice (nanotech
+  instances), ~1 ms elsewhere; bloom 1-5 ms (Crystal Garden 8.5 with wide spread).
+- The CPU column rises with the frame (Replicator Soup 32 ms full, 17 ms Light): main-thread time includes waiting for
+  the GPU queue, so it is not pure CPU work at these frame rates.
+- Visual: the owner's judgement of Light on the crystals is pending.
