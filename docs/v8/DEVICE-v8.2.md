@@ -205,3 +205,20 @@ step change in the phone's state is not cancelled; their 40-49 ms are not credib
 - Light applies only while a v8 effect is on, so all eight off is still the exact v7 image (EMU: 24/24 identical
   to 253f831, every scene and quality level). The v7 column of Benchmark v8 effects therefore draws the v7 mesh.
 - Checks (EMU): menu 11/11, bench+profile 9/9, unit 65/65, Chromium 31/31, WebKit 15/15, coexist 13/13.
+
+## Lattice fix on the phone (OWNER-DEVICE, v8.2.6-exp.1 profile, Dec 21 02:00 UTC)
+artifacts/v8/device/profile-v8.2.6-exp.1-2026-12-21.txt. Crystal Garden repeats differ by 2-21 FPS again: not usable.
+Within-run cost of microstructures + membrane ("no micro+shell" column), against the v8.2.4 profile (Dec 20 23:50):
+
+| Scene | micro+shell v8.2.4 | v8.2.6 | saved | prediction (P8c) |
+|---|---|---|---|---|
+| Self-Healing Bridge | 17.2 ms | 2.6 ms | 14.6 ms | >= 6 ms: HELD |
+| Fire Lattice | 15.8 ms | 0.2 ms | 15.6 ms | >= 5 ms: HELD |
+| Avalanche | 1.0 ms | 0.3 ms | 0.7 ms | (none) |
+
+- Full frame (Fine) Bridge 53.5 -> 37.5 ms, Fire Lattice 65.4 -> 49.8 ms. Scenes without a lattice also ran 0.4-8 ms
+  faster between sessions (Replicator Soup 84.3 -> 76.6), so part of the full-frame change is the phone's state;
+  the within-run column is the reliable measure.
+- Default (Light) now: Bridge 28.9 FPS, Fire Lattice 30.0, Avalanche 32.1, Replicator Soup 17.4, Selection Pressure 16.7.
+- Fire Lattice's Light saving rose from 9.8 to 16.5 ms: with the lattice no longer the bottleneck, relief triangles are.
+- Largest remaining cost: the surface pass, 13-45 ms at Fine (Replicator Soup 43, Selection Pressure 45).

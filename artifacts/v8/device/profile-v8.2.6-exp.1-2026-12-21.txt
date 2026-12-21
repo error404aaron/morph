@@ -1,0 +1,20 @@
+MORPH v8.2.6-exp.1 frame profile 2026-12-21 02:00 UTC
+Device: (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148
+Screen 390x844 @3x, sim 1x, 4 s per run
+v8 effects 1839 (Studio lighting 100%, Tone and colour 100%, Soft bloom 100%, Mirror plate 70%, Crystal flashes 100%, Crystal optics 100%, Material models 100%, Bounce light 100%); surface mesh Fine unless a column says light
+All eight effects, fixed High, busy-frame resolution drop and effect shedding held off; each run twice (mirrored).
+Each column takes one part of the frame away. Per cell: fps ± half the difference of the two runs (CPU ms per frame);
+below each scene, the ms per frame that taking the part away saved (its cost):
+Scene               full frame       | light mesh       | cache held       | no surface       | no micro+shell   | no bloom         
+Crystal Garden      27.4±13.5 (9.5)  | 39.3±20.7 (8.1)  | 22.3±7.6 (11.5)  | 45.5±14.5 (6.2)  | 23.0±6.2 (10.6)  | 32.1±2.0 (8.6)   
+  saves ms          36.4 ms frame    | 11.0             | -8.4             | 14.5             | -7.0             | 5.2              
+Self-Healing Bridge 26.6±0.0 (9.3)   | 28.9±0.0 (9.0)   | 27.9±0.2 (9.1)   | 41.3±0.3 (7.3)   | 28.6±1.4 (8.7)   | 28.7±1.3 (8.8)   
+  saves ms          37.5 ms frame    | 2.9              | 1.7              | 13.3             | 2.6              | 2.7              
+Fire Lattice        20.1±0.0 (9.8)   | 30.0±0.0 (6.6)   | 20.2±0.0 (9.7)   | 44.2±0.1 (5.5)   | 20.2±0.0 (9.8)   | 20.5±0.0 (9.8)   
+  saves ms          49.8 ms frame    | 16.5             | 0.2              | 27.2             | 0.2              | 1.1              
+Replicator Soup     13.1±0.1 (16.5)  | 17.4±0.0 (14.3)  | 14.0±0.0 (15.3)  | 29.8±0.1 (9.9)   | 13.4±0.0 (15.3)  | 13.4±0.0 (15.4)  
+  saves ms          76.6 ms frame    | 19.1             | 5.1              | 43.0             | 2.1              | 1.9              
+Avalanche           29.0±0.1 (6.9)   | 32.1±0.7 (6.5)   | 29.2±0.3 (6.5)   | 58.7±1.4 (4.1)   | 29.2±0.1 (6.5)   | 30.0±0.0 (6.5)   
+  saves ms          34.5 ms frame    | 3.4              | 0.3              | 17.5             | 0.3              | 1.2              
+Selection Pressure  12.7±0.0 (16.2)  | 16.7±0.0 (15.3)  | 13.4±0.0 (16.4)  | 29.4±0.4 (10.6)  | 12.9±0.0 (16.4)  | 12.8±0.0 (16.6)  
+  saves ms          79.0 ms frame    | 19.2             | 4.3              | 45.0             | 1.3              | 1.0
