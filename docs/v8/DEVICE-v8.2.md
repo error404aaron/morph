@@ -222,3 +222,20 @@ Within-run cost of microstructures + membrane ("no micro+shell" column), against
 - Default (Light) now: Bridge 28.9 FPS, Fire Lattice 30.0, Avalanche 32.1, Replicator Soup 17.4, Selection Pressure 16.7.
 - Fire Lattice's Light saving rose from 9.8 to 16.5 ms: with the lattice no longer the bottleneck, relief triangles are.
 - Largest remaining cost: the surface pass, 13-45 ms at Fine (Replicator Soup 43, Selection Pressure 45).
+
+## Diagnostic profile (OWNER-DEVICE, v8.2.7-exp.1, Dec 21 03:28 UTC)
+artifacts/v8/device/profile-v8.2.7-exp.1-2026-12-21.txt.
+- Unexplained step change: full frame on the same Light mesh rose from the 02:00 run (v8.2.6 "light mesh" column) to
+  this run: Replicator Soup 17.4 -> 60.1 FPS, Bridge 28.9 -> 58.1, Fire Lattice 30.0 -> 53.8, Avalanche 32.1 -> 59.2;
+  main-thread ms fell from 9-16 to 4-8. The source diff between v8.2.6 and v8.2.7 touches only the profile's columns,
+  a test-only uniform (0 by default) and texts; the default image is identical in EMU. So the change is in the phone's
+  state or the device, not the build (not verified; owner asked).
+- Most scenes now sit at the 60 FPS cap, where removing a part cannot show a saving: their columns rank nothing.
+- Only Selection Pressure (35.0 FPS) is below the cap: flat living, no cell pattern, half res and no surface each
+  bring it to the cap (saved >= 11.8-11.9 ms, a lower bound); flat plate 6.4 ms with a ±15 FPS spread (not credible).
+- Predictions: P9a flat living >= 8 ms on living scenes: HELD on Selection Pressure (>= 11.9), not measurable on
+  Replicator Soup (at cap); <= 2 ms elsewhere: held on Bridge 0.3 and Avalanche 0.3, Fire Lattice -2.0 (±7, noise).
+  P9b no cell pattern >= 3 ms: HELD on Selection Pressure (>= 11.8). P9c flat plate <= 3 ms: held on Bridge, Fire,
+  Avalanche; Crystal Garden and Selection rows not usable. P9d half res >= 10 ms: HELD on Selection (>= 11.9).
+- Reading: on Selection Pressure the cell pattern alone (3x3 cell search with 18 sine hashes per pixel) accounts for
+  all of the living-matter shading cost this run could see.
