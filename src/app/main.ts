@@ -1011,7 +1011,10 @@ class App {
     for (const k8 of held) r.off7.add(k8);
     const reps = opts.effects || opts.profile ? 2 : 1;
     let skipped: string[] = []; // parts taken away for the current profile run (restored even if the run is stopped)
-    const total = scenes.length * RUNS.length * reps;
+    // v8.2.9: each scene starts with one uncounted warm-up run of its first column (device: the first run after a
+    // scene loads read slower than the rest, which made every other column look like a saving; finding 41)
+    const warm = opts.effects || opts.profile;
+    const total = scenes.length * (RUNS.length * reps + (warm ? 1 : 0));
     let k = 0;
     try {
       for (const [si, ex] of scenes.entries()) {
@@ -1020,11 +1023,14 @@ class App {
         // alternate which path goes first, so a phone warming up during the run does not favour either one
         const fwd = RUNS.map((_, i) => i);
         const order = opts.effects || opts.profile ? [...fwd, ...fwd.slice().reverse()] : si % 2 === 0 ? [0, 1, 2] : [1, 0, 2];
-        for (const ri of order) {
+        const steps = (warm ? [-1] : []).concat(order);
+        for (const step of steps) {
+          const isWarm = step === -1;
+          const ri = isWarm ? order[0] : step;
           const run = RUNS[ri];
           if (bench.stop) break;
           k++;
-          $('#bench-msg').textContent = `${k}/${total} · ${ex.name} · ${run.label}`;
+          $('#bench-msg').textContent = `${k}/${total} · ${ex.name} · ${isWarm ? 'warm-up' : run.label}`;
           r.v7 = run.v7;
           r.fx8 = run.fx;
           this.engine = new Engine(ex.id, 1);
@@ -1046,9 +1052,10 @@ class App {
           bench.work = [];
           // v8.2.2 frame profile: each phase is followed by a GPU sync (readPixels), so its time is that phase's CPU
           // submission plus its GPU work; frames are slower than unprofiled ones, the split is what counts
-          await sleep(measure);
+          await sleep(isWarm ? Math.min(measure, 2000) : measure);
           for (const x of skipped) r.skip.delete(x);
           skipped = [];
+          if (isWarm) { bench.rec = bench.work = null; this.quality.forceScale = undefined; continue; }
           const rec = bench.rec.slice(1), work = bench.work.slice(1);
           bench.rec = bench.work = null;
           const sum = rec.reduce((a, b) => a + b, 0);
@@ -1095,7 +1102,7 @@ class App {
       const mean = (a: { fps: number; p95: number; work: number }[], k: 'fps' | 'p95' | 'work') => (a.length ? a.reduce((t, v) => t + v[k], 0) / a.length : -1);
       const spread = (a: { fps: number }[]) => (a.length > 1 ? Math.abs(a[0].fps - a[a.length - 1].fps) / 2 : 0);
       for (const x of rows) RUNS.forEach((_, i) => { if (x.reps[i].length) { x.fps[i] = mean(x.reps[i], 'fps'); x.p95[i] = mean(x.reps[i], 'p95'); x.work[i] = mean(x.reps[i], 'work'); } });
-      lines.push('All eight effects, fixed High, busy-frame resolution drop and effect shedding held off; each run twice (mirrored).');
+      lines.push('All eight effects, fixed High, busy-frame resolution drop and effect shedding held off; one uncounted warm-up per scene, then each run twice (mirrored).');
       lines.push('Each column simplifies or removes one part of the frame (flat living, no cell pattern and flat plate are test-only shading; half res draws a quarter of the pixels). Per cell: fps ± half the difference of the two runs (CPU ms per frame);');
       lines.push('below each scene, the ms per frame that taking the part away saved (its cost):');
       lines.push(`Scene               ${RUNS.map((x) => x.label.padEnd(17)).join('| ')}`);
@@ -1116,7 +1123,7 @@ class App {
       const mean = (a: { fps: number; p95: number; work: number }[], k: 'fps' | 'p95' | 'work') => (a.length ? a.reduce((t, v) => t + v[k], 0) / a.length : -1);
       const spread = (a: { fps: number }[]) => (a.length > 1 ? Math.abs(a[0].fps - a[a.length - 1].fps) / 2 : 0);
       for (const x of rows) RUNS.forEach((_, i) => { if (x.reps[i].length) { x.fps[i] = mean(x.reps[i], 'fps'); x.p95[i] = mean(x.reps[i], 'p95'); x.work[i] = mean(x.reps[i], 'work'); } });
-      lines.push(`All runs fixed High, each twice (A..E then E..A); busy-frame resolution drop and effect shedding held off.`);
+      lines.push(`All runs fixed High; one uncounted warm-up per scene, then each run twice (A..E then E..A); busy-frame resolution drop and effect shedding held off. The v7 column draws exactly the v7 frame.`);
       lines.push('Per cell: fps ± half the difference of the two runs (p95 frame ms, CPU ms per frame):');
       lines.push(`Scene               ${RUNS.map((x) => x.label.padEnd(21)).join('| ')}`);
       const c1 = (v: number) => (v > 0 ? v.toFixed(1) : 'n/a');

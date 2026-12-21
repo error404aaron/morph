@@ -238,3 +238,11 @@ Target: Replicator Soup and Selection Pressure, ~17 FPS on Light; device surface
 - Prediction P9e (written before the device run): in the next profile, "no cell pattern" saves <= 3 ms on Selection
   Pressure (was >= 11.8), and Selection Pressure's full frame is >= 8 ms faster than on v8.2.7 within that run's
   columns (readable only below the 60 FPS cap). The profile keeps the v8.2.7 columns so the two runs compare directly.
+
+## v8.2.9-exp.1: warm-up before measuring (Dec 21)
+- Benchmark v8 effects and Profile v8 frame start each scene with one uncounted warm-up run of the first column
+  (finding 41: the first run after a scene loads read slower). Drawing code unchanged (main.ts only).
+- Checks (EMU): benchmark+profile 9/9 (warm-up seen, not counted), menu 11/11, unit 65/65, Chromium 31/31, coexist 13/13.
+- Predictions for the owner's Benchmark v8 effects run (written before it): P10a v8 all >= v7 FPS on every scene
+  (within 2 FPS where both sit at the 60 FPS cap); P10b wherever v7 reads below 55 FPS on Bridge, Fire Lattice,
+  Replicator Soup or Selection Pressure, v8 all is >= 8 ms per frame faster; P10c Selection Pressure v8 all >= 55 FPS.
