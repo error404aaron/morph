@@ -1,10 +1,10 @@
 /* MORPH v8 service worker: precache the app shell, serve cache-first, update in the background. */
-const VERSION = '40e050cea7e9';
+const VERSION = 'c28175adfe6d';
 // Each MORPH build family keeps its own cache prefix: v1, the v2-v7 previews and the main address can share an origin
 // (CacheStorage is per origin, not per scope) without one deleting another's offline copy.
 const PREFIX = 'morph-v8-';
 const CACHE = `${PREFIX}${VERSION}`;
-const PRECACHE = ["./","./index.html","./assets/debug-DmZyaQ_x.js","./assets/index-BAtJz5el.css","./assets/index-BNr_Mv4h.js","./icons/apple-touch-icon.png","./icons/icon-192.png","./icons/icon-512.png","./icons/icon-maskable-512.png","./manifest.webmanifest"];
+const PRECACHE = ["./","./index.html","./assets/debug-C3qWk_Sb.js","./assets/index-BAZwkZgs.js","./assets/index-BAtJz5el.css","./icons/apple-touch-icon.png","./icons/icon-192.png","./icons/icon-512.png","./icons/icon-maskable-512.png","./manifest.webmanifest"];
 const SCOPE = new URL(self.registration.scope).pathname; // e.g. /morph/v7/
 
 self.addEventListener('install', (event) => {
