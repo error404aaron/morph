@@ -14,7 +14,7 @@ import { program, type GL, type Program } from '../render/gl/util';
 import { Viewport3D } from './camera3d';
 import { VisualState, EV_ASSEMBLE, EV_FRAGMENT } from './adapter';
 import { STYLES, STYLE_INDEX, materialUniforms, type StyleId, type StyleDef } from './materials';
-import { reliefGrid, microMeshes, orientOutward, CULLABLE } from './geometry';
+import { reliefGrid, microMeshes, orientOutward, CULLABLE, CULLABLE8, type MeshData } from './geometry';
 import { Pool, PART_FLOATS } from './particles';
 import { MatterDynamics } from './physics';
 import { surfaceVS, surfaceFS } from './shaders/surface';
@@ -253,6 +253,7 @@ export class EngineRenderer implements WorldRenderer {
   private quad!: WebGLVertexArrayObject;
   private relief: Map<number, MeshGL> = new Map();
   private micro: { vao: WebGLVertexArrayObject; count: number }[] = [];
+  private micro8: { vao: WebGLVertexArrayObject; count: number }[] = [];
   private instBuf!: WebGLBuffer;
   private instF32: Float32Array;
   private instU8: Uint8Array;
@@ -366,7 +367,8 @@ export class EngineRenderer implements WorldRenderer {
     gl.bindBuffer(gl.ARRAY_BUFFER, this.instBuf);
     gl.bufferData(gl.ARRAY_BUFFER, this.instAB.byteLength, gl.DYNAMIC_DRAW);
     // v7: convex meshes rewound outward (same shading, see orientOutward) so back faces can be culled
-    this.micro = microMeshes().map((m, k) => (CULLABLE[k] ? orientOutward(m) : m)).map((m) => {
+    // v8 cycle 8: micro8 = the true hull meshes (drawn while a v8 effect is on); micro = the v7 meshes
+    const upMicro = (m: MeshData) => {  // HULL8 meshes are already wound outward
       const vao = gl.createVertexArray()!;
       gl.bindVertexArray(vao);
       const pb = gl.createBuffer()!;
@@ -388,7 +390,9 @@ export class EngineRenderer implements WorldRenderer {
       gl.enableVertexAttribArray(3);
       gl.vertexAttribDivisor(3, 1);
       return { vao, count: m.idx.length };
-    });
+    };
+    this.micro = microMeshes().map((m, k) => (CULLABLE[k] ? orientOutward(m) : m)).map(upMicro);
+    this.micro8 = microMeshes(true).map(upMicro);
     // particles: corner quad + instance buffer
     this.partVao = gl.createVertexArray()!;
     gl.bindVertexArray(this.partVao);
@@ -1138,9 +1142,10 @@ export class EngineRenderer implements WorldRenderer {
         if (!c) continue;
         const lo = this.style.id === 'materials' && (k === 2 || k === 5) && (lvl.detail < 1 || c > 2500);
         const mi = lo ? (k === 2 ? 6 : 7) : k;
-        const mm = this.micro[mi];
+        const h8 = this.fx8 !== 0 && !this.off7.has('hull8');
+        const mm = (h8 ? this.micro8 : this.micro)[mi];
         // v7: back faces of these closed convex meshes are always hidden by their front faces
-        if (v7 && CULLABLE[mi] && !this.off7.has('cull') && !this.off7.has('cull' + mi)) gl.enable(gl.CULL_FACE); else gl.disable(gl.CULL_FACE);
+        if (v7 && (h8 ? CULLABLE8 : CULLABLE)[mi] && !this.off7.has('cull') && !this.off7.has('cull' + mi)) gl.enable(gl.CULL_FACE); else gl.disable(gl.CULL_FACE);
         gl.bindVertexArray(mm.vao);
         gl.bindBuffer(gl.ARRAY_BUFFER, this.instBuf);
         const base = this.kindOff[k] * 20;

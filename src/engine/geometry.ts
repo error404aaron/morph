@@ -121,6 +121,10 @@ function boxPts(cx: number, cy: number, z0: number, sx: number, sy: number, sz: 
   return pts;
 }
 
+/** v8 cycle 8: while true, hull() builds each face once, wound outward (microMeshes(true) sets it). */
+let HULL8 = false;
+export function setHull8(on: boolean) { HULL8 = on; }
+
 /** Tiny brute-force convex hull (fine for < 40 points, run once at start-up). */
 function hull(B: Builder, pts: number[][]) {
   const n = pts.length;
@@ -144,8 +148,11 @@ function hull(B: Builder, pts: number[][]) {
     if (pos && neg) continue;
     // orient outward
     const sc = (c[0] - A[0]) * nx + (c[1] - A[1]) * ny + (c[2] - A[2]) * nz;
-    const key = `${Math.round(nx * 1e4)},${Math.round(ny * 1e4)},${Math.round(nz * 1e4)}`;
-    faces.push([a, b, d, sc > 0 ? 1 : 0, ...[0]]);
+    // v8 cycle 8 (HULL8): key the plane by its outward normal. Keyed by the raw cross product, one face plane landed in
+    // two groups (n and -n) and was built twice, half of it wound inward, so the mesh could not be back-face culled.
+    const o = HULL8 && sc > 0 ? -1 : 1;
+    const key = `${Math.round(nx * o * 1e4)},${Math.round(ny * o * 1e4)},${Math.round(nz * o * 1e4)}`;
+    faces.push([a, b, d, HULL8 ? 0 : sc > 0 ? 1 : 0, ...[0]]);
     (faces[faces.length - 1] as unknown as { key: string }).key = key;
   }
   // triangulate each plane as a fan around its centroid in angular order
@@ -229,8 +236,19 @@ export function orientOutward(m: MeshData): MeshData {
 /** Micro meshes measured to draw identically with back faces culled (bead, crystal). The chamfered and hull boxes
  * (node, heater, bond and their low-detail forms) are not watertight as built, so they keep both faces. */
 export const CULLABLE = [true, true, false, false, false, false, false, false];
+/** v8 cycle 8: with each hull face built once and wound outward (HULL8), the chamfered and plain boxes are closed
+ * convex meshes too; only the bot (two overlapping ellipsoids) keeps both faces. */
+export const CULLABLE8 = [true, true, true, false, true, true, true, true];
 
-export function microMeshes(): MeshData[] {
+export function microMeshes(hull8 = false): MeshData[] {
+  // v8 cycle 8: the v7 hull keyed face planes by the raw cross product, so opposite faces shared groups and each
+  // chamfered node, heater and strut was built from 100 triangles, 94 of them across its inside (6.8x its surface).
+  // hull8 builds the true convex hulls (44 triangles, closed, wound outward). v7 keeps its own meshes so that all v8
+  // effects off stays the v7 image exactly.
+  const prev = HULL8; HULL8 = hull8;
+  try { return microMeshes0(); } finally { HULL8 = prev; }
+}
+function microMeshes0(): MeshData[] {
   const out: MeshData[] = [];
   // 0 bead: a slightly squashed nanoparticle
   { const B = new Builder(); ellipsoid(B, [0, 0, 0.4], [0.42, 0.42, 0.36], 1); out.push(B.build()); }

@@ -185,3 +185,28 @@ baked once per field or class change into a small texture and the plate reads it
 - Device question: the bake trades per-pixel fetches for one small pass per field change. On a busy scene the field
   changes every frame, so the phone pays the pass every frame; emulation says that is cheaper, the iPhone has not
   measured it (Benchmark v8 effects at the next milestone).
+
+## Cycle 8: lattice node and strut shapes (Dec 21)
+Target: Aaron's v8.2.4 profile put microstructures + membrane at 17.2 ms (Bridge) and 15.8 ms (Fire Lattice) per frame.
+- Measured (EMU, scripts/v8-micro.mjs): the membrane is small; the cost is the nanotech lattice. Bridge draws 944 nodes
+  and 1622 struts at 100 triangles each (256k triangles, against 55k for the Light relief); Fire Lattice 3618 + 5569 at
+  the 36-triangle low forms (330k).
+- Found: hull() keyed each face plane by the raw cross product, so opposite parallel faces shared a group and were
+  fanned together across the inside. A chamfered node, heater or strut was 100 triangles, only 6 of them on its
+  surface; its area was 6.8x the true surface, and half the triangles were wound inward, so it could not be culled.
+- Fix: microMeshes(true) keys planes by the outward normal: 44 triangles (chamfered), 12 (plain box), closed and wound
+  outward, so back faces are culled (CULLABLE8). Used only while a v8 effect is on (renderer.micro8); the v7 meshes stay
+  for all eight off. off7 'hull8' draws the v7 meshes with effects on, for comparison.
+- Predictions (written before measuring) and results:
+  - P8a fix is image-exact: MISSED. The old shapes show mostly their inside triangles; the true hulls differ in 0.6% of
+    Bridge pixels by more than 8 levels (lattice detail only, crystals unaffected). Hence the v7 meshes are kept for
+    all off, which is exact again.
+  - P8b EMU lattice cost on Bridge falls by 40% or more: HELD. Frozen High frame, all eight on, Light, 5 rounds
+    interleaved (artifacts/v8/cycle8/micro-emu.json): lattice cost Bridge ~900 -> ~0 ms (within noise of no lattice),
+    Fire Lattice ~1590 -> ~220 ms; Avalanche ~260 -> ~200. Triangles Bridge 312k -> 168k.
+  - P8c device saving on Bridge >= 6 ms and Fire Lattice >= 5 ms per frame: pending the owner's profile.
+- Checks on v8.2.6-exp.1 candidate (EMU): all off = v7 24/24, unit 65/65, menu 11/11, benchmark+profile 9/9,
+  Chromium 31/31, WebKit 15/15. Crystal Garden with all eight on vs v8.2.5: 12 values differ by at most 2 (the crystal
+  path's known run-to-run noise), so the crystals are untouched. Close-up: artifacts/v8/cycle8/bridge-lattice-old-vs-fixed.png.
+- Membrane: under 1 EMU frame-percent on Replicator Soup; Selection Pressure's earlier 40 ms reading is not credible
+  (finding 33). Left alone this round.

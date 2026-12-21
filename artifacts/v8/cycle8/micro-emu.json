@@ -1,0 +1,98 @@
+{
+ "note": "SwiftShader, frozen High frame, all eight on, adaptive off, cache rebuilt each draw",
+ "rows": [
+  {
+   "exp": "healing-bridge",
+   "kinds": [
+    0,
+    0,
+    944,
+    0,
+    0,
+    1622
+   ],
+   "meshTris": [
+    80,
+    12,
+    100,
+    160,
+    100,
+    100,
+    36,
+    36
+   ],
+   "org": null,
+   "tris": 168200,
+   "draws": 13,
+   "inst": 2566,
+   "ms": {
+    "full": 1797,
+    "v7mesh": 2736,
+    "noMicro": 1836,
+    "noShell": 1870
+   }
+  },
+  {
+   "exp": "fire-lattice",
+   "kinds": [
+    0,
+    0,
+    3618,
+    0,
+    0,
+    5569
+   ],
+   "meshTris": [
+    80,
+    12,
+    100,
+    160,
+    100,
+    100,
+    36,
+    36
+   ],
+   "org": null,
+   "tris": 165540,
+   "draws": 13,
+   "inst": 9187,
+   "ms": {
+    "full": 2016,
+    "v7mesh": 3390,
+    "noMicro": 1797,
+    "noShell": 2012
+   }
+  },
+  {
+   "exp": "avalanche",
+   "kinds": [
+    0,
+    0,
+    144,
+    0,
+    0,
+    237
+   ],
+   "meshTris": [
+    80,
+    12,
+    100,
+    160,
+    100,
+    100,
+    36,
+    36
+   ],
+   "org": null,
+   "tris": 72060,
+   "draws": 13,
+   "inst": 381,
+   "ms": {
+    "full": 1788,
+    "v7mesh": 1848,
+    "noMicro": 1584,
+    "noShell": 1785
+   }
+  }
+ ]
+}
