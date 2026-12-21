@@ -425,6 +425,9 @@ vec3 shadeBioV5(vec2 g, vec3 N, vec3 V, vec4 F, float h, vec3 alb, float energy,
   vec2 cq = g * 0.62;
   vec2 ci = floor(cq), cf = fract(cq);
   float d1 = 9.0, d2 = 9.0; vec2 cid = ci;
+#ifdef V8
+  if ((u_dbg8 & 4) != 0) { d1 = dot(cf - 0.5, cf - 0.5); d2 = d1 + 0.2; } else
+#endif
   for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
     vec2 o2 = vec2(float(i), float(j));
     vec2 pt = o2 + 0.25 + 0.5 * vec2(fract(sin(dot(ci + o2, vec2(41.3, 289.1))) * 43758.5), fract(sin(dot(ci + o2, vec2(17.7, 93.9))) * 24634.6));
@@ -532,6 +535,9 @@ vec3 shadeV5(vec2 g, vec3 N, vec3 N0, vec3 V, vec4 F, float h, vec3 alb, vec3 re
   vec3 m = vec3(0.0);
   if (wMetal > 0.01) m += shadeMetalV5(g, N0, V, metAlb, metal, rough, heatS, sh, ao, wWall / max(wMetal, 1e-3), wHeat / max(wMetal, 1e-3), emitC) * wMetal;
   if (wCrystal > 0.01) m += shadeCrystalV5(g, N, V, h, crysAlb, sh, ao, facetTone, emitC, heatS) * wCrystal;
+#ifdef V8
+  if (wRepl > 0.01 && (u_dbg8 & 1) != 0) m += replAlb * (max(dot(N0, u_lightDir), 0.0) * u_lightCol + 0.15) * wRepl * ao; else
+#endif
   if (wRepl > 0.01) m += shadeBioV5(g, N0, V, F, h, replAlb, energy, sh, ao, heatS) * wRepl;
   if (wMesh > 0.01) m += shadeNanoV5(g, N0, V, vec3(0.56, 0.46, 1.0), energy, sh, ao) * wMesh;
   // hot matter lights its surroundings: direction from the blurred heat field's gradient, colour from
@@ -603,7 +609,11 @@ void main() {
     float sh0 = u_shadowSteps > 0 ? softShadow(vec3(gp, h0 + 0.06)) : 1.0;
 #endif
     vec3 V0 = normalize(u_eye - vec3(gp.x, -gp.y, h0));
+#ifdef V8
+    vec3 pc = (u_dbg8 & 2) != 0 ? vec3(0.05) * ao0 : plateColor(gp, V0, sh0, ao0);
+#else
     vec3 pc = plateColor(gp, V0, sh0, ao0);
+#endif
     pc += vec3(1.0, 0.38, 0.1) * fieldLin(g, 3.2).b * 0.3;
     o = vec4(finishCol(pc, g, F), 1.0);
     return;

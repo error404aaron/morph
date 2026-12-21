@@ -210,3 +210,19 @@ Target: Aaron's v8.2.4 profile put microstructures + membrane at 17.2 ms (Bridge
   path's known run-to-run noise), so the crystals are untouched. Close-up: artifacts/v8/cycle8/bridge-lattice-old-vs-fixed.png.
 - Membrane: under 1 EMU frame-percent on Replicator Soup; Selection Pressure's earlier 40 ms reading is not credible
   (finding 33). Left alone this round.
+
+## Cycle 9: the surface on living scenes (Dec 21), part 1: measure
+Target: Replicator Soup and Selection Pressure, ~17 FPS on Light; device surface pass 43-45 ms at Fine.
+- EMU (scripts/v8-surf.mjs, frozen High frame, Light): surface cost Replicator ~1.0 s vs Bridge ~0.85 s; builds that
+  remove each part of the living-matter shading (cell pattern, plate seen through the body, organelles, wet coat, heat
+  glow, dynamics, or all of it flat) move that cost by no more than run-to-run noise, although that shading covers ~10%
+  of the frame's values. EMU cannot rank per-pixel shading cost here.
+- Device reasoning (THEORY): Light saved 19 ms on Replicator Soup but 2.9 on Bridge with the same triangle count, which
+  fits 2x2-quad overshading on small triangles multiplying an expensive per-pixel term that only living scenes have.
+- v8.2.7-exp.1 candidate: Profile v8 frame now runs, all on Light: full frame, flat living (test-only flat shading of
+  living matter), no cell pattern, flat plate (test-only bare plate), half res, no surface. renderer.dbg8 is a uniform in
+  v8 builds only; default 0 gives the v8.2.6 image (Replicator identical; Crystal Garden 25 values <= 1, known noise).
+- Predictions (written before the device run): P9a flat living saves >= 8 ms on Replicator Soup and Selection
+  Pressure, <= 2 ms on Bridge/Fire/Avalanche; P9b no cell pattern saves >= 3 ms on Replicator/Selection; P9c flat
+  plate saves <= 3 ms everywhere; P9d half res saves >= 10 ms on Replicator/Selection.
+- Checks (EMU): all off = v7 24/24, unit 65/65, menu 11/11, benchmark+profile 9/9, Chromium 31/31, WebKit 15/15.

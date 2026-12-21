@@ -46,7 +46,7 @@ export const ENGINE_LEVELS: EngineLevel[] = [
 export const FX8 = { env: 1, tone: 2, bloom: 4, plate: 8, coat: 16, fire: 32, haze: 64, agx: 128, gem: 256, mat: 512, bounce: 1024 } as const;
 export function fx8Defines(fx: number): string {
   if (!fx) return '';
-  let d = '#define V8 1\n#define FX8_U 1\nuniform vec4 u_fx8;\nuniform vec4 u_fx8b;\n';
+  let d = '#define V8 1\n#define FX8_U 1\nuniform vec4 u_fx8;\nuniform vec4 u_fx8b;\nuniform int u_dbg8;\n';
   for (const [k, bit] of Object.entries(FX8)) if (fx & bit) d += `#define V8_${k.toUpperCase()} 1\n`;
   return d;
 }
@@ -200,8 +200,11 @@ export class EngineRenderer implements WorldRenderer {
    *  crystal optics, material models, bounce light (u_fx8b). */
   readonly s8 = new Float32Array([1, 1, 1, 0.7, 1, 1, 1, 1]);
   private readonly s8shed = new Float32Array(4);
+  /** v8 cycle 9 diagnostics (Profile v8 frame only): 1 living matter flat, 2 bare plate flat, 4 no cell pattern. */
+  dbg8 = 0;
   private setFx8(u: Program['u']): void {
     this.gl.uniform4fv(u.u_fx8, this.s8.subarray(0, 4));
+    if (u.u_dbg8) this.gl.uniform1i(u.u_dbg8, this.dbg8);
     if (this.shed8) {
       // armed shedding: on busy frames of a phone that has missed frames, Material models and Bounce light (the
       // costliest per-pixel v8 terms, each behind a uniform branch) are skipped before anything else

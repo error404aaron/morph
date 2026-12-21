@@ -979,14 +979,16 @@ class App {
     // v8.2.3 "Profile v8 frame": on iOS a 1x1 readPixels does not wait for the GPU, so a per-phase timing measures only
     // CPU submission. Instead, take one part of the frame away at a time and read the frame interval: what it saves is
     // that part's real cost (all eight effects, fixed High, adaptive held off, each run twice, mirrored)
-    const RUNS: { label: string; v7: boolean; fx: number; auto: boolean; scale?: number; skip?: string[]; mesh?: 'fine' | 'light' }[] = opts.profile
+    const RUNS: { label: string; v7: boolean; fx: number; auto: boolean; scale?: number; skip?: string[]; mesh?: 'fine' | 'light'; dbg?: number }[] = opts.profile
       ? [
-          { label: 'full frame', v7: true, fx: fx8On, auto: false, mesh: 'fine' },
-          { label: 'light mesh', v7: true, fx: fx8On, auto: false, mesh: 'light' },
-          { label: 'cache held', v7: true, fx: fx8On, auto: false, skip: ['cache'], mesh: 'fine' },
-          { label: 'no surface', v7: true, fx: fx8On, auto: false, skip: ['surface'], mesh: 'fine' },
-          { label: 'no micro+shell', v7: true, fx: fx8On, auto: false, skip: ['micro', 'shell'], mesh: 'fine' },
-          { label: 'no bloom', v7: true, fx: fx8On, auto: false, skip: ['bloom'], mesh: 'fine' },
+          // v8.2.7 (cycle 9): where the surface time goes on living matter. Light mesh throughout; the middle
+          // columns are diagnostics (flat living matter, no cell pattern, flat bare plate), not effects
+          { label: 'full frame', v7: true, fx: fx8On, auto: false, mesh: 'light' },
+          { label: 'flat living', v7: true, fx: fx8On, auto: false, mesh: 'light', dbg: 1 },
+          { label: 'no cell pattern', v7: true, fx: fx8On, auto: false, mesh: 'light', dbg: 4 },
+          { label: 'flat plate', v7: true, fx: fx8On, auto: false, mesh: 'light', dbg: 2 },
+          { label: 'half res', v7: true, fx: fx8On, auto: false, mesh: 'light', scale: 0.5 },
+          { label: 'no surface', v7: true, fx: fx8On, auto: false, skip: ['surface'], mesh: 'light' },
         ]
       : opts.effects
       ? [
@@ -1035,6 +1037,7 @@ class App {
           this.quality.setMode(run.auto ? 'auto' : 2, performance.now());
           this.quality.forceScale = run.scale;
           r.forceDensity = run.mesh ? (run.mesh === 'light' ? 1 : undefined) : saved.mesh;
+          r.dbg8 = run.dbg ?? 0;
           skipped = (run.skip ?? []).filter((x) => !r.skip.has(x));
           for (const x of skipped) r.skip.add(x);
           if (run.auto) this.quality.level = 2;
@@ -1063,6 +1066,7 @@ class App {
       r.v7 = saved.v7;
       r.fx8 = saved.fx8;
       r.forceDensity = saved.mesh;
+      r.dbg8 = 0;
       r.profile = false; r.phaseSum = null;
       for (const x of skipped) r.skip.delete(x);
       for (const k8 of held) r.off7.delete(k8);
@@ -1083,7 +1087,7 @@ class App {
       `MORPH v${__APP_VERSION__} benchmark ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC${bench.stop ? ' (stopped early)' : ''}`,
       `Device: ${navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 110)}`,
       `Screen ${screen.width}x${screen.height} @${devicePixelRatio}x, sim 1x, ${measure / 1000} s per run`,
-      `v8 effects ${fx8On} (${FX8_ROWS.map((x) => `${x.name} ${Math.round(r.s8[x.idx] * 100)}%`).join(', ')}); surface mesh ${opts.profile ? 'Fine unless a column says light' : meshName}`,
+      `v8 effects ${fx8On} (${FX8_ROWS.map((x) => `${x.name} ${Math.round(r.s8[x.idx] * 100)}%`).join(', ')}); surface mesh ${opts.profile ? 'Light' : meshName}`,
     ];
     const done = rows.filter((x) => RUNS.every((_, i) => x.fps[i] !== undefined));
     if (opts.profile) {
@@ -1092,7 +1096,7 @@ class App {
       const spread = (a: { fps: number }[]) => (a.length > 1 ? Math.abs(a[0].fps - a[a.length - 1].fps) / 2 : 0);
       for (const x of rows) RUNS.forEach((_, i) => { if (x.reps[i].length) { x.fps[i] = mean(x.reps[i], 'fps'); x.p95[i] = mean(x.reps[i], 'p95'); x.work[i] = mean(x.reps[i], 'work'); } });
       lines.push('All eight effects, fixed High, busy-frame resolution drop and effect shedding held off; each run twice (mirrored).');
-      lines.push('Each column takes one part of the frame away. Per cell: fps ± half the difference of the two runs (CPU ms per frame);');
+      lines.push('Each column simplifies or removes one part of the frame (flat living, no cell pattern and flat plate are test-only shading; half res draws a quarter of the pixels). Per cell: fps ± half the difference of the two runs (CPU ms per frame);');
       lines.push('below each scene, the ms per frame that taking the part away saved (its cost):');
       lines.push(`Scene               ${RUNS.map((x) => x.label.padEnd(17)).join('| ')}`);
       const c1 = (v: number) => (v > 0 ? v.toFixed(1) : 'n/a');
