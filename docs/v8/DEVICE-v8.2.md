@@ -240,3 +240,16 @@ artifacts/v8/device/profile-v8.2.7-exp.1-2026-12-21.txt.
   Avalanche; Crystal Garden and Selection rows not usable. P9d half res >= 10 ms: HELD on Selection (>= 11.9).
 - Reading: on Selection Pressure the cell pattern alone (3x3 cell search with 18 sine hashes per pixel) accounts for
   all of the living-matter shading cost this run could see.
+
+## Cell table on the phone (OWNER-DEVICE, v8.2.8-exp.1 profile, Dec 21 04:35 UTC)
+artifacts/v8/device/profile-v8.2.8-exp.1-2026-12-21.txt.
+- All scenes but Selection Pressure ran at the 60 FPS cap in every column (Crystal Garden's test columns read slower
+  than its full frame, with ±13-15 FPS spreads: noise). Capped columns rank nothing.
+- Selection Pressure: full frame 40.3±10.3 FPS (its two runs about 30 and 51 FPS); every other column 58-60 FPS.
+  On v8.2.7 it was 35.0±5.0 with the same pattern.
+- P9e (no cell pattern saves <= 3 ms; full frame >= 8 ms faster than on v8.2.7): MISSED as measured (7.6 ms saved;
+  24.8 vs 28.6 ms, ~3.8 ms faster). Not conclusive: the full-frame column's two runs differ by 21 FPS, and it is
+  the column that runs first and last for each scene (mirrored order).
+- Method reading (THEORY): the first run after a scene loads is slower than the rest (Bridge, Fire Lattice and
+  Avalanche full-frame columns were also the lowest in the v8.2.7 run). Every column then reads as a saving against an
+  inflated full frame. A warm-up run per scene that is not counted would remove this bias.
