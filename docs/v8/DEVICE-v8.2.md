@@ -229,7 +229,8 @@ artifacts/v8/device/profile-v8.2.7-exp.1-2026-12-21.txt.
   this run: Replicator Soup 17.4 -> 60.1 FPS, Bridge 28.9 -> 58.1, Fire Lattice 30.0 -> 53.8, Avalanche 32.1 -> 59.2;
   main-thread ms fell from 9-16 to 4-8. The source diff between v8.2.6 and v8.2.7 touches only the profile's columns,
   a test-only uniform (0 by default) and texts; the default image is identical in EMU. So the change is in the phone's
-  state or the device, not the build (not verified; owner asked).
+  state or the device, not the build. OWNER-REPORTED (Dec 21 03:38, chosen reply, no detail): "Nothing was different"
+  about the phone for this run, so the step change stays unexplained.
 - Most scenes now sit at the 60 FPS cap, where removing a part cannot show a saving: their columns rank nothing.
 - Only Selection Pressure (35.0 FPS) is below the cap: flat living, no cell pattern, half res and no surface each
   bring it to the cap (saved >= 11.8-11.9 ms, a lower bound); flat plate 6.4 ms with a ±15 FPS spread (not credible).

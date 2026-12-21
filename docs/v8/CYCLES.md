@@ -226,3 +226,15 @@ Target: Replicator Soup and Selection Pressure, ~17 FPS on Light; device surface
   Pressure, <= 2 ms on Bridge/Fire/Avalanche; P9b no cell pattern saves >= 3 ms on Replicator/Selection; P9c flat
   plate saves <= 3 ms everywhere; P9d half res saves >= 10 ms on Replicator/Selection.
 - Checks (EMU): all off = v7 24/24, unit 65/65, menu 11/11, benchmark+profile 9/9, Chromium 31/31, WebKit 15/15.
+
+## Cycle 9 part 2: the cell pattern from a table (Dec 21)
+- Device (v8.2.7 diagnostic profile, finding 39): on Selection Pressure the living-matter cell pattern alone cost
+  >= 11.8 ms per frame. Each pixel ran a 3x3 cell search with two large-argument sine hashes per neighbour (18 sines).
+- Change: the per-cell jitter is baked once per context into a small float table (CELL8_BAKE_FS, the same expression,
+  RG32F where the context can render to 32-bit float, else RG16F; texture unit 11) and read with texelFetch. Compiled
+  in (define CELL8) only while a v8 effect is on, so all off stays v7; off7 'cell8' restores the per-pixel sines.
+- EMU: image identical to v8.2.7 with all eight on (Replicator Soup, Selection Pressure); all off = v7 24/24; unit
+  65/65, menu 11/11, benchmark+profile 9/9, Chromium 31/31, WebKit 15/15.
+- Prediction P9e (written before the device run): in the next profile, "no cell pattern" saves <= 3 ms on Selection
+  Pressure (was >= 11.8), and Selection Pressure's full frame is >= 8 ms faster than on v8.2.7 within that run's
+  columns (readable only below the 60 FPS cap). The profile keeps the v8.2.7 columns so the two runs compare directly.

@@ -21,7 +21,7 @@ import { surfaceVS, surfaceFS } from './shaders/surface';
 import { CACHE_VS, cacheFS } from './shaders/cache';
 import { SHELL_VS, SHELL_FS } from './shaders/shell';
 import { NANO_VS, NANO_FS, PART_VS, SPARK_FS, SHARD_FS, QUAD_VS, BG_VS, BG_FS, BRIGHT_FS, BLUR_FS, COMPOSITE_FS } from './shaders/passes';
-import { ENV8_BAKE_FS, BOUNCE8_BAKE_FS } from './shaders/common';
+import { ENV8_BAKE_FS, BOUNCE8_BAKE_FS, CELL8_BAKE_FS } from './shaders/common';
 
 export interface EngineLevel {
   name: string;
@@ -222,6 +222,8 @@ export class EngineRenderer implements WorldRenderer {
   private env8Prog: Program | null = null;
   /** v8.2 baked bounce light (grid resolution, see BOUNCE8_BAKE_FS); dirty when the field or class textures change */
   private bnc8Tex: WebGLTexture | null = null;
+  /** v8 cycle 9: living-matter cell jitter table (CELL8_BAKE_FS), baked once per context */
+  private cell8Tex: WebGLTexture | null = null;
   private bnc8Fb: WebGLFramebuffer | null = null;
   private bnc8Prog: Program | null = null;
   private bnc8Dirty = true;
@@ -418,6 +420,7 @@ export class EngineRenderer implements WorldRenderer {
     this.syncFb = null;
     this.env8Tex = null; this.env8Fb = null; this.env8Prog = null; this.env8Key = '';
     this.bnc8Tex = null; this.bnc8Fb = null; this.bnc8Prog = null; this.bnc8Dirty = true;
+    this.cell8Tex = null;
     this.bloomA = [];
     this.bloomB = [];
   }
@@ -440,7 +443,7 @@ export class EngineRenderer implements WorldRenderer {
     this.texValid = false;
     // v6 dynamics compile in with one define, so with them off the shaders are the v5 shaders exactly; the v7
     // performance path is one more define, so with it off the shaders are the v6 shaders exactly
-    const defs = (dy ? '#define DYN 1\n' : '') + (this.v7Shader ? '#define V7 1\n' : '') + fx8Defines(this.fx8);
+    const defs = (dy ? '#define DYN 1\n' : '') + (this.v7Shader ? '#define V7 1\n' : '') + fx8Defines(this.fx8) + (this.fx8 && this.hdr && !this.off7.has('cell8') ? '#define CELL8 1\n' : '');
     const D = (src: string) => (defs ? src.replace('precision highp sampler2D;\n', 'precision highp sampler2D;\n' + defs) : src);
     // v7: compiled sets are kept (a few), so switching the v6/v7 path or dynamics back and forth does not recompile
     const key = `${st}|${c}|${this.direct}|${defs}`;
@@ -870,6 +873,7 @@ export class EngineRenderer implements WorldRenderer {
         gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_CUBE_MAP, this.env8Tex); gl.uniform1i(u.u_env8, 9);
       }
       if (u.u_bounce8 && this.bnc8Tex) { gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_2D, this.bnc8Tex); gl.uniform1i(u.u_bounce8, 10); }
+      if (u.u_cell8) { if (!this.cell8Tex) this.bakeCell8(); gl.activeTexture(gl.TEXTURE11); gl.bindTexture(gl.TEXTURE_2D, this.cell8Tex); gl.uniform1i(u.u_cell8, 11); }
     }
     gl.uniform1f(u.u_detail, lvl.detail);
     gl.uniform1i(u.u_shadowSteps, lvl.shadowSteps);
@@ -1458,6 +1462,43 @@ export class EngineRenderer implements WorldRenderer {
     this.bnc8Dirty = false;
     this.bnc8Bakes++;
   }
+
+  /** v8 cycle 9: bake the living-matter cell jitter (two hashes per cell) into a small float table, once per context.
+   *  Cells span the plate (grid + margin) at 0.62 cells per grid cell, plus 16 on every side for the clamp. */
+  private bakeCell8(): void {
+    const gl = this.gl;
+    const w = Math.ceil((this.gw + PAD * 2) * 0.62) + 34, h = Math.ceil((this.gh + PAD * 2) * 0.62) + 34;
+    const prog = program(gl, QUAD_VS, CELL8_BAKE_FS, 'cell8-bake');
+    const f32 = !!gl.getExtension('EXT_color_buffer_float');
+    this.cell8Tex = gl.createTexture()!;
+    gl.activeTexture(gl.TEXTURE11); // its own unit, so no texture bound for the frame is disturbed
+    gl.bindTexture(gl.TEXTURE_2D, this.cell8Tex);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, f32 ? gl.RG32F : gl.RG16F, w, h);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    const fb = gl.createFramebuffer()!;
+    const prevFb = gl.getParameter(gl.FRAMEBUFFER_BINDING) as WebGLFramebuffer | null;
+    const vp = gl.getParameter(gl.VIEWPORT) as Int32Array;
+    const prevProg = gl.getParameter(gl.CURRENT_PROGRAM) as WebGLProgram | null;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.cell8Tex, 0);
+    gl.useProgram(prog.prog);
+    gl.viewport(0, 0, w, h);
+    const blend = gl.isEnabled(gl.BLEND), depth = gl.isEnabled(gl.DEPTH_TEST), sc = gl.isEnabled(gl.SCISSOR_TEST);
+    gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.disable(gl.SCISSOR_TEST);
+    const vao = gl.getParameter(gl.VERTEX_ARRAY_BINDING) as WebGLVertexArrayObject | null;
+    gl.bindVertexArray(this.quad);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.bindVertexArray(vao);
+    if (blend) gl.enable(gl.BLEND); if (depth) gl.enable(gl.DEPTH_TEST); if (sc) gl.enable(gl.SCISSOR_TEST);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, prevFb);
+    gl.viewport(vp[0], vp[1], vp[2], vp[3]);
+    gl.useProgram(prevProg);
+    gl.deleteFramebuffer(fb);
+    gl.deleteProgram(prog.prog);
+    this.cell8Bakes++;
+  }
+  cell8Bakes = 0;
 
   readCache(): Float32Array[] | null {
     const c = this.cache;

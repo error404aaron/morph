@@ -569,3 +569,13 @@ void main() {
   mat4 cc = mat4(vec4(0.55, 0.85, 0.65, 0.0), vec4(0.35, 0.75, 0.95, 0.0), vec4(0.55, 0.5, 1.0, 0.0), vec4(1.0, 0.78, 0.45, 0.0));
   o = vec4((cc * cw).rgb * cv * (1.0 - smoothstep(0.3, 0.9, textureLod(u_field, uv, 1.0).r)), 1.0);
 }`;
+
+/** v8 cycle 9: the living-matter cell pattern's per-cell jitter, baked once per context with the very expression the
+ *  surface shader used per pixel (two large-argument sine hashes per neighbour, 18 per pixel). Texel (x, y) holds
+ *  cell (x - 16, y - 16). Rendered at 32-bit float where the context allows, so the shader reads the same values. */
+export const CELL8_BAKE_FS = `${HEADER}
+out vec4 o;
+void main() {
+  vec2 c = vec2(ivec2(gl_FragCoord.xy) - 16);
+  o = vec4(fract(sin(dot(c, vec2(41.3, 289.1))) * 43758.5), fract(sin(dot(c, vec2(17.7, 93.9))) * 24634.6), 0.0, 1.0);
+}`;

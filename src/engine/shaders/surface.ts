@@ -420,17 +420,28 @@ vec3 shadeCrystalV5(vec2 g, vec3 N, vec3 V, float h, vec3 alb, float sh, float a
 // living matter (prototype B advanced): bulging compartments with translucent walls, a nucleus per
 // compartment, light carried through the body (wrap + thickness transmission), a wet clear coat, and energy
 // pulsing along the wall network
+#ifdef CELL8
+uniform highp sampler2D u_cell8;
+#endif
 vec3 shadeBioV5(vec2 g, vec3 N, vec3 V, vec4 F, float h, vec3 alb, float energy, float sh, float ao, float heatS) {
   float NoV = max(dot(N, V), 1e-3);
   vec2 cq = g * 0.62;
   vec2 ci = floor(cq), cf = fract(cq);
   float d1 = 9.0, d2 = 9.0; vec2 cid = ci;
+#ifdef CELL8
+  // v8 cycle 9: the cell jitter comes from a table baked with the same expression (CELL8_BAKE_FS), not 18 sines
+  ivec2 cb8 = clamp(ivec2(ci) + 16, ivec2(1), textureSize(u_cell8, 0) - 2);
+#endif
 #ifdef V8
   if ((u_dbg8 & 4) != 0) { d1 = dot(cf - 0.5, cf - 0.5); d2 = d1 + 0.2; } else
 #endif
   for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
     vec2 o2 = vec2(float(i), float(j));
+#ifdef CELL8
+    vec2 pt = o2 + 0.25 + 0.5 * texelFetch(u_cell8, cb8 + ivec2(i, j), 0).rg;
+#else
     vec2 pt = o2 + 0.25 + 0.5 * vec2(fract(sin(dot(ci + o2, vec2(41.3, 289.1))) * 43758.5), fract(sin(dot(ci + o2, vec2(17.7, 93.9))) * 24634.6));
+#endif
     float dd = dot(cf - pt, cf - pt);
     if (dd < d1) { d2 = d1; d1 = dd; cid = ci + o2; } else if (dd < d2) d2 = dd;
   }
