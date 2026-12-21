@@ -253,3 +253,13 @@ artifacts/v8/device/profile-v8.2.8-exp.1-2026-12-21.txt.
 - Method reading (THEORY): the first run after a scene loads is slower than the rest (Bridge, Fire Lattice and
   Avalanche full-frame columns were also the lowest in the v8.2.7 run). Every column then reads as a saving against an
   inflated full frame. A warm-up run per scene that is not counted would remove this bias.
+
+## With warm-up (OWNER-DEVICE, v8.2.9-exp.1 profile, Dec 21 07:30 UTC)
+artifacts/v8/device/profile-v8.2.9-exp.1-2026-12-21.txt. The owner ran Profile v8 frame (not the requested Benchmark
+v8 effects), so there is no v7 column: P10a and P10b are NOT JUDGED.
+- Full frame (v8 default: all eight effects, Light, fixed High): Avalanche 60.1, Selection Pressure 59.7±0.3,
+  Bridge 59.2±0.4, Replicator Soup 57.8±2.2, Fire Lattice 54.8±4.7, Crystal Garden 45.1±14.9 (unstable, as in every run).
+- Warm-up effect: Selection Pressure's full-frame spread fell from ±10.3 (v8.2.8, runs ~30/~51) to ±0.3, supporting
+  finding 41 (first-run bias). Most columns now read at or near the cap and differ by noise only.
+- P10c (Selection Pressure v8 >= 55 FPS): HELD (59.7), read from the profile's full-frame column.
+- Remaining below 55 FPS: Fire Lattice (54.8±4.7, borderline) and Crystal Garden (spread too wide to classify).
