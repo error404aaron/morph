@@ -27,7 +27,7 @@ await page.goto(`http://127.0.0.1:${PORT}/?renderer=engine`);
 await page.waitForFunction(() => window.__morph && window.__morph.debug().tick > 5, null, { timeout: 120000 });
 const st = () => page.evaluate(() => { const r = window.__morph.renderer; return { fx: r.fx8, s: Array.from(r.s8).map((v) => +v.toFixed(2)), env: !!r.env8Tex, mesh: r.forceDensity ?? 'fine', fine: document.querySelector('#mesh8 [data-m="fine"]')?.getAttribute('aria-pressed'), light: document.querySelector('#mesh8 [data-m="light"]')?.getAttribute('aria-pressed') }; });
 let s = await st();
-check('fresh start: all eight v8 effects on at default strengths, Surface mesh Fine', s.fx === 1839 && s.s.join() === '1,1,1,0.7,1,1,1,1' && s.env && s.mesh === 'fine', s);
+check('fresh start: all eight v8 effects on at default strengths, Surface mesh Light', s.fx === 1839 && s.s.join() === '1,1,1,0.7,1,1,1,1' && s.env && s.mesh === 1, s);
 await page.click('#menu-btn');
 await page.waitForTimeout(600);
 mkdirSync('artifacts/v8', { recursive: true });
@@ -49,19 +49,31 @@ const lbl = await page.evaluate(() => [document.querySelector('#fx8v-1').textCon
 check('labels show strength or off', lbl[0] === '130%' && lbl[1] === 'off' && lbl[2] === '40%', lbl);
 const tri = () => page.evaluate(() => window.__morph.renderer.stats().triangles);
 await page.evaluate(() => window.__morph.setQuality(2));
-await page.waitForTimeout(800);
-const fineShown = await page.evaluate(() => [document.querySelector('#mesh8 [data-m="fine"]')?.getAttribute('aria-pressed'), document.querySelector('#mesh8 [data-m="light"]')?.getAttribute('aria-pressed')].join());
-check('Surface mesh shows Fine pressed by default', fineShown === 'true,false', fineShown);
-const triFine = await tri();
-await page.click('#mesh8 [data-m="light"]');
-await page.waitForTimeout(600);
+await page.waitForTimeout(1500);
+const lightShown = await page.evaluate(() => [document.querySelector('#mesh8 [data-m="fine"]')?.getAttribute('aria-pressed'), document.querySelector('#mesh8 [data-m="light"]')?.getAttribute('aria-pressed')].join());
+check('Surface mesh shows Light pressed by default', lightShown === 'false,true', lightShown);
 const triLight = await tri();
+await page.click('#mesh8 [data-m="fine"]');
+await page.waitForTimeout(1500);
+const triFine = await tri();
 s = await st();
-check('Surface mesh Light: 1 vertex per cell, fewer triangles, button pressed, remembered', s.mesh === 1 && s.light === 'true' && s.fine === 'false' && triLight < triFine && (await page.evaluate(() => localStorage.getItem('morph.v8.mesh'))) === 'light', { s, triFine, triLight });
+check('Surface mesh Fine: the level mesh, more triangles, button pressed, remembered', s.mesh === 'fine' && s.fine === 'true' && s.light === 'false' && triFine > triLight && (await page.evaluate(() => localStorage.getItem('morph.v8.mesh'))) === 'fine', { s, triFine, triLight });
+// all eight off: Light must not apply, so the frame is the v7 frame (Fine triangle count)
+await page.click('#mesh8 [data-m="light"]');
+const fxKeep = await page.evaluate(() => window.__morph.renderer.fx8);
+await page.evaluate(() => { window.__morph.renderer.fx8 = 0; });
+await page.waitForTimeout(1500);
+const triOff = await tri(); const perOff = await page.evaluate(() => window.__morph.renderer.meshPer8);
+await page.evaluate((f) => { window.__morph.renderer.fx8 = f; }, fxKeep);
+await page.waitForTimeout(1500);
+const perOn = await page.evaluate(() => window.__morph.renderer.meshPer8);
+check('Light: 1 vertex per cell with effects on; all eight off draws the level (v7) mesh, 2 per cell at High', perOn === 1 && perOff === 2, { perOn, perOff, triOff, triFine });
+await page.click('#mesh8 [data-m="fine"]');
+await page.waitForTimeout(300);
 await page.reload();
 await page.waitForFunction(() => window.__morph && window.__morph.debug().tick > 5, null, { timeout: 120000 });
 s = await st();
-check('settings persist across a reload (effects, strengths, Surface mesh Light)', s.fx === 9 && s.s[0] === 1.3 && s.s[3] === 0.4 && s.mesh === 1, s);
+check('settings persist across a reload (effects, strengths, Surface mesh Fine)', s.fx === 9 && s.s[0] === 1.3 && s.s[3] === 0.4 && s.mesh === 'fine', s);
 // context loss with effects on: the cube is rebuilt on restore and frames keep coming
 const lost = await page.evaluate(async () => {
   const r = window.__morph.renderer; const ext = r.gl.getExtension('WEBGL_lose_context');

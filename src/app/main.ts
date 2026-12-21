@@ -40,7 +40,9 @@ const PREF_QUALITY = 'morph.quality';
 const PREF_DYNAMICS = 'morph.v7.dynamics';
 // v8 rendering effects: each can be switched off (all off = the v7 image) and has a strength slider
 const PREF_FX8 = 'morph.v8.fx';
-// v8.2.4 Surface mesh: Fine = the level's relief mesh (2 vertices per cell at High), Light = 1 vertex per cell
+// v8.2.4 Surface mesh: Fine = the level's relief mesh (2 vertices per cell at High), Light = 1 vertex per cell.
+// v8.2.5: Light is the default (device: 3-27 ms per frame saved, owner saw no crystal difference); it applies only
+// while a v8 effect is on, so all eight off stays the v7 image
 // (a quarter of the surface triangles; edges move by about a pixel). Fine is the default.
 const PREF_MESH8 = 'morph.v8.mesh';
 const FX8_ROWS = [
@@ -191,7 +193,7 @@ class App {
         const f8 = readFx8();
         g.fx8 = f8.fx;
         g.s8.set(f8.s);
-        g.forceDensity = readPref(PREF_MESH8) === 'light' ? 1 : undefined;
+        g.forceDensity = readPref(PREF_MESH8) === 'fine' ? undefined : 1; // v8.2.5: Light is the default (owner Dec 20 23:55)
         g.onLost = () => this.onGpuLost(g, 'engine');
         g.onRestored = () => {
           window.clearTimeout(this.restoreTimer);

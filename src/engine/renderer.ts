@@ -227,8 +227,10 @@ export class EngineRenderer implements WorldRenderer {
   bnc8Bakes = 0;
   /** bake texels per grid cell along each axis */
   bnc8Res = 4;
-  /** v8 cycle 7 test hook: relief mesh vertices per cell (undefined = the level's density) */
+  /** v8 Surface mesh: relief mesh vertices per cell while any v8 effect is on (undefined = the level's density, Fine) */
   forceDensity: number | undefined = undefined;
+  /** relief mesh vertices per cell used by the last frame (checks read it) */
+  meshPer8 = 0;
   private env8Key = '';
   /** v7 diagnostics: cells whose cache inputs changed last frame, by cause, and whether the cache was redrawn whole. */
   readonly why7 = { field: 0, cls: 0, dyn: 0, phys: 0, occ: 0, shell: 0, touch: 0, full: 0, tiles: 0, b2a: 0, ebr: 0 };
@@ -1113,7 +1115,10 @@ export class EngineRenderer implements WorldRenderer {
     gl.clear(b1 ? gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT : gl.DEPTH_BUFFER_BIT);
     let draws = draws0, tris = 0;
     const v7 = this.v7;
-    const mesh = this.reliefMesh(this.forceDensity ?? lvl.density);
+    // v8.2.5: Light (forceDensity 1) applies only while a v8 effect is on, so all eight off stays the v7 image exactly
+    const per8 = this.forceDensity !== undefined && this.fx8 !== 0 ? this.forceDensity : lvl.density;
+    this.meshPer8 = per8;
+    const mesh = this.reliefMesh(per8);
     const drawBg = (far: boolean) => {
       const bp = far ? this.P.bgFar : this.P.bg;
       gl.useProgram(bp.prog);
@@ -1192,7 +1197,7 @@ export class EngineRenderer implements WorldRenderer {
       else {
         // v7: only the mesh rows the membrane can reach. Elsewhere every vertex is tucked 0.35 under the body
         // (shell.ts), so those triangles lie wholly behind the relief and never produced a pixel.
-        const per = this.forceDensity ?? lvl.density, nx = (this.gw + PAD * 2) * per, ny = (this.gh + PAD * 2) * per;
+        const per = per8, nx = (this.gw + PAD * 2) * per, ny = (this.gh + PAD * 2) * per;
         const j0 = Math.max(0, Math.floor((org[0] - 10 + PAD) * per));
         const j1 = Math.min(ny, Math.ceil((org[1] + 11 + PAD) * per));
         if (j1 > j0) gl.drawElements(gl.TRIANGLES, (j1 - j0) * nx * 6, mesh.type, j0 * nx * 6 * 4);

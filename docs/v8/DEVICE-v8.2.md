@@ -199,3 +199,9 @@ step change in the phone's state is not cancelled; their 40-49 ms are not credib
   answered "Looked the same" (a suggested reply he chose; no further detail). Not a pixel comparison; EMU shows Light
   moves the relief silhouette slightly (artifacts/v8/cycle7/density-emu.json).
 - Proposed default (needs the owner's yes): Light, with Fine kept selectable.
+
+## v8.2.5-exp.1: Light is the default (owner "Publish it", Dec 20 23:55 UTC)
+- Surface mesh default is Light (1 vertex per cell); Fine stays in the menu and a saved choice is kept.
+- Light applies only while a v8 effect is on, so all eight off is still the exact v7 image (EMU: 24/24 identical
+  to 253f831, every scene and quality level). The v7 column of Benchmark v8 effects therefore draws the v7 mesh.
+- Checks (EMU): menu 11/11, bench+profile 9/9, unit 65/65, Chromium 31/31, WebKit 15/15, coexist 13/13.
