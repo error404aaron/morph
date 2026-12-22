@@ -283,3 +283,5 @@ Target: Replicator Soup and Selection Pressure, ~17 FPS on Light; device surface
   measuring per pass on at least 5 of 6 scenes; P12d v8 Auto >= the slower of the two v8 High runs - 1 FPS on every
   scene; P12e Replicator Soup stays below 30 FPS in every Benchmark column (its slow state is not addressed yet).
 - v7 proposal only (nothing touches /morph/): the same two ladder changes would apply to production v7's Auto.
+
+- Dec 22 19:30 UTC: v8.2.11-exp.1 live at /morph/v8/ (gh-pages f2ade9f, worker c90c5a39505d) on the owner's "Publish it".
