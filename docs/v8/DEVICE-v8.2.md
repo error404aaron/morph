@@ -263,3 +263,23 @@ v8 effects), so there is no v7 column: P10a and P10b are NOT JUDGED.
   finding 41 (first-run bias). Most columns now read at or near the cap and differ by noise only.
 - P10c (Selection Pressure v8 >= 55 FPS): HELD (59.7), read from the profile's full-frame column.
 - Remaining below 55 FPS: Fire Lattice (54.8±4.7, borderline) and Crystal Garden (spread too wide to classify).
+
+## Milestone benchmark, run on Fine (OWNER-DEVICE, v8.2.10-exp.1 Benchmark v8 effects, Dec 22 17:52 UTC)
+artifacts/v8/device/bench8-v8.2.10-exp.1-2026-12-22.txt.
+- Surface mesh Fine: the benchmark uses the saved Surface mesh choice, and the build shows Fine only when that choice
+  is saved as Fine (code: main.ts reads 'morph.v8.mesh' === 'fine'), so the owner's phone kept Fine from an earlier
+  menu tap (INFERRED from code, not checked on the phone). Profile v8 frame forces Light, which is why every profile
+  since v8.2.7 read Light. So v8 ran without its Light mesh here; v7 columns draw v7 exactly either way.
+- Ten minutes earlier, Profile v8 frame (all Light) read 59-60 FPS on five scenes; this run (all columns on the Fine
+  or v7 mesh) read 13-44 FPS. THEORY: the phone's speed state follows the run's own load (a heavier mix runs hotter or
+  at lower clocks), which would also explain the Dec 21 "step change" (03:28, the first all-Light profile).
+- v8 High vs v7 High (ms per frame saved): Bridge 13.9, Fire Lattice 10.5 (the lattice fix); Selection Pressure 1.7,
+  Avalanche 0.6 (spreads ±13-15 FPS); Replicator Soup -2.4, Crystal Garden -5.6 (spread ±8-10).
+- v8 Auto vs v7 Auto (FPS): Bridge +4.9, Fire Lattice +5.2, Avalanche +5.9, Selection Pressure +0.1, Crystal Garden
+  -0.2, Replicator Soup -0.8. Averages: v7 High 23.9, v8 High 25.6, v7 Auto 27.7, v8 Auto 30.2.
+- Flat plate (test-only) vs v8 High saved: Selection Pressure 8.4, Fire Lattice 6.6, Avalanche 6.0, Bridge 2.3,
+  Crystal Garden 1.2, Replicator Soup 0.0 ms. The plate is a real per-frame cost on four scenes.
+- Predictions (all confounded by Fine): P11a (v8 High >= 8 ms faster where v7 High < 55): HELD on Bridge and Fire
+  Lattice, MISSED on Replicator Soup, Selection Pressure, Crystal Garden and Avalanche. P11b part 1 (v8 Auto within
+  2 FPS of v7 Auto or better): HELD on 6 of 6. P11b part 2 (v8 Auto >= 55 FPS on 5 of 6): MISSED (0 of 6). P11c
+  (Crystal Garden flat plate >= 55, spread <= 3): MISSED (22.3±7.7).
