@@ -283,3 +283,22 @@ artifacts/v8/device/bench8-v8.2.10-exp.1-2026-12-22.txt.
   Lattice, MISSED on Replicator Soup, Selection Pressure, Crystal Garden and Avalanche. P11b part 1 (v8 Auto within
   2 FPS of v7 Auto or better): HELD on 6 of 6. P11b part 2 (v8 Auto >= 55 FPS on 5 of 6): MISSED (0 of 6). P11c
   (Crystal Garden flat plate >= 55, spread <= 3): MISSED (22.3±7.7).
+
+## Milestone benchmark on Light (OWNER-DEVICE, v8.2.10-exp.1 Benchmark v8 effects, Dec 22 18:14 UTC)
+artifacts/v8/device/bench8-v8.2.10-exp.1-light-2026-12-22.txt. Owner switched Surface mesh to Light ("I'll rerun on
+Light", 18:05); header confirms Light. First same-run measure of the v8 default against production v7.
+- Averages: v7 High 29.1, v8 High 42.0, v7 Auto 34.5, v8 Auto 43.4 FPS. v8 is ahead of v7 on every scene in both modes.
+- v8 High vs v7 High, ms per frame saved: Crystal Garden 16.8, Replicator Soup 15.9, Selection Pressure 15.2, Fire
+  Lattice 9.7, Bridge 7.0 (v8 spread ±14.9), Avalanche 0.9 (spreads ±14-16).
+- v8 Auto vs v7 Auto: Selection Pressure 60.1 vs 40.7, Fire Lattice 29.8 vs 18.2, Avalanche 60.1 vs 49.3, Bridge 31.0
+  vs 24.6, Replicator Soup 19.5 vs 14.7, Crystal Garden 60.0 vs 59.3.
+- Predictions: P11a (v8 High >= 8 ms faster where v7 High < 55 on Bridge, Fire Lattice, Replicator Soup, Selection
+  Pressure): HELD on 3 of 4 (Fire 9.7, Soup 15.9, Selection 15.2), MISSED on Bridge (7.0, with a ±14.9 v8 spread).
+  P11b part 1 (v8 Auto >= v7 Auto - 2 FPS): HELD 6 of 6 (v8 ahead everywhere). P11b part 2 (v8 Auto >= 55 FPS on 5 of
+  6): MISSED, 3 of 6 (Crystal Garden, Avalanche, Selection Pressure at 60). P11c (Crystal Garden flat plate >= 55 FPS,
+  spread <= 3): MISSED (45.2±14.8), while Crystal Garden's own v8 High and v8 Auto ran a steady 60.
+- Flat plate on Light saved little except Avalanche (5.0 ms): the 6-8 ms it saved on the Fine run did not repeat, so the
+  plate is not a consistent cost.
+- Auto slower than fixed High: on Bridge (v7 24.6 vs 34.3; v8 31.0 vs 45.1) and Fire Lattice (v7 18.2 vs 23.0) the Auto
+  run is slower than the fixed High run of the same build, in v7 production too. Auto settled at Medium or High 80% there.
+- Still below 55 FPS in Auto: Bridge 31.0, Fire Lattice 29.8 (both at the 30 FPS step), Replicator Soup 19.5.
