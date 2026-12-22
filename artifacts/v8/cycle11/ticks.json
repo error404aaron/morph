@@ -1,0 +1,87 @@
+{
+ "note": "SwiftShader; draw = draw+readback ms after that many sim ticks; sim = ms for those ticks; tiles = cache tiles redrawn",
+ "rows": [
+  {
+   "exp": "replicator-soup",
+   "r": {
+    "1": [
+     {
+      "draw": 3861,
+      "sim": 1.1,
+      "tiles": 54
+     },
+     {
+      "draw": 3913,
+      "sim": 1.2,
+      "tiles": 54
+     }
+    ],
+    "2": [
+     {
+      "draw": 4148,
+      "sim": 5,
+      "tiles": 54
+     },
+     {
+      "draw": 4127,
+      "sim": 1.6,
+      "tiles": 54
+     }
+    ],
+    "4": [
+     {
+      "draw": 4139,
+      "sim": 2.7,
+      "tiles": 54
+     },
+     {
+      "draw": 3852,
+      "sim": 4.6,
+      "tiles": 54
+     }
+    ]
+   }
+  },
+  {
+   "exp": "healing-bridge",
+   "r": {
+    "1": [
+     {
+      "draw": 2738,
+      "sim": 0.6,
+      "tiles": 9
+     },
+     {
+      "draw": 2888,
+      "sim": 0.4,
+      "tiles": 29
+     }
+    ],
+    "2": [
+     {
+      "draw": 2897,
+      "sim": 1.4,
+      "tiles": 21
+     },
+     {
+      "draw": 3057,
+      "sim": 1.2,
+      "tiles": 29
+     }
+    ],
+    "4": [
+     {
+      "draw": 2753,
+      "sim": 2.4,
+      "tiles": 31
+     },
+     {
+      "draw": 3173,
+      "sim": 1.9,
+      "tiles": 31
+     }
+    ]
+   }
+  }
+ ]
+}

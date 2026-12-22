@@ -255,6 +255,10 @@ export class EngineRenderer implements WorldRenderer {
   private ebrOn = false;
   /** Fraction of the scene target drawn this frame (1 = all of it). */
   sceneFrac = 1;
+  /** v8.2.11: Auto's resolution steps use a sub-rect of the scene target (v8 effects on, Auto, no forced scale). */
+  get sub8(): boolean {
+    return this.v7 && this.fx8 !== 0 && !this.off7.has('sub8') && this.quality.mode === 'auto' && this.quality.forceScale === undefined;
+  }
   private quad!: WebGLVertexArrayObject;
   private relief: Map<number, MeshGL> = new Map();
   private micro: { vao: WebGLVertexArrayObject; count: number }[] = [];
@@ -538,8 +542,10 @@ export class EngineRenderer implements WorldRenderer {
 
   private applyQuality(): void {
     const lvl = this.quality.level;
-    const sc = this.v7 ? this.quality.scale : 1;
-    const key = lvl + sc * 16; // v7: a resolution step inside a level reallocates the buffers too
+    // v8.2.11: with a v8 effect on, Auto's resolution steps draw into part of the level's buffers (as EBR does), so a
+    // step inside a level reallocates nothing; a fixed scale (benchmark half-res run) still resizes them
+    const sc = this.v7 && !this.sub8 ? this.quality.scale : 1;
+    const key = lvl + sc * 16 + (this.sub8 ? 64 : 0); // v7: a resolution step inside a level reallocates the buffers too
     if (key === this.levelApplied) return;
     this.levelApplied = key;
     const q = ENGINE_LEVELS[lvl];
@@ -920,6 +926,7 @@ export class EngineRenderer implements WorldRenderer {
     const jumped = this.vs.update(w, Math.min(dt, 100));
     if (jumped) { this.shards.clear(); this.sparks.clear(); } else this.spawnEvents(w);
     if (this.quality.fine !== this.v7) { this.quality.fine = this.v7; this.quality.scaleIdx = 0; }
+    this.quality.v8 = this.v7 && this.fx8 !== 0 && !this.off7.has('ng8');
     if (this.physOn !== this.dynBuilt || this.v7 !== this.v7Built || (this.v7 && !this.off7.has('shader')) !== this.v7Shader || this.fx8 !== this.fx8Built) this.buildPrograms();
     if (this.fx8 & FX8.env) this.bakeEnv8();
     if (this.physOn) {
@@ -1113,7 +1120,7 @@ export class EngineRenderer implements WorldRenderer {
     gl.bindFramebuffer(gl.FRAMEBUFFER, tgt ? tgt.fb : null);
     // EBR (v7.0.4): on a busy frame draw the scene into the lower-left part of its target; the composite scales it up
     const auto = this.v7 ? this.quality.scale : 1;
-    const fr = tgt && this.ebrOn ? Math.min(1, this.ebrScale / auto) : 1;
+    const fr = tgt && this.sub8 ? (this.ebrOn ? Math.min(auto, this.ebrScale) : auto) : tgt && this.ebrOn ? Math.min(1, this.ebrScale / auto) : 1;
     const sw = tgt ? Math.max(1, Math.round(tgt.w * fr)) : this.canvas.width, sh = tgt ? Math.max(1, Math.round(tgt.h * fr)) : this.canvas.height;
     this.sceneFrac = fr;
     this.why7.ebr = fr < 1 ? 1 : 0;

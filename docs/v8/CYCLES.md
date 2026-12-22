@@ -260,3 +260,26 @@ Target: Replicator Soup and Selection Pressure, ~17 FPS on Light; device surface
 - Predictions (written before the device run): P11a wherever v7 High < 55 FPS on Bridge, Fire Lattice, Replicator Soup
   or Selection Pressure, v8 High is >= 8 ms per frame faster; P11b v8 Auto >= v7 Auto - 2 FPS on every scene and
   >= 55 FPS on at least 5 of 6 scenes; P11c Crystal Garden v8 flat plate >= 55 FPS with spread <= 3.
+
+## Cycle 11: Auto against fixed High, and Replicator Soup (Dec 22)
+- KB applied: O1 (take one thing away at a time), O4 (emulated absolute times mean nothing), Q3 (wait for state), the
+  v7 EBR lessons, finding 30 (half the frame does not scale with resolution on the phone).
+- Predictions (written before measuring): P12a (MODEL) the ladder makes >= 2 changes inside the benchmark's 9 s Auto
+  window: HELD. P12b (EMU) a step frame costs >= 3x a normal frame: MISSED (<= 1.2x). A no-gain stop was modelled and
+  rejected (findings 47-48).
+- Reread of the 18:14 run: the Auto-vs-High gap is mostly run-to-run phone state; only v7 Bridge shows a real gap
+  (finding 49). Replicator Soup: bimodal across runs, same CPU per second in both states, not fed by catch-up ticks,
+  and heavier later in the run (findings 50-51).
+- v8.2.11-exp.1 (v8 effects on only; all off still draws and steps exactly as v7):
+  - Auto's resolution steps draw into part of the level's buffers (as EBR does), so a step inside a level reallocates
+    nothing (renderer.sub8; off7 'sub8' restores the old way). A fixed scale (benchmark half res) still resizes.
+  - The ladder skips Medium 100% (same pixels as High 80%): High 80% -> Medium 90%, and Medium 90% climbs to High 80%.
+    Resolution steps settle 150 ms and may follow after 1 s (was 500 ms and 2 s); level steps unchanged (off7 'ng8').
+  - Benchmark v8 effects prints the Auto steps that fell inside each measured 6 s pass.
+  - MODEL: the ladder reaches its level in about half the time (Bridge-like 11.4 s vs 20.3 s; pixel-bound 6.3 s vs 13.4).
+- Checks (EMU): all off = v7 24/24, unit 65/65, menu 11/11, benchmark 9/9, step check 6/6 (new: canvas kept on a v8
+  Auto step, v7 Auto still resizes, forced scale still resizes, v8 ladder skips Medium 100%, v7 ladder unchanged).
+- Predictions for the next device Benchmark v8 effects run (written before it): P12c v8 Auto shows <= 1 step while
+  measuring per pass on at least 5 of 6 scenes; P12d v8 Auto >= the slower of the two v8 High runs - 1 FPS on every
+  scene; P12e Replicator Soup stays below 30 FPS in every Benchmark column (its slow state is not addressed yet).
+- v7 proposal only (nothing touches /morph/): the same two ladder changes would apply to production v7's Auto.

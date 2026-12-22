@@ -1,7 +1,7 @@
 {
  "results": [
   {
-   "name": "fresh start: all eight v8 effects on at default strengths, Surface mesh Fine",
+   "name": "fresh start: all eight v8 effects on at default strengths, Surface mesh Light",
    "ok": true,
    "info": {
     "fx": 1839,
@@ -16,7 +16,7 @@
      1
     ],
     "env": true,
-    "mesh": "fine",
+    "mesh": 1,
     "fine": null,
     "light": null
    }
@@ -37,9 +37,9 @@
      1
     ],
     "env": true,
-    "mesh": "fine",
-    "fine": "true",
-    "light": "false"
+    "mesh": 1,
+    "fine": "false",
+    "light": "true"
    }
   },
   {
@@ -62,9 +62,9 @@
      1
     ],
     "env": true,
-    "mesh": "fine",
-    "fine": "true",
-    "light": "false"
+    "mesh": 1,
+    "fine": "false",
+    "light": "true"
    }
   },
   {
@@ -77,12 +77,12 @@
    ]
   },
   {
-   "name": "Surface mesh shows Fine pressed by default",
+   "name": "Surface mesh shows Light pressed by default",
    "ok": true,
-   "info": "true,false"
+   "info": "false,true"
   },
   {
-   "name": "Surface mesh Light: 1 vertex per cell, fewer triangles, button pressed, remembered",
+   "name": "Surface mesh Fine: the level mesh, more triangles, button pressed, remembered",
    "ok": true,
    "info": {
     "s": {
@@ -98,16 +98,26 @@
       1
      ],
      "env": true,
-     "mesh": 1,
-     "fine": "false",
-     "light": "true"
+     "mesh": "fine",
+     "fine": "true",
+     "light": "false"
     },
-    "triFine": 221430,
-    "triLight": 55508
+    "triFine": 55512,
+    "triLight": 55506
    }
   },
   {
-   "name": "settings persist across a reload (effects, strengths, Surface mesh Light)",
+   "name": "Light: 1 vertex per cell with effects on; all eight off draws the level (v7) mesh, 2 per cell at High",
+   "ok": true,
+   "info": {
+    "perOn": 1,
+    "perOff": 2,
+    "triOff": 221464,
+    "triFine": 55512
+   }
+  },
+  {
+   "name": "settings persist across a reload (effects, strengths, Surface mesh Fine)",
    "ok": true,
    "info": {
     "fx": 9,
@@ -122,7 +132,7 @@
      1
     ],
     "env": true,
-    "mesh": 1,
+    "mesh": "fine",
     "fine": null,
     "light": null
    }

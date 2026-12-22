@@ -1,7 +1,8 @@
 {
+ "fx8": 0,
  "note": "SwiftShader. Same frozen frame (seed 1, 300 ticks, paused, time fixed, particles off, v7 path) rendered by the reference and candidate builds; FNV-1a hashes of the 8-bit presented frame and of both surface-cache targets.",
  "reference": "/tmp/d7",
- "candidate": "/tmp/d81",
+ "candidate": "/tmp/dist-c12",
  "rows": [
   {
    "exp": "crystal-garden",
@@ -103,11 +104,9 @@
    "exp": "replicator-soup",
    "quality": "Low",
    "buffer": "390x844",
-   "imageSame": false,
+   "imageSame": true,
    "cacheSame": true,
-   "channels": 1316640,
-   "channelsDiffer": 0,
-   "maxDiff": 0
+   "channels": 1316640
   },
   {
    "exp": "replicator-soup",

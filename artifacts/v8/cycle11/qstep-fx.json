@@ -1,0 +1,125 @@
+{
+ "note": "SwiftShader, sim running, ms per frame (draw+readback); first = frame right after the step",
+ "rows": [
+  {
+   "exp": "healing-bridge",
+   "steps": [
+    {
+     "at": "High 100%",
+     "first": 1255,
+     "steady": 1296
+    },
+    {
+     "at": "High 90%",
+     "first": 1183,
+     "steady": 1165
+    },
+    {
+     "at": "High 80%",
+     "first": 952,
+     "steady": 976
+    },
+    {
+     "at": "Medium 100%",
+     "first": 1051,
+     "steady": 945
+    },
+    {
+     "at": "Medium 90%",
+     "first": 820,
+     "steady": 803
+    },
+    {
+     "at": "Medium 80%",
+     "first": 726,
+     "steady": 689
+    },
+    {
+     "at": "Low 100%",
+     "first": 535,
+     "steady": 468
+    }
+   ]
+  },
+  {
+   "exp": "fire-lattice",
+   "steps": [
+    {
+     "at": "High 100%",
+     "first": 1595,
+     "steady": 1612
+    },
+    {
+     "at": "High 90%",
+     "first": 1368,
+     "steady": 1411
+    },
+    {
+     "at": "High 80%",
+     "first": 1252,
+     "steady": 1124
+    },
+    {
+     "at": "Medium 100%",
+     "first": 1378,
+     "steady": 1149
+    },
+    {
+     "at": "Medium 90%",
+     "first": 933,
+     "steady": 999
+    },
+    {
+     "at": "Medium 80%",
+     "first": 919,
+     "steady": 855
+    },
+    {
+     "at": "Low 100%",
+     "first": 693,
+     "steady": 637
+    }
+   ]
+  },
+  {
+   "exp": "replicator-soup",
+   "steps": [
+    {
+     "at": "High 100%",
+     "first": 1875,
+     "steady": 1912
+    },
+    {
+     "at": "High 90%",
+     "first": 1520,
+     "steady": 1666
+    },
+    {
+     "at": "High 80%",
+     "first": 1649,
+     "steady": 1390
+    },
+    {
+     "at": "Medium 100%",
+     "first": 1611,
+     "steady": 1393
+    },
+    {
+     "at": "Medium 90%",
+     "first": 1293,
+     "steady": 1220
+    },
+    {
+     "at": "Medium 80%",
+     "first": 939,
+     "steady": 979
+    },
+    {
+     "at": "Low 100%",
+     "first": 737,
+     "steady": 601
+    }
+   ]
+  }
+ ]
+}

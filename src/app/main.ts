@@ -1006,7 +1006,7 @@ class App {
           { label: 'v8 High', v7: true, fx: fx8On, auto: false },
           { label: 'v8 Auto', v7: true, fx: fx8On, auto: true },
         ];
-    type Row = { id: string; name: string; fps: number[]; p95: number[]; work: number[]; settled: string; reps: { fps: number; p95: number; work: number }[][]; phases: Record<string, number>[]; settledBy?: Record<string, string> };
+    type Row = { id: string; name: string; fps: number[]; p95: number[]; work: number[]; settled: string; reps: { fps: number; p95: number; work: number }[][]; phases: Record<string, number>[]; settledBy?: Record<string, string>; stepsBy?: Record<string, number[]> };
     const rows: Row[] = [];
     // v8.2 effects benchmark: hold v7's busy-frame resolution drop (EBR) and v8's shedding off, so every run draws the
     // configuration it names; run each configuration twice in a mirrored order (A..E, E..A) so steady warming cancels
@@ -1055,6 +1055,7 @@ class App {
           await sleep(run.auto ? settle * 2 : settle);
           bench.rec = [];
           bench.work = [];
+          const steps0 = this.quality.changeCount;
           // v8.2.2 frame profile: each phase is followed by a GPU sync (readPixels), so its time is that phase's CPU
           // submission plus its GPU work; frames are slower than unprofiled ones, the split is what counts
           await sleep(isWarm ? Math.min(measure, 2000) : measure);
@@ -1070,7 +1071,14 @@ class App {
           row.work[ri] = work.length ? work.reduce((a, b) => a + b, 0) / work.length : 0;
           row.reps[ri].push({ fps: row.fps[ri], p95: row.p95[ri], work: row.work[ri] });
           this.quality.forceScale = undefined;
-          if (run.auto) { row.settled = `${ENGINE_LEVELS[this.quality.level].name}${this.quality.scale < 1 ? ` ${Math.round(this.quality.scale * 100)}%` : ''}`; (row.settledBy ??= {})[run.label] = row.settled; }
+          if (run.auto) {
+            row.settled = `${ENGINE_LEVELS[this.quality.level].name}${this.quality.scale < 1 ? ` ${Math.round(this.quality.scale * 100)}%` : ''}`;
+            // v8.2.11: how many Auto steps fell inside the measured 6 s (each pass), so a descent is not read as steady
+            const n = this.quality.changeCount - steps0;
+            const st = ((row.stepsBy ??= {})[run.label] ??= []);
+            st.push(n);
+            (row.settledBy ??= {})[run.label] = `${row.settled} (steps while measuring ${st.join('+')})`;
+          }
         }
       }
     } finally {

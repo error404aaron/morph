@@ -1,0 +1,87 @@
+[
+ {
+  "name": "S1 v8 Auto: High 80% keeps the canvas and draws into 80% of the scene target",
+  "ok": true,
+  "info": {
+   "a": {
+    "w": 780,
+    "h": 1688,
+    "frac": 1,
+    "sub8": true,
+    "lum": 17620
+   },
+   "c": {
+    "w": 780,
+    "h": 1688,
+    "frac": 0.8,
+    "lum": 17530
+   },
+   "v8": true
+  }
+ },
+ {
+  "name": "S2 v8 Auto: the 80% frame still draws the scene (not black)",
+  "ok": true,
+  "info": {
+   "lum100": 17620,
+   "lum80": 17530
+  }
+ },
+ {
+  "name": "S3 all off (v7) Auto: High 80% resizes the canvas as before",
+  "ok": true,
+  "info": {
+   "a": {
+    "w": 780,
+    "h": 1688,
+    "frac": 1,
+    "sub8": false,
+    "lum": 11555
+   },
+   "c": {
+    "w": 624,
+    "h": 1350,
+    "frac": 1,
+    "lum": 11481
+   },
+   "v8": false
+  }
+ },
+ {
+  "name": "S4 v8 fixed with a forced scale (benchmark half res) still resizes",
+  "ok": true,
+  "info": {
+   "w": 390,
+   "sub8": false,
+   "frac": 1
+  }
+ },
+ {
+  "name": "S5 v8 ladder skips Medium 100% (High 80% -> Medium 90%); v7 ladder unchanged; renderer sets v8 flag",
+  "ok": true,
+  "info": {
+   "v8": [
+    "2:1",
+    "2:2",
+    "1:1",
+    "1:2",
+    "0:0",
+    "0:1"
+   ],
+   "v7": [
+    "2:1",
+    "2:2",
+    "1:0",
+    "1:1",
+    "1:2",
+    "0:0"
+   ],
+   "live": true
+  }
+ },
+ {
+  "name": "S6 no page errors",
+  "ok": true,
+  "info": []
+ }
+]

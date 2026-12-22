@@ -32,6 +32,13 @@ const SCALE_UP_AFTER = 4000;
 const SUSTAINED_MS = 60000; // a level that held this long and then slows is treated as thermal, not a scene spike
 const THERMAL_BLOCK_MS = 120000; // after a thermal drop, stay lower this long before trying to climb back
 const FLAP_WINDOW_MS = 300000; // a level that fails twice within this window is not retried for the rest of it
+// v8.2.11 (cycle 11, v8 effects on only): a resolution step inside a level now reallocates nothing (the renderer draws
+// into part of the level's buffers), so it needs less settling and a shorter wait before the next step
+const SETTLE8_MS = 150;
+const SCALE_COOLDOWN8 = 1000;
+// v8.2.11: a level's 100% step is skipped when it draws the same pixels as the level above at its lowest resolution
+// (Medium at 1.6 = High at 80%), so that step only gave up detail and rebuilt the surface cache (EMU: same cost)
+const SKIP_TOP8 = [false, true, false, false];
 
 export class QualityController {
   level: number;
@@ -50,6 +57,10 @@ export class QualityController {
   private failedAt = new Map<number, number>();
   private bufMs = 0;
   private settleUntil = 0;
+  /** v8.2.11: set each frame by the renderer while any v8 effect is on (cheaper resolution steps, Medium 100% skipped). */
+  v8 = false;
+  /** v8.2.11: changes made (any kind), for the benchmark's steps-while-measuring count. */
+  changeCount = 0;
 
   constructor(start = AUTO_START) {
     this.level = start;
@@ -118,7 +129,8 @@ export class QualityController {
    * is not retried within that window, so the quality does not flap.
    */
   private fineStep(p90: number, now: number, since: number): boolean {
-    if (p90 > SLOW_MS && since > DOWN_COOLDOWN && (this.level > 0 || this.scaleIdx < SCALES.length - 1)) {
+    const cool = this.v8 && this.scaleIdx < SCALES.length - 1 ? SCALE_COOLDOWN8 : DOWN_COOLDOWN;
+    if (p90 > SLOW_MS && since > cool && (this.level > 0 || this.scaleIdx < SCALES.length - 1)) {
       const sustained = since > SUSTAINED_MS;
       const key = this.level * 10 + this.scaleIdx;
       const f = (this.fails.get(key) ?? []).filter((t) => now - t < FLAP_WINDOW_MS);
@@ -127,11 +139,12 @@ export class QualityController {
       this.failedAt.set(key, now);
       if (sustained) { this.thermal = true; this.holdUntil = now + THERMAL_BLOCK_MS; }
       if (this.scaleIdx < SCALES.length - 1) return this.change(this.level, now, p90, this.scaleIdx + 1);
-      return this.change(this.level - 1, now, p90, 0);
+      return this.change(this.level - 1, now, p90, this.v8 && SKIP_TOP8[this.level - 1] ? 1 : 0);
     }
     if (p90 < FAST_MS && since > SCALE_UP_AFTER && now >= this.holdUntil) {
       this.thermal = false;
       let to = this.level, si = this.scaleIdx - 1;
+      if (this.v8 && si === 0 && SKIP_TOP8[to]) si = -1; // Medium 90% climbs straight to High 80% (same pixels as Medium 100%)
       if (si < 0) {
         if (this.level >= AUTO_START || since <= UP_AFTER) return false;
         to = this.level + 1; si = SCALES.length - 1;
@@ -148,12 +161,13 @@ export class QualityController {
   private change(to: number, now: number, p90: number, scaleIdx = 0): boolean {
     const e: { at: number; from: number; to: number; p90: number; scale?: number; thermal?: boolean } = { at: Math.round(now), from: this.level, to, p90: Math.round(p90 * 10) / 10 };
     if (this.fine) { e.scale = SCALES[scaleIdx]; if (this.thermal) e.thermal = true; }
+    this.changeCount++;
     this.changes.push(e);
     this.scaleIdx = this.fine ? scaleIdx : 0;
     if (this.changes.length > 20) this.changes.shift();
     this.level = to;
     this.lastChange = now;
-    this.settleUntil = now + SETTLE_MS;
+    this.settleUntil = now + (this.v8 && to === e.from ? SETTLE8_MS : SETTLE_MS);
     return true;
   }
 
