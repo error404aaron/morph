@@ -302,3 +302,8 @@ Light", 18:05); header confirms Light. First same-run measure of the v8 default 
 - Auto slower than fixed High: on Bridge (v7 24.6 vs 34.3; v8 31.0 vs 45.1) and Fire Lattice (v7 18.2 vs 23.0) the Auto
   run is slower than the fixed High run of the same build, in v7 production too. Auto settled at Medium or High 80% there.
 - Still below 55 FPS in Auto: Bridge 31.0, Fire Lattice 29.8 (both at the 30 FPS step), Replicator Soup 19.5.
+
+## v8.2.11-exp.1 Benchmark v8 effects, Light (OWNER, Dec 22 19:54 UTC)
+Averages: v7 High 19.0, v8 High 27.3, v7 Auto 23.4, v8 Auto 28.8, v8 flat plate 29.7. Whole session about 35% slower than
+18:14 on unchanged v7 code (finding 52). v8 Auto ended at Medium 80% on all six scenes with 2-3 steps in each measured
+pass (finding 54). Raw text: artifacts/v8/device/bench8-v8.2.11-exp.1-light-2026-12-22.txt.

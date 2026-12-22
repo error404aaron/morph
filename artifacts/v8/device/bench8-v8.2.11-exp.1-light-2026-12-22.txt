@@ -1,0 +1,15 @@
+MORPH v8.2.11-exp.1 v8 effects benchmark 2026-12-22 19:54 UTC
+Device: (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148
+Screen 390x844 @3x, sim 1x, 6 s per run
+v8 effects 1839 (Studio lighting 100%, Tone and colour 100%, Soft bloom 100%, Mirror plate 70%, Crystal flashes 100%, Crystal optics 100%, Material models 100%, Bounce light 100%); surface mesh Light
+High columns: fixed High, busy-frame resolution drop and effect shedding held off (cost). Auto columns: as in normal use (auto quality, resolution drop and shedding armed). v8 flat plate is test-only shading. One uncounted warm-up per scene, then each run twice (A..E then E..A). v7 columns draw exactly the v7 frame.
+Per cell: fps ± half the difference of the two runs (p95 frame ms, CPU ms per frame):
+Scene               v7 High              | v8 High              | v7 Auto              | v8 Auto              | v8 flat plate        
+Crystal Garden      22.4±7.6 (52, 10.9)  | 38.6±20.0 (39, 8.0)  | 38.6±21.4 (41, 8.0)  | 30.8±0.8 (39, 8.8)   | 46.5±13.5 (30, 5.8)  
+Self-Healing Bridge 19.9±0.7 (53, 9.5)   | 29.8±0.3 (47, 7.4)   | 24.6±1.5 (53, 8.4)   | 32.7±0.3 (44, 8.0)   | 30.0±0.1 (47, 8.6)   
+Fire Lattice        16.5±0.2 (63, 11.0)  | 29.9±0.1 (35, 7.6)   | 17.9±0.0 (61, 10.9)  | 29.4±0.9 (48, 7.8)   | 30.0±0.0 (35, 7.5)   
+Replicator Soup     12.8±0.0 (81, 22.5)  | 16.0±0.1 (65, 20.5)  | 14.0±0.1 (75, 22.1)  | 18.9±0.2 (59, 19.1)  | 16.4±0.0 (63, 20.7)  
+Avalanche           29.7±0.3 (41, 6.1)   | 33.2±0.3 (46, 5.8)   | 30.3±0.1 (45, 6.1)   | 37.8±0.1 (41, 5.1)   | 37.6±0.1 (46, 5.2)   
+Selection Pressure  12.8±0.5 (81, 19.6)  | 16.4±0.9 (63, 18.1)  | 14.8±0.0 (70, 16.1)  | 23.2±0.3 (55, 12.5)  | 17.8±0.0 (58, 14.4)  
+Average fps: v7 High 19.0, v8 High 27.3, v7 Auto 23.4, v8 Auto 28.8, v8 flat plate 29.7
+Auto settled at: Crystal Garden v7 Medium (steps while measuring 0+2) / v8 Medium 80% (steps while measuring 3+3); Self-Healing Bridge v7 Medium 90% (steps while measuring 2+3) / v8 Medium 80% (steps while measuring 3+3); Fire Lattice v7 Medium (steps while measuring 3+2) / v8 Medium 80% (steps while measuring 3+3); Replicator Soup v7 Medium (steps while measuring 1+2) / v8 Medium 80% (steps while measuring 3+2); Avalanche v7 Medium (steps while measuring 1+2) / v8 Medium 80% (steps while measuring 3+3); Selection Pressure v7 High 80% (steps while measuring 2+1) / v8 Medium 80% (steps while measuring 3+2)

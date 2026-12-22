@@ -285,3 +285,8 @@ Target: Replicator Soup and Selection Pressure, ~17 FPS on Light; device surface
 - v7 proposal only (nothing touches /morph/): the same two ladder changes would apply to production v7's Auto.
 
 - Dec 22 19:30 UTC: v8.2.11-exp.1 live at /morph/v8/ (gh-pages f2ade9f, worker c90c5a39505d) on the owner's "Publish it".
+- Device result (OWNER run, v8.2.11-exp.1, Light, Dec 22 19:54 UTC; findings 52-54): the whole session ran about 35%
+  slower than 18:14 on unchanged v7 code, so only same-run columns are compared. Predictions: P12c (<= 1 Auto step
+  while measuring on 5 of 6 scenes) MISSED: 2-3 steps per pass on all six, ending at Medium 80% (the cycle 11 model had
+  already shown 3 steps in the window). P12d (v8 Auto >= slower v8 High run - 1 FPS) HELD 6/6. P12e (Replicator Soup
+  below 30 FPS in every column) HELD. v8 ahead of v7 in both modes except Crystal Garden Auto (bimodal v7 pair).
