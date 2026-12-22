@@ -961,7 +961,7 @@ class App {
     await this.autosave();
     this.closeSheets();
     const r = this.renderer as EngineRenderer;
-    const saved = { engine: this.engine, playing: this.playing, speedIdx: this.speedIdx, mode: this.quality.mode, v7: r.v7, fx8: r.fx8, mesh: r.forceDensity };
+    const saved = { engine: this.engine, playing: this.playing, speedIdx: this.speedIdx, mode: this.quality.mode, v7: r.v7, fx8: r.fx8, mesh: r.forceDensity, ebrArmed: r.ebrArmed };
     const meshName = r.forceDensity === 1 ? 'Light' : 'Fine';
     // v8: the effects as set in the menu (all four if every one is off, so the comparison still means something)
     const fx8On = r.fx8 || FX8_ALL;
@@ -979,7 +979,7 @@ class App {
     // v8.2.3 "Profile v8 frame": on iOS a 1x1 readPixels does not wait for the GPU, so a per-phase timing measures only
     // CPU submission. Instead, take one part of the frame away at a time and read the frame interval: what it saves is
     // that part's real cost (all eight effects, fixed High, adaptive held off, each run twice, mirrored)
-    const RUNS: { label: string; v7: boolean; fx: number; auto: boolean; scale?: number; skip?: string[]; mesh?: 'fine' | 'light'; dbg?: number }[] = opts.profile
+    const RUNS: { label: string; v7: boolean; fx: number; auto: boolean; scale?: number; skip?: string[]; mesh?: 'fine' | 'light'; dbg?: number; live?: boolean }[] = opts.profile
       ? [
           // v8.2.7 (cycle 9): where the surface time goes on living matter. Light mesh throughout; the middle
           // columns are diagnostics (flat living matter, no cell pattern, flat bare plate), not effects
@@ -992,18 +992,21 @@ class App {
         ]
       : opts.effects
       ? [
-          { label: 'v7', v7: true, fx: 0, auto: false },
-          { label: 'v8 all', v7: true, fx: fx8On, auto: false },
-          { label: 'no materials', v7: true, fx: fx8On & ~FX8.mat, auto: false },
-          { label: 'no bounce', v7: true, fx: fx8On & ~FX8.bounce, auto: false },
-          { label: 'v8 all 50% res', v7: true, fx: fx8On, auto: false, scale: 0.5 },
+          // v8.2.10 milestone check: fixed High (cost, adaptive held off) and Auto as in normal use (auto quality,
+          // busy-frame resolution drop and effect shedding armed), v7 against the v8 default, plus one test-only
+          // column (bare plate shaded flat) for the scenes that sit at the edge of 60 FPS
+          { label: 'v7 High', v7: true, fx: 0, auto: false },
+          { label: 'v8 High', v7: true, fx: fx8On, auto: false },
+          { label: 'v7 Auto', v7: true, fx: 0, auto: true, live: true },
+          { label: 'v8 Auto', v7: true, fx: fx8On, auto: true, live: true },
+          { label: 'v8 flat plate', v7: true, fx: fx8On, auto: false, dbg: 2 },
         ]
       : [
           { label: 'v7 High', v7: true, fx: 0, auto: false },
           { label: 'v8 High', v7: true, fx: fx8On, auto: false },
           { label: 'v8 Auto', v7: true, fx: fx8On, auto: true },
         ];
-    type Row = { id: string; name: string; fps: number[]; p95: number[]; work: number[]; settled: string; reps: { fps: number; p95: number; work: number }[][]; phases: Record<string, number>[] };
+    type Row = { id: string; name: string; fps: number[]; p95: number[]; work: number[]; settled: string; reps: { fps: number; p95: number; work: number }[][]; phases: Record<string, number>[]; settledBy?: Record<string, string> };
     const rows: Row[] = [];
     // v8.2 effects benchmark: hold v7's busy-frame resolution drop (EBR) and v8's shedding off, so every run draws the
     // configuration it names; run each configuration twice in a mirrored order (A..E, E..A) so steady warming cancels
@@ -1044,6 +1047,8 @@ class App {
           this.quality.forceScale = run.scale;
           r.forceDensity = run.mesh ? (run.mesh === 'light' ? 1 : undefined) : saved.mesh;
           r.dbg8 = run.dbg ?? 0;
+          // v8.2.10: an Auto column runs as in normal use (resolution drop and shedding armed, arming from scratch)
+          if (run.live) { for (const k8 of held) r.off7.delete(k8); r.ebrArmed = false; } else for (const k8 of held) r.off7.add(k8);
           skipped = (run.skip ?? []).filter((x) => !r.skip.has(x));
           for (const x of skipped) r.skip.add(x);
           if (run.auto) this.quality.level = 2;
@@ -1065,7 +1070,7 @@ class App {
           row.work[ri] = work.length ? work.reduce((a, b) => a + b, 0) / work.length : 0;
           row.reps[ri].push({ fps: row.fps[ri], p95: row.p95[ri], work: row.work[ri] });
           this.quality.forceScale = undefined;
-          if (run.auto) row.settled = `${ENGINE_LEVELS[this.quality.level].name}${this.quality.scale < 1 ? ` ${Math.round(this.quality.scale * 100)}%` : ''}`;
+          if (run.auto) { row.settled = `${ENGINE_LEVELS[this.quality.level].name}${this.quality.scale < 1 ? ` ${Math.round(this.quality.scale * 100)}%` : ''}`; (row.settledBy ??= {})[run.label] = row.settled; }
         }
       }
     } finally {
@@ -1077,6 +1082,7 @@ class App {
       r.profile = false; r.phaseSum = null;
       for (const x of skipped) r.skip.delete(x);
       for (const k8 of held) r.off7.delete(k8);
+      r.ebrArmed = saved.ebrArmed;
       this.quality.forceScale = undefined;
       this.quality.setMode(saved.mode, performance.now());
       this.playing = saved.playing;
@@ -1123,7 +1129,7 @@ class App {
       const mean = (a: { fps: number; p95: number; work: number }[], k: 'fps' | 'p95' | 'work') => (a.length ? a.reduce((t, v) => t + v[k], 0) / a.length : -1);
       const spread = (a: { fps: number }[]) => (a.length > 1 ? Math.abs(a[0].fps - a[a.length - 1].fps) / 2 : 0);
       for (const x of rows) RUNS.forEach((_, i) => { if (x.reps[i].length) { x.fps[i] = mean(x.reps[i], 'fps'); x.p95[i] = mean(x.reps[i], 'p95'); x.work[i] = mean(x.reps[i], 'work'); } });
-      lines.push(`All runs fixed High; one uncounted warm-up per scene, then each run twice (A..E then E..A); busy-frame resolution drop and effect shedding held off. The v7 column draws exactly the v7 frame.`);
+      lines.push(`High columns: fixed High, busy-frame resolution drop and effect shedding held off (cost). Auto columns: as in normal use (auto quality, resolution drop and shedding armed). v8 flat plate is test-only shading. One uncounted warm-up per scene, then each run twice (A..E then E..A). v7 columns draw exactly the v7 frame.`);
       lines.push('Per cell: fps ± half the difference of the two runs (p95 frame ms, CPU ms per frame):');
       lines.push(`Scene               ${RUNS.map((x) => x.label.padEnd(21)).join('| ')}`);
       const c1 = (v: number) => (v > 0 ? v.toFixed(1) : 'n/a');
@@ -1132,6 +1138,7 @@ class App {
         const avg = (i: number) => done.reduce((a, x) => a + x.fps[i], 0) / done.length;
         lines.push(`Average fps: ${RUNS.map((x, i) => `${x.label} ${avg(i).toFixed(1)}`).join(', ')}`);
       }
+      if (RUNS.some((x) => x.live)) lines.push(`Auto settled at: ${rows.map((x) => `${x.name} ${RUNS.filter((r8) => r8.live).map((r8) => `${r8.label.split(' ')[0]} ${x.settledBy?.[r8.label] ?? 'n/a'}`).join(' / ')}`).join('; ')}`);
       const text = lines.join('\n');
       $('#bench-out').textContent = text;
       this.openSheet('bench-sheet');

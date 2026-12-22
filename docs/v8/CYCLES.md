@@ -246,3 +246,17 @@ Target: Replicator Soup and Selection Pressure, ~17 FPS on Light; device surface
 - Predictions for the owner's Benchmark v8 effects run (written before it): P10a v8 all >= v7 FPS on every scene
   (within 2 FPS where both sit at the 60 FPS cap); P10b wherever v7 reads below 55 FPS on Bridge, Fire Lattice,
   Replicator Soup or Selection Pressure, v8 all is >= 8 ms per frame faster; P10c Selection Pressure v8 all >= 55 FPS.
+
+## Cycle 10: the milestone benchmark in normal use (Dec 22)
+- Device reading (v8.2.9 profile): Crystal Garden's full frame is bimodal (its two runs ~30 and ~60 FPS, shown as
+  45±15): its frame sits right at the 16.7 ms limit, so a run locks at 60 or 30. "Flat plate" (test-only) held it at a
+  steady 60; Fire Lattice (54.8±4.7) is near the same edge. A row split of the plate (own light shader for empty rows)
+  was checked and dropped: every grid row holds wall cells, so no mesh row is plate-only (EMU, all scenes).
+- v8.2.10-exp.1: Benchmark v8 effects now runs v7 High | v8 High (fixed High, adaptive held off: cost) | v7 Auto | v8
+  Auto (as in normal use: auto quality, busy-frame resolution drop and shedding armed from scratch each run) | v8 flat
+  plate (test-only). It prints the quality each Auto run settled at; the session's own arming state is restored.
+  Drawing code unchanged (main.ts only).
+- Checks (EMU): benchmark+profile 9/9, menu 11/11, unit 65/65, Chromium 31/31.
+- Predictions (written before the device run): P11a wherever v7 High < 55 FPS on Bridge, Fire Lattice, Replicator Soup
+  or Selection Pressure, v8 High is >= 8 ms per frame faster; P11b v8 Auto >= v7 Auto - 2 FPS on every scene and
+  >= 55 FPS on at least 5 of 6 scenes; P11c Crystal Garden v8 flat plate >= 55 FPS with spread <= 3.
