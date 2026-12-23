@@ -3,7 +3,7 @@
   "name": "S1 a short sustained run completes and reports every scene for every round, with the level Auto held",
   "ok": true,
   "info": {
-   "text": "MORPH v8.2.15-exp.1 sustained run 2026-12-23 07:44 UTC: completed\nDevice: (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/141.0.7390.0 Safari/537.36\nv8 effects 1839, surface mesh Light; Auto quality as in normal use, running the whole time; sim 1x; each scene 3 s per round, 2 rounds (0.7 min in all)\nScreen kept awake: refused; graphics context lost: 0 time(s)\nPer cell: fps (p95 frame ms, CPU ms per frame) and the quality Auto held at the end of that minute; + marks a sustained-load hold:\nScene               round 1                     | round 2                     \nCrystal Garden      7.8 (250, 41.4) High        | 7.5 (250, 7.7) Low          \nSelf-Healing Bridge 12.0 (83, 52.1) High        | 4.5 (250, 20.5) Low 80%     \nFire Lattice        4.0 (250, 93.8) High 90%    | 4.0 (250, 20.4) Low 80%     \nReplicator Soup     n/a (0, n/a) High 80%       | 4.0 (250, 49.1) Low 80%     \nAvalanche           10.0 (250, 15.0) Medium 90% | 4.6 (250, 13.1) Low 80%     \nSelection Pressure  4.0 (250, 48.8) Medium 80%  | 5.5 (250, 36.0) Low 80%     \nAverage fps by round: 1: 6.3, 2: 5.0\nLast round against the first: -20.5% fps; Auto steps in all: 7"
+   "text": "MORPH v8.2.16-exp.1 sustained run 2026-12-23 09:16 UTC: completed\nDevice: (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/141.0.7390.0 Safari/537.36\nv8 effects 1839, surface mesh Light; Auto quality as in normal use, running the whole time; sim 1x; each scene 3 s per round, 2 rounds (0.7 min in all)\nScreen kept awake: refused; graphics context lost: 0 time(s)\nPer cell: fps (p95 frame ms, CPU ms per frame) and the quality Auto held at the end of that minute; + marks a sustained-load hold:\nScene               round 1                     | round 2                     \nCrystal Garden      n/a (0, n/a) High           | 4.0 (250, 18.7) High 80%    \nSelf-Healing Bridge n/a (0, n/a) High           | n/a (0, n/a) Medium 90%     \nFire Lattice        4.0 (250, 45.7) High        | 4.0 (250, 52.1) Medium 80%  \nReplicator Soup     4.0 (250, 46.7) High 90%    | 4.0 (250, 78.3) Medium 80%  \nAvalanche           4.0 (250, 56.7) High 90%    | 7.3 (250, 22.6) Low         \nSelection Pressure  4.0 (250, 21.0) High 80%    | 4.7 (250, 38.0) Low 90%     \nAverage fps by round: 1: 2.7, 2: 4.0\nLast round against the first: +49.9% fps; Auto steps in all: 6"
   }
  },
  {
@@ -36,14 +36,14 @@
   "name": "S4 Stop ends the run early and says so",
   "ok": true,
   "info": {
-   "head": "MORPH v8.2.15-exp.1 sustained run 2026-12-23 07:45 UTC: stopped early by the Stop button after 2 scene-minutes"
+   "head": "MORPH v8.2.16-exp.1 sustained run 2026-12-23 09:17 UTC: stopped early by the Stop button after 2 scene-minutes"
   }
  },
  {
   "name": "S5 after a reload mid-run, Last sustained run shows the run as not finished, with the minutes it saved",
   "ok": true,
   "info": {
-   "head": "MORPH v8.2.15-exp.1 sustained run 2026-12-23 07:45 UTC: did not finish: the page stopped after 2 of 12 scene-minutes (last saved 07:45 UTC)"
+   "head": "MORPH v8.2.16-exp.1 sustained run 2026-12-23 09:17 UTC: did not finish: the page stopped after 2 of 12 scene-minutes (last saved 09:17 UTC)"
   }
  },
  {

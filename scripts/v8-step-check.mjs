@@ -41,6 +41,12 @@ const lad = await p.evaluate(() => {
   return { v8: run(true), v7: run(false), live: q.v8 };
 });
 check('S5 v8 ladder skips Medium 100% (High 80% -> Medium 90%); v7 ladder unchanged; renderer sets v8 flag', lad.v8.slice(0, 5).join() === '2:1,2:2,1:1,1:2,0:0' && lad.v7.slice(0, 4).join() === '2:1,2:2,1:0,1:1' && lad.live === true, lad);
+const fr = await p.evaluate(() => {
+  const m = window.__morph, r = m.renderer, q = m.quality; m.setQuality('auto');
+  const go = (fx) => { r.fx8 = fx; r.draw(m.engine.world, 500000, 16.7); const n0 = q.scenes8; q.thermal = true; m.loadExperiment('fire-lattice', 1); r.draw(m.engine.world, 500020, 16.7); r.draw(m.engine.world, 500040, 16.7); return { fired: q.scenes8 - n0, thermal: q.thermal }; };
+  const v8 = go(1839); const v7 = go(0); r.fx8 = 1839; q.thermal = false; return { v8, v7 };
+});
+check('S7 v8 Auto restarts its heat rule on a scene change (hold lifted); all off (v7) keeps the old behaviour', fr.v8.fired === 1 && fr.v8.thermal === false && fr.v7.fired === 0 && fr.v7.thermal === true, fr);
 check('S6 no page errors', errs.length === 0, errs);
 writeFileSync('artifacts/v8/step-check.json', JSON.stringify(res, null, 1));
 console.log(`step check: ${res.filter((x) => x.ok).length}/${res.length} passed`);

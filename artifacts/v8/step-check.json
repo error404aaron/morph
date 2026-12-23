@@ -80,6 +80,20 @@
   }
  },
  {
+  "name": "S7 v8 Auto restarts its heat rule on a scene change (hold lifted); all off (v7) keeps the old behaviour",
+  "ok": true,
+  "info": {
+   "v8": {
+    "fired": 1,
+    "thermal": false
+   },
+   "v7": {
+    "fired": 0,
+    "thermal": true
+   }
+  }
+ },
+ {
   "name": "S6 no page errors",
   "ok": true,
   "info": []

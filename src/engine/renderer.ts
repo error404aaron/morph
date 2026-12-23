@@ -927,6 +927,8 @@ export class EngineRenderer implements WorldRenderer {
     if (jumped) { this.shards.clear(); this.sparks.clear(); } else this.spawnEvents(w);
     if (this.quality.fine !== this.v7) { this.quality.fine = this.v7; this.quality.scaleIdx = 0; }
     this.quality.v8 = this.v7 && this.fx8 !== 0 && !this.off7.has('ng8');
+    // v8.2.16: a new scene (or any jump of the world) starts Auto's history fresh; off7 'fresh8' keeps the old way
+    if (jumped && !this.off7.has('fresh8')) this.quality.sceneChanged(performance.now());
     if (this.physOn !== this.dynBuilt || this.v7 !== this.v7Built || (this.v7 && !this.off7.has('shader')) !== this.v7Shader || this.fx8 !== this.fx8Built) this.buildPrograms();
     if (this.fx8 & FX8.env) this.bakeEnv8();
     if (this.physOn) {

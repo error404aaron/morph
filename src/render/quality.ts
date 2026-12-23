@@ -81,6 +81,26 @@ export class QualityController {
     else this.level = Math.min(this.level, AUTO_START);
   }
 
+  /**
+   * v8.2.16 (cycle 15, v8 effects on only): a new scene restarts the sustained-load (heat) rule. A heat hold set on the
+   * previous scene is lifted and the "held 60 s and then slowed, so it is heat" timer counts from the scene change, so a
+   * heavier scene is not read as heat; the frames around the change are not measured. The retry limits (levels that
+   * failed recently) are kept: the cycle 15 model showed that clearing them more than doubles Auto's steps. The level
+   * itself stays, so a real slowdown on the new scene still steps down at once.
+   */
+  sceneChanged(now: number): void {
+    if (!this.v8 || this.mode !== 'auto') return;
+    this.thermal = false;
+    this.holdUntil = 0;
+    this.lastChange = now;
+    this.buf = [];
+    this.bufMs = 0;
+    this.settleUntil = now + SETTLE_MS;
+    this.scenes8++;
+  }
+  /** v8.2.16: scene changes that restarted the heat rule (tests). */
+  scenes8 = 0;
+
   /** Render-resolution factor for the current level (1 unless fine mode stepped it down). */
   get scale(): number {
     return this.fine ? (this.forceScale ?? SCALES[this.scaleIdx]) : 1;

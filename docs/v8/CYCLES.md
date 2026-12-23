@@ -377,3 +377,15 @@ Target: Replicator Soup and Selection Pressure, ~17 FPS on Light; device surface
   P16a (completes, no reload or context loss) HELD; P16b (round 5 within 10% of round 1) HELD (+0.2%); P16c (round 5
   at most one level below round 1 on >= 4 of 6) HELD 5/6 (Bridge High 80% -> Low), but round 1 already ended at Low on
   four scenes, so P16c says little about heat.
+
+## Cycle 15: Auto across scene changes (Dec 23)
+- Owner: "Start cycle 15" (v8 only: Auto starts each scene fresh; model first, then one device run).
+- Predictions (written before modelling): P17a (MODEL) fresh-start Auto makes >= 30% fewer steps and ends more
+  scene-minutes at High; P17b (EMU) all off = v7 unchanged and v7 Auto's ladder unchanged; P17c (device) <= 50 Auto steps
+  in 30 minutes, round averages >= 58 FPS; P17d (device) no heat hold on a scene's first minute.
+- Model (finding 65): P17a MISSED. Full fresh start: 41 -> 81 steps (no heat), 55 -> 127 (heat), High minutes 3 -> 4.
+  Lite (restart only the heat rule and lift its hold; keep the retry limits): same steps and levels, 4 -> 0 heat holds.
+  With heat the model falls to Low like the phone did, so the sustained run's Low levels look like a real response.
+- v8.2.16-exp.1 (branch only, not published): the lite version (quality.sceneChanged, called on a scene change while a
+  v8 effect is on; off7 'fresh8' restores the old way). P17b: step check 7/7 (new S7: heat hold lifted on a v8 scene
+  change, unchanged with all off), unit 65/65, benchmark 11/11, sustain 6/6.
