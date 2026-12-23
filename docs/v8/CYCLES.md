@@ -307,3 +307,5 @@ Target: Replicator Soup and Selection Pressure, ~17 FPS on Light; device surface
     reloads into it (session autosaved and resumed); says "Already on the latest build" or, offline, that it could not
     check. Touches only the v8 page's worker and cache family (morph-v8-).
 - Checks (EMU): all off = v7 24/24, unit 65/65, menu 11/11, benchmark 10/10 (new: settle reported; emulated frames never settle in 20 s, so the cap path is what runs), step 6/6, update 8/8 (new), Chromium 31/31, WebKit 15/15, coexist 13/13.
+
+- Dec 23 ~05:06 UTC: v8.2.12-exp.1 live at /morph/v8/ (gh-pages 2215806, worker 3db2c8e9661b) on the owner's "Publish it".
