@@ -23,6 +23,36 @@ const MAX_STEPS_PER_FRAME = 16;
 // v8.2.12: benchmark Auto runs measure once Auto has held one level this long (or after the cap)
 const AUTO_HOLD_MS = 3000;
 const AUTO_CAP_MS = 20000;
+// v8.2.15: where the sustained run keeps its progress (one run, overwritten by the next)
+const SUSTAIN_KEY = 'morph.v8.sustain';
+type SustainRun = { v: string; started: string; done: boolean; stopped: boolean; rounds: number; perSceneMs: number; fx: number; mesh: string; ua: string; wake: string; lost: number; saved: string; cells: { round: number; id: string; name: string; fps: number; p95: number; work: number; level: string; steps: number; hold: boolean; hidden: boolean }[] };
+function sustainedText(run: SustainRun, minutes?: number): string {
+  const f1 = (v: number) => (v > 0 ? v.toFixed(1) : 'n/a');
+  const names = [...new Set(run.cells.map((c) => c.name))];
+  const maxRound = run.cells.reduce((m, c) => Math.max(m, c.round), 0);
+  const state = run.done ? 'completed' : run.stopped ? `stopped early by the Stop button after ${run.cells.length} scene-minutes` : `did not finish: the page stopped after ${run.cells.length} of ${run.rounds * Math.max(names.length, 6)} scene-minutes (last saved ${run.saved.slice(11, 16)} UTC)`;
+  const lines = [
+    `MORPH v${run.v} sustained run ${run.started.slice(0, 16).replace('T', ' ')} UTC: ${state}`,
+    `Device: ${run.ua.replace(/^Mozilla\/5\.0 /, '').slice(0, 110)}`,
+    `v8 effects ${run.fx}, surface mesh ${run.mesh}; Auto quality as in normal use, running the whole time; sim 1x; each scene ${Math.round(run.perSceneMs / 1000)} s per round, ${run.rounds} rounds${minutes !== undefined ? ` (${minutes.toFixed(1)} min in all)` : ''}`,
+    `Screen kept awake: ${run.wake}; graphics context lost: ${run.lost} time(s)${run.cells.some((c) => c.hidden) ? '; the page was hidden during at least one scene (marked *)' : ''}`,
+    'Per cell: fps (p95 frame ms, CPU ms per frame) and the quality Auto held at the end of that minute; + marks a sustained-load hold:',
+    `Scene               ${Array.from({ length: maxRound }, (_, i) => `round ${i + 1}`.padEnd(28)).join('| ')}`,
+  ];
+  for (const n of names) {
+    lines.push(`${n.padEnd(19)} ${Array.from({ length: maxRound }, (_, i) => {
+      const c = run.cells.find((x) => x.name === n && x.round === i + 1);
+      return (c ? `${f1(c.fps)} (${Math.round(c.p95)}, ${f1(c.work)}) ${c.level}${c.hold ? '+' : ''}${c.hidden ? '*' : ''}` : '-').padEnd(28);
+    }).join('| ')}`);
+  }
+  const avg = (k: number) => { const cs = run.cells.filter((c) => c.round === k && !c.hidden); return cs.length ? cs.reduce((a, c) => a + c.fps, 0) / cs.length : 0; };
+  lines.push(`Average fps by round: ${Array.from({ length: maxRound }, (_, i) => `${i + 1}: ${f1(avg(i + 1))}`).join(', ')}`);
+  if (maxRound >= 2) {
+    const a = avg(1), b = avg(maxRound);
+    if (a > 0 && b > 0) lines.push(`Last round against the first: ${b >= a ? '+' : ''}${(((b - a) / a) * 100).toFixed(1)}% fps; Auto steps in all: ${run.cells.reduce((t, c) => t + c.steps, 0)}`);
+  }
+  return lines.join('\n');
+}
 const PINCH_GRACE_MS = 70; // a second finger landing within this window turns a touch into a pinch
 const SPEEDS = [0.25, 0.5, 1, 2, 4];
 const DRAW_MATS = [M.FEED, M.CRYSTAL, M.MESH, M.REPLICATOR, M.WALL, M.HEATER];
@@ -452,6 +482,7 @@ class App {
       <div class="btn-row"><button class="btn" id="bench8-btn">Benchmark v8 effects</button></div>
       <div class="btn-row"><button class="btn" id="prof8-btn">Profile v8 frame</button></div>
       <div class="btn-row"><button class="btn" id="soup8-btn">Profile Replicator Soup</button></div>
+      <div class="btn-row"><button class="btn" id="sus8-btn">Sustained run (30 min)</button><button class="btn" id="sus8-last">Last sustained run</button></div>
       <p class="muted" id="about"></p>
       <div class="btn-row"><button class="btn" id="upd-btn">Update to latest build</button></div>
     </div>`);
@@ -524,6 +555,8 @@ class App {
     $('#upd-btn', sheet).addEventListener('click', () => void this.updateBuild());
     $('#prof8-btn', sheet).addEventListener('click', () => void this.runBenchmark({ profile: true, settle: 1000, measure: 4000 }));
     $('#soup8-btn', sheet).addEventListener('click', () => void this.runBenchmark({ profile: true, soup: true, scenes: ['replicator-soup'], settle: 1000, measure: 6000 }));
+    $('#sus8-btn', sheet).addEventListener('click', () => void this.runSustained());
+    $('#sus8-last', sheet).addEventListener('click', () => this.showLastSustained());
     $('#reseed-btn', sheet).addEventListener('click', () => {
       this.loadExperiment(this.engine.experimentId, (Date.now() % 1_000_000) + 2);
       this.closeSheets();
@@ -590,6 +623,7 @@ class App {
     ($('#bench8-btn') as HTMLButtonElement).disabled = kind !== 'engine';
     ($('#prof8-btn') as HTMLButtonElement).disabled = kind !== 'engine';
     ($('#soup8-btn') as HTMLButtonElement).disabled = kind !== 'engine';
+    ($('#sus8-btn') as HTMLButtonElement).disabled = kind !== 'engine';
     const gl = kind !== 'classic';
     const active = kind === 'engine' ? 'engine' : kind === 'living' ? 'living' : kind === 'gl' ? 'enhanced' : 'classic';
     document.querySelectorAll<HTMLElement>('#rend [data-r]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.r === active)));
@@ -600,6 +634,122 @@ class App {
     $('#gfx-note').textContent = this.rendererNote || (gl ? `${kind === 'engine' ? 'MORPH Engine (3D)' : kind === 'living' ? 'Living matter (v3)' : 'WebGL 2 (v2)'} · ${(kind === 'engine' ? ENGINE_LEVELS : kind === 'living' ? V3_LEVELS : LEVELS)[this.quality.level].name}${kind === 'engine' && this.quality.scale < 1 ? ` ${Math.round(this.quality.scale * 100)}%` : ''}${this.quality.mode === 'auto' ? ' (auto)' : ''}${this.quality.thermal ? ' · sustained-load hold' : ''}` : 'Canvas 2D (v1 look)');
     const sw = 'serviceWorker' in navigator ? (navigator.serviceWorker.controller ? 'Available offline.' : 'Offline cache not active yet.') : 'Offline mode not supported here.';
     $('#about').textContent = `v${__APP_VERSION__} · seed ${this.engine.seed} · ${sw}`;
+  }
+
+  /**
+   * v8.2.15: "Sustained run (30 min)" (owner ask: the roadmap's 30-minute sustained workload). v8 as in normal use:
+   * the effects and mesh as set, Auto quality running the whole time across scenes (resolution drop and shedding
+   * armed), simulation at 1x. Each scene plays for one minute, all six in turn, five rounds; every scene-minute records
+   * FPS, p95 frame ms, CPU ms, the quality Auto held at its end, Auto steps and any sustained-load hold. Progress is
+   * saved after every scene-minute, so if Safari stops or reloads the page the run up to that minute can still be read
+   * (Last sustained run). The screen is kept awake where the browser allows it.
+   */
+  async runSustained(opts: { rounds?: number; perSceneMs?: number } = {}): Promise<string> {
+    if (this.bench || this.renderer.kind !== 'engine' || this.replay) return '';
+    const rounds = opts.rounds ?? 5, per = opts.perSceneMs ?? 60000;
+    await this.autosave();
+    this.closeSheets();
+    const r = this.renderer as EngineRenderer;
+    const saved = { engine: this.engine, playing: this.playing, speedIdx: this.speedIdx, mode: this.quality.mode };
+    const bench: { rec: number[] | null; work: number[] | null; stop: boolean } = (this.bench = { rec: null, work: null, stop: false });
+    const ov = $('#bench-ov');
+    const title = ov.querySelector('p');
+    const oldTitle = title?.textContent ?? '';
+    if (title) title.textContent = 'Sustained run';
+    ov.classList.add('on');
+    $('#bench-stop').onclick = () => { bench.stop = true; };
+    const sleep = (ms: number) => new Promise<void>((res) => setTimeout(res, ms));
+    // keep the screen awake (iOS 16.4+ Safari); re-request after the page comes back
+    let lock: { release(): Promise<void> } | null = null;
+    let wake = 'not supported';
+    const wl = (navigator as unknown as { wakeLock?: { request(t: 'screen'): Promise<{ release(): Promise<void> }> } }).wakeLock;
+    const getLock = async () => { if (!wl) return; try { lock = await wl.request('screen'); wake = 'on'; } catch { wake = 'refused'; } };
+    await getLock();
+    let hiddenMs = 0, hiddenAt = 0, lost = 0;
+    const onVis = () => {
+      if (document.visibilityState === 'hidden') hiddenAt = performance.now();
+      else { if (hiddenAt) hiddenMs += performance.now() - hiddenAt; hiddenAt = 0; void getLock(); }
+    };
+    const onLost = () => { lost++; };
+    document.addEventListener('visibilitychange', onVis);
+    r.canvas.addEventListener('webglcontextlost', onLost);
+    type Cell = { round: number; id: string; name: string; fps: number; p95: number; work: number; level: string; steps: number; hold: boolean; hidden: boolean };
+    const run = { v: __APP_VERSION__, started: new Date().toISOString(), done: false, stopped: false, rounds, perSceneMs: per, fx: r.fx8, mesh: r.forceDensity === 1 ? 'Light' : 'Fine', ua: navigator.userAgent, wake, lost: 0, cells: [] as Cell[], saved: '' };
+    const store = () => { run.saved = new Date().toISOString(); run.wake = wake; run.lost = lost; try { localStorage.setItem(SUSTAIN_KEY, JSON.stringify(run)); } catch { /* storage full or blocked: the run still reports at the end */ } };
+    store();
+    this.quality.setMode('auto', performance.now());
+    const t0 = performance.now();
+    try {
+      outer: for (let round = 1; round <= rounds; round++) {
+        for (const ex of EXPERIMENTS) {
+          if (bench.stop) break outer;
+          const left = Math.ceil(((rounds - round) * EXPERIMENTS.length + EXPERIMENTS.length - EXPERIMENTS.indexOf(ex)) * per / 60000);
+          $('#bench-msg').textContent = `Round ${round}/${rounds} · ${ex.name} · about ${left} min left`;
+          this.engine = new Engine(ex.id, 1);
+          for (let i = 0; i < 300; i++) this.engine.tick();
+          r.snap();
+          this.renderer.view.camera.reset(true);
+          this.acc = 0;
+          this.playing = true;
+          this.speedIdx = SPEEDS.indexOf(1);
+          const steps0 = this.quality.changeCount, hid0 = hiddenMs;
+          await sleep(1000); // scene load and first frames are not part of the minute
+          bench.rec = []; bench.work = [];
+          const end = performance.now() + per - 1000;
+          while (performance.now() < end && !bench.stop) await sleep(250);
+          const rec = bench.rec.slice(1), work = bench.work.slice(1);
+          bench.rec = bench.work = null;
+          const sum = rec.reduce((a, b) => a + b, 0), sorted = rec.slice().sort((a, b) => a - b);
+          run.cells.push({
+            round, id: ex.id, name: ex.name,
+            fps: rec.length ? (rec.length * 1000) / sum : 0,
+            p95: sorted[Math.floor(sorted.length * 0.95)] ?? 0,
+            work: work.length ? work.reduce((a, b) => a + b, 0) / work.length : 0,
+            level: `${ENGINE_LEVELS[this.quality.level].name}${this.quality.scale < 1 ? ` ${Math.round(this.quality.scale * 100)}%` : ''}`,
+            steps: this.quality.changeCount - steps0,
+            hold: this.quality.thermal,
+            hidden: hiddenMs > hid0 || !!hiddenAt,
+          });
+          store();
+        }
+      }
+      run.done = !bench.stop;
+      run.stopped = bench.stop;
+      store();
+    } finally {
+      document.removeEventListener('visibilitychange', onVis);
+      r.canvas.removeEventListener('webglcontextlost', onLost);
+      if (lock) void (lock as { release(): Promise<void> }).release().catch(() => undefined);
+      this.engine = saved.engine;
+      this.quality.setMode(saved.mode, performance.now());
+      this.playing = saved.playing;
+      this.speedIdx = saved.speedIdx;
+      r.snap();
+      this.renderer.view.camera.reset(true);
+      this.acc = 0;
+      this.bench = null;
+      if (title) title.textContent = oldTitle;
+      ov.classList.remove('on');
+      this.syncControls();
+      this.syncMenu();
+    }
+    const text = sustainedText(run, (performance.now() - t0) / 60000);
+    $('#bench-out').textContent = text;
+    this.openSheet('bench-sheet');
+    return text;
+  }
+
+  /** v8.2.15: the last sustained run's results, complete or as far as it got (also after Safari stopped the page). */
+  showLastSustained(): string {
+    let text = 'No sustained run has been saved on this device yet.';
+    try {
+      const raw = localStorage.getItem(SUSTAIN_KEY);
+      if (raw) text = sustainedText(JSON.parse(raw));
+    } catch { text = 'The saved sustained run could not be read.'; }
+    this.closeSheets();
+    $('#bench-out').textContent = text;
+    this.openSheet('bench-sheet');
+    return text;
   }
 
   /**

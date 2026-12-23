@@ -353,3 +353,20 @@ Target: Replicator Soup and Selection Pressure, ~17 FPS on Light; device surface
   run lock at about 30, half res included. P15a held trivially; P15b untestable; P15c and P15d held. Conclusion: Soup
   at fixed High sits just under the 60 Hz edge in a fresh session; its 60/30 flips are chance lock-in, not one costly
   part, and frame-interval ablation cannot rank costs below the cap on this phone. No Soup fix is indicated.
+
+## Cycle 14: 30-minute sustained run (Dec 23)
+- Owner: "Start the 30-min run" (Soup closed: no single part identifiable, findings 61-62). Roadmap acceptance target:
+  stable 30-minute intensive workload, no Safari termination, no unacceptable thermal degradation.
+- Predictions (written before building): P16a (device) the run completes 30 minutes with no reload, Safari termination
+  or graphics context loss; P16b (device) average v8 Auto FPS in round 5 is within 10% of round 1; P16c (device)
+  Auto's level in round 5 is at most one step below round 1 on >= 4 of 6 scenes; P16d (EMU) a short run produces the
+  report, saves progress each scene, and a reload mid-run shows it as not finished.
+- v8.2.15-exp.1: Menu > Run > "Sustained run (30 min)": v8 as in normal use (effects and mesh as set, Auto running the
+  whole time across scenes, resolution drop and shedding armed, sim 1x), each scene 1 minute, six scenes, five rounds;
+  per scene-minute FPS, p95, CPU ms, Auto's level, Auto steps, sustained-load hold, hidden time; screen wake lock;
+  context-loss count; progress saved to the device after every scene-minute; "Last sustained run" shows the last run,
+  complete or as far as it got. Drawing unchanged.
+- Checks (EMU): sustain check 6/6 (new; P16d held), unit 65/65, menu 11/11, benchmark 11/11, step 6/6, Chromium 31/31,
+  WebKit 15/15, coexist 13/13. All off = v7: 23/24 by first capture; the one mismatch (Replicator Soup Low) rechecked
+  to 0 differing channels, and a targeted rerun matched (also seen once between two v8 builds on Soup Ultra), so it is a
+  capture flake; renderer code is unchanged since v8.2.14 (only the app menu and run code changed).
