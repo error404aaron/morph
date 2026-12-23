@@ -451,6 +451,7 @@ class App {
       <div class="btn-row"><button class="btn" id="reseed-btn">New random seed</button><button class="btn" id="bench-btn">Benchmark</button></div>
       <div class="btn-row"><button class="btn" id="bench8-btn">Benchmark v8 effects</button></div>
       <div class="btn-row"><button class="btn" id="prof8-btn">Profile v8 frame</button></div>
+      <div class="btn-row"><button class="btn" id="soup8-btn">Profile Replicator Soup</button></div>
       <p class="muted" id="about"></p>
       <div class="btn-row"><button class="btn" id="upd-btn">Update to latest build</button></div>
     </div>`);
@@ -522,6 +523,7 @@ class App {
     $('#bench8-btn', sheet).addEventListener('click', () => void this.runBenchmark({ effects: true }));
     $('#upd-btn', sheet).addEventListener('click', () => void this.updateBuild());
     $('#prof8-btn', sheet).addEventListener('click', () => void this.runBenchmark({ profile: true, settle: 1000, measure: 4000 }));
+    $('#soup8-btn', sheet).addEventListener('click', () => void this.runBenchmark({ profile: true, soup: true, scenes: ['replicator-soup'], settle: 1000, measure: 6000 }));
     $('#reseed-btn', sheet).addEventListener('click', () => {
       this.loadExperiment(this.engine.experimentId, (Date.now() % 1_000_000) + 2);
       this.closeSheets();
@@ -587,6 +589,7 @@ class App {
     ($('#bench-btn') as HTMLButtonElement).disabled = kind !== 'engine';
     ($('#bench8-btn') as HTMLButtonElement).disabled = kind !== 'engine';
     ($('#prof8-btn') as HTMLButtonElement).disabled = kind !== 'engine';
+    ($('#soup8-btn') as HTMLButtonElement).disabled = kind !== 'engine';
     const gl = kind !== 'classic';
     const active = kind === 'engine' ? 'engine' : kind === 'living' ? 'living' : kind === 'gl' ? 'enhanced' : 'classic';
     document.querySelectorAll<HTMLElement>('#rend [data-r]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.r === active)));
@@ -999,7 +1002,7 @@ class App {
    * the sim plays at 1x. The
    * person's own session is put aside and restored afterwards; autosave is held while it runs.
    */
-  async runBenchmark(opts: { settle?: number; measure?: number; scenes?: string[]; effects?: boolean; profile?: boolean } = {}): Promise<string> {
+  async runBenchmark(opts: { settle?: number; measure?: number; scenes?: string[]; effects?: boolean; profile?: boolean; soup?: boolean } = {}): Promise<string> {
     if (this.bench || this.renderer.kind !== 'engine' || this.replay) return '';
     const settle = opts.settle ?? 1500, measure = opts.measure ?? 6000;
     const scenes = EXPERIMENTS.filter((e) => !opts.scenes || opts.scenes.includes(e.id));
@@ -1024,7 +1027,19 @@ class App {
     // v8.2.3 "Profile v8 frame": on iOS a 1x1 readPixels does not wait for the GPU, so a per-phase timing measures only
     // CPU submission. Instead, take one part of the frame away at a time and read the frame interval: what it saves is
     // that part's real cost (all eight effects, fixed High, adaptive held off, each run twice, mirrored)
-    const RUNS: { label: string; v7: boolean; fx: number; auto: boolean; scale?: number; skip?: string[]; mesh?: 'fine' | 'light'; dbg?: number; live?: boolean }[] = opts.profile
+    const RUNS: { label: string; v7: boolean; fx: number; auto: boolean; scale?: number; skip?: string[]; mesh?: 'fine' | 'light'; dbg?: number; live?: boolean; paused?: boolean }[] = opts.soup
+      ? [
+          // v8.2.13 (cycle 13): where Replicator Soup's frame goes. All eight effects, fixed High, Light mesh; each test
+          // column takes one part away: the surface cache redraw (cache kept as it is), then the simulation as well (no
+          // ticks, so nothing changes or uploads; the cache is held too, because the membrane's breathing alone redraws
+          // its tiles every frame), three quarters of the pixels, the surface
+          { label: 'full frame', v7: true, fx: fx8On, auto: false, mesh: 'light' },
+          { label: 'no cache redraw', v7: true, fx: fx8On, auto: false, mesh: 'light', skip: ['cache'] },
+          { label: 'no sim, no cache', v7: true, fx: fx8On, auto: false, mesh: 'light', paused: true, skip: ['cache'] },
+          { label: 'half res', v7: true, fx: fx8On, auto: false, mesh: 'light', scale: 0.5 },
+          { label: 'no surface', v7: true, fx: fx8On, auto: false, mesh: 'light', skip: ['surface'] },
+        ]
+      : opts.profile
       ? [
           // v8.2.7 (cycle 9): where the surface time goes on living matter. Light mesh throughout; the middle
           // columns are diagnostics (flat living matter, no cell pattern, flat bare plate), not effects
@@ -1086,7 +1101,7 @@ class App {
           r.snap();
           this.renderer.view.camera.reset(true);
           this.acc = 0;
-          this.playing = true;
+          this.playing = !run.paused;
           this.speedIdx = SPEEDS.indexOf(1);
           this.quality.setMode(run.auto ? 'auto' : 2, performance.now());
           this.quality.forceScale = run.scale;
@@ -1181,7 +1196,10 @@ class App {
       const spread = (a: { fps: number }[]) => (a.length > 1 ? Math.abs(a[0].fps - a[a.length - 1].fps) / 2 : 0);
       for (const x of rows) RUNS.forEach((_, i) => { if (x.reps[i].length) { x.fps[i] = mean(x.reps[i], 'fps'); x.p95[i] = mean(x.reps[i], 'p95'); x.work[i] = mean(x.reps[i], 'work'); } });
       lines.push('All eight effects, fixed High, busy-frame resolution drop and effect shedding held off; one uncounted warm-up per scene, then each run twice (mirrored).');
-      lines.push('Each column simplifies or removes one part of the frame (flat living, no cell pattern and flat plate are test-only shading; half res draws a quarter of the pixels). Per cell: fps ± half the difference of the two runs (CPU ms per frame);');
+      if (opts.soup) lines[0] = lines[0].replace(' frame profile ', ' Replicator Soup profile ');
+      lines.push(opts.soup
+        ? 'Each column takes one part away (no cache redraw keeps the surface cache as it is; no sim, no cache also runs no simulation ticks, so nothing changes or uploads; half res draws a quarter of the pixels; no surface skips the matter surface). Per cell: fps ± half the difference of the two runs (CPU ms per frame);'
+        : 'Each column simplifies or removes one part of the frame (flat living, no cell pattern and flat plate are test-only shading; half res draws a quarter of the pixels). Per cell: fps ± half the difference of the two runs (CPU ms per frame);');
       lines.push('below each scene, the ms per frame that taking the part away saved (its cost):');
       lines.push(`Scene               ${RUNS.map((x) => x.label.padEnd(17)).join('| ')}`);
       const c1 = (v: number) => (v > 0 ? v.toFixed(1) : 'n/a');

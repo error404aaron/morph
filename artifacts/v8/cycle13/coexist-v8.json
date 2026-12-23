@@ -1,0 +1,148 @@
+[
+ {
+  "name": "before: four addresses installed",
+  "pass": true,
+  "v": [
+   "morph-main-8943ffb492a4",
+   "morph-v7ebr-8943ffb492a4",
+   "morph-v7-a8a3eb627fc6",
+   "morph-v6-7bf7dd611064"
+  ]
+ },
+ {
+  "name": "V1 /morph/v8/ opens v8.2.13-exp.1 under its own worker, v8 effects on",
+  "pass": true,
+  "v": {
+   "path": "/morph/v8/",
+   "engine": "v7",
+   "overlay": false,
+   "ver": "v8.2.13-exp.1",
+   "ctl": "/morph/v8/sw.js",
+   "fx": 1839
+  }
+ },
+ {
+  "name": "V2 a separate cache family and registration; the other caches untouched",
+  "pass": true,
+  "v": {
+   "k": [
+    "morph-main-8943ffb492a4",
+    "morph-v7ebr-8943ffb492a4",
+    "morph-v7-a8a3eb627fc6",
+    "morph-v6-7bf7dd611064",
+    "morph-v8-b0750fc5810c"
+   ],
+   "r": [
+    "/morph/",
+    "/morph/v6/",
+    "/morph/v7-ebr/",
+    "/morph/v7/",
+    "/morph/v8/"
+   ]
+  }
+ },
+ {
+  "name": "V3 /morph/ still v7.0.4-exp.2, no v8 effects",
+  "pass": true,
+  "v": {
+   "path": "/morph/",
+   "engine": "v7",
+   "overlay": false,
+   "ver": "v7.0.4-exp.2",
+   "ctl": "/morph/sw.js"
+  }
+ },
+ {
+  "name": "V4 /morph/v7-ebr/ still v7.0.4-exp.2, no v8 effects",
+  "pass": true,
+  "v": {
+   "path": "/morph/v7-ebr/",
+   "engine": "v7",
+   "overlay": false,
+   "ver": "v7.0.4-exp.2",
+   "ctl": "/morph/v7-ebr/sw.js"
+  }
+ },
+ {
+  "name": "V5 /morph/v7/ still v7.0.0-rc.1, no v8 effects",
+  "pass": true,
+  "v": {
+   "path": "/morph/v7/",
+   "engine": "v7",
+   "overlay": false,
+   "ver": "v7.0.0-rc.1",
+   "ctl": "/morph/v7/sw.js"
+  }
+ },
+ {
+  "name": "V6 /morph/v6/ still v6, no v8 effects",
+  "pass": true,
+  "v": {
+   "path": "/morph/v6/",
+   "engine": "v6",
+   "overlay": false,
+   "ver": "v6.0.0-rc.1",
+   "ctl": "/morph/v6/sw.js"
+  }
+ },
+ {
+  "name": "V7 /morph/v8/ opens offline",
+  "pass": true,
+  "v": {
+   "path": "/morph/v8/",
+   "engine": "v7",
+   "overlay": false,
+   "ver": "v8.2.13-exp.1",
+   "ctl": "/morph/v8/sw.js"
+  }
+ },
+ {
+  "name": "V8 /morph/ opens offline",
+  "pass": true,
+  "v": {
+   "path": "/morph/",
+   "engine": "v7",
+   "overlay": false,
+   "ver": "v7.0.4-exp.2",
+   "ctl": "/morph/sw.js"
+  }
+ },
+ {
+  "name": "V9 /morph/v7-ebr/ opens offline",
+  "pass": true,
+  "v": {
+   "path": "/morph/v7-ebr/",
+   "engine": "v7",
+   "overlay": false,
+   "ver": "v7.0.4-exp.2",
+   "ctl": "/morph/v7-ebr/sw.js"
+  }
+ },
+ {
+  "name": "V10 /morph/v7/ opens offline",
+  "pass": true,
+  "v": {
+   "path": "/morph/v7/",
+   "engine": "v7",
+   "overlay": false,
+   "ver": "v7.0.0-rc.1",
+   "ctl": "/morph/v7/sw.js"
+  }
+ },
+ {
+  "name": "V11 /morph/v6/ opens offline",
+  "pass": true,
+  "v": {
+   "path": "/morph/v6/",
+   "engine": "v6",
+   "overlay": false,
+   "ver": "v6.0.0-rc.1",
+   "ctl": "/morph/v6/sw.js"
+  }
+ },
+ {
+  "name": "E16 no page errors",
+  "pass": true,
+  "v": 0
+ }
+]

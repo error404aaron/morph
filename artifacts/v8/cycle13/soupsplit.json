@@ -1,0 +1,38 @@
+{
+ "note": "SwiftShader, ms per draw+readback after one sim tick (paused: no tick); relative only",
+ "out": {
+  "replicator-soup": {
+   "simMs": 0.6,
+   "tiles": 54,
+   "ms": {
+    "full": 1191,
+    "noCache": 1039,
+    "half": 564,
+    "noSurf": 408,
+    "paused": 1186
+   }
+  },
+  "selection-pressure": {
+   "simMs": 0.6,
+   "tiles": 54,
+   "ms": {
+    "full": 1232,
+    "noCache": 1090,
+    "half": 585,
+    "noSurf": 407,
+    "paused": 1215
+   }
+  },
+  "healing-bridge": {
+   "simMs": 0.3,
+   "tiles": 26,
+   "ms": {
+    "full": 910,
+    "noCache": 850,
+    "half": 393,
+    "noSurf": 240,
+    "paused": 899
+   }
+  }
+ }
+}

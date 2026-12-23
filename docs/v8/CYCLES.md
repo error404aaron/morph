@@ -317,3 +317,20 @@ Target: Replicator Soup and Selection Pressure, ~17 FPS on Light; device surface
   (Soup 15.1, Avalanche 13.5, Selection 15.1 s); its second part (v8 Auto >= v8 High FPS on every scene) HELD 6/6.
   P13d (v8 settles faster than v7 wherever v7 takes >= 3 steps) HELD on all five such scenes (v7 did not settle in 20 s
   on four, and took 10.6 s or more on Fire Lattice).
+
+## Cycle 13: where Replicator Soup's frame goes (Dec 23)
+- Owner: "Start cycle 13" (Replicator Soup only: a short Soup-only device profile, then fix the largest part in v8).
+- KB applied: O1 (ablation), the v8.2.3 device attribution method (take one part away, mirrored repeats, read the
+  frame interval), finding 30 (half the frame does not scale with resolution), findings 41-42 (warm-up), 44/52/55
+  (compare only inside one run), 50-51 and 57 (Soup bimodal, heavier later, 37.7 FPS at Low 80%).
+- Predictions (written before building): P14a (device) "no cache redraw" saves >= 8 ms per frame at fixed High;
+  P14b (device) "half res" reads <= 40 FPS (>= 25 ms does not scale with resolution); P14c (device) "no sim, no cache"
+  saves >= 3 ms more than "no cache redraw" (simulation and uploads); P14d (EMU) the profile runs five columns twice
+  with a warm-up and restores the session.
+- v8.2.13-exp.1: Menu > Run > "Profile Replicator Soup" (about 2 minutes): full frame | no cache redraw | no sim, no
+  cache | half res | no surface, all eight effects, fixed High, Light, mirrored twice after a warm-up. Drawing unchanged.
+- EMU: the profile runs and restores the session (P14d held). Emulated split (relative only, per-pixel bound): no
+  cache -13%, half res -53%, no surface -66%; the membrane's breathing redraws Soup's cache tiles even when paused
+  (finding 58), which is why the sim column also holds the cache.
+- Checks (EMU): all off = v7 24/24, unit 65/65, menu 11/11, benchmark 11/11, step 6/6, Chromium 31/31, WebKit 15/15,
+  coexist 13/13.

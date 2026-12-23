@@ -50,6 +50,14 @@ await page.evaluate(() => { const m = window.__morph, r = m.renderer; window.__p
   const passes = m.flatMap((x) => { const t = x[3].split(' / '), n = x[4].split('+').map(Number); return t.map((ti, i) => ({ path: x[1], level: x[2], t: ti, steps: n[i] })); });
   check('Auto runs wait until Auto holds one level (3 s, at most 20 s) and report settle time; a settled pass has no step while measuring', m.length === 2 && passes.length === 4 && passes.every((q) => q.t.startsWith('not') || q.steps === 0), passes);
 }
+// v8.2.13 (cycle 13): Replicator Soup profile, five columns, mirrored repeats, session restored afterwards
+{
+  const before = await page.evaluate(() => ({ playing: window.__morph.playing, skip: [...window.__morph.renderer.skip].join(), exp: window.__morph.engine.experimentId ?? '' }));
+  const textS = await page.evaluate(() => window.__morph.runBenchmark({ profile: true, soup: true, scenes: ['replicator-soup'], settle: 800, measure: 2500 }));
+  const after = await page.evaluate(() => ({ playing: window.__morph.playing, skip: [...window.__morph.renderer.skip].join(), exp: window.__morph.engine.experimentId ?? '' }));
+  const row = /Replicator Soup\s+([0-9.]+±[0-9.]+ \([0-9.]+\)\s*\|\s*){4}[0-9.]+±[0-9.]+ \([0-9.]+\)/.test(textS);
+  check('Profile Replicator Soup runs full frame, no cache redraw, no sim and no cache, half res and no surface, twice each, and restores the session', /Replicator Soup profile/.test(textS) && /full frame\s+\| no cache redraw\s+\| no sim, no cache\s+\| half res\s+\| no surface/.test(textS) && row && /saves ms/.test(textS) && !/Crystal Garden|Self-Healing Bridge/.test(textS) && JSON.stringify(before) === JSON.stringify(after), { textS, before, after });
+}
 const textP = await page.evaluate(() => window.__morph.runBenchmark({ profile: true, settle: 1000, measure: 5000, scenes: ['healing-bridge'] }));
 const seenSkips = await page.evaluate(() => { window.__probePStop(); return [...new Set(window.__probeP)]; });
 const seenDbg = await page.evaluate(() => [...new Set(window.__probeD)]);
