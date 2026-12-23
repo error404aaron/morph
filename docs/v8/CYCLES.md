@@ -370,3 +370,4 @@ Target: Replicator Soup and Selection Pressure, ~17 FPS on Light; device surface
   WebKit 15/15, coexist 13/13. All off = v7: 23/24 by first capture; the one mismatch (Replicator Soup Low) rechecked
   to 0 differing channels, and a targeted rerun matched (also seen once between two v8 builds on Soup Ultra), so it is a
   capture flake; renderer code is unchanged since v8.2.14 (only the app menu and run code changed).
+- Dec 23 ~08:34 UTC: v8.2.15-exp.1 live at /morph/v8/ (gh-pages 6fa2ae2, worker 86c72fa45aed) on the owner's "Publish it".
