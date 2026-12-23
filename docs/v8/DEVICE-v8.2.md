@@ -307,3 +307,8 @@ Light", 18:05); header confirms Light. First same-run measure of the v8 default 
 Averages: v7 High 19.0, v8 High 27.3, v7 Auto 23.4, v8 Auto 28.8, v8 flat plate 29.7. Whole session about 35% slower than
 18:14 on unchanged v7 code (finding 52). v8 Auto ended at Medium 80% on all six scenes with 2-3 steps in each measured
 pass (finding 54). Raw text: artifacts/v8/device/bench8-v8.2.11-exp.1-light-2026-12-22.txt.
+
+## v8.2.12-exp.1 Benchmark v8 effects, Light (OWNER, cooled phone, Dec 23 05:21 UTC)
+Averages: v7 High 30.1, v8 High 40.8, v7 Auto 53.5, v8 Auto 56.3, v8 flat plate 46.2. v8 Auto settled on all six scenes
+in 3.0-15.1 s with no step while measuring; v7 Auto did not settle in 20 s on four. v8 Auto 60 FPS on five scenes,
+Replicator Soup 37.7 at Low 80% (findings 55-57). Raw text: artifacts/v8/device/bench8-v8.2.12-exp.1-light-2026-12-23.txt.

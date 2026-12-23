@@ -309,3 +309,11 @@ Target: Replicator Soup and Selection Pressure, ~17 FPS on Light; device surface
 - Checks (EMU): all off = v7 24/24, unit 65/65, menu 11/11, benchmark 10/10 (new: settle reported; emulated frames never settle in 20 s, so the cap path is what runs), step 6/6, update 8/8 (new), Chromium 31/31, WebKit 15/15, coexist 13/13.
 
 - Dec 23 ~05:06 UTC: v8.2.12-exp.1 live at /morph/v8/ (gh-pages 2215806, worker 3db2c8e9661b) on the owner's "Publish it".
+- Device result (OWNER run on a cooled phone, v8.2.12-exp.1, Light, Dec 23 05:21 UTC; findings 55-57): averages v7 High
+  30.1, v8 High 40.8, v7 Auto 53.5, v8 Auto 56.3; v8 Auto 60 FPS on five scenes, Replicator Soup 37.7.
+  Predictions: P13a (settle time reported; a pass settled before the cap measures with no step) HELD for v8 on every
+  pass; one v7 pass (Fire Lattice, settled at 10.6 s) took 1 step while measuring. P13b (v8 Auto 0 steps while measuring
+  in both passes on >= 5 of 6) HELD 6/6. P13c MISSED as a whole: settle <= 12 s on both passes on only 3 of 6 scenes
+  (Soup 15.1, Avalanche 13.5, Selection 15.1 s); its second part (v8 Auto >= v8 High FPS on every scene) HELD 6/6.
+  P13d (v8 settles faster than v7 wherever v7 takes >= 3 steps) HELD on all five such scenes (v7 did not settle in 20 s
+  on four, and took 10.6 s or more on Fire Lattice).
