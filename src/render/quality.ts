@@ -61,6 +61,8 @@ export class QualityController {
   v8 = false;
   /** v8.2.11: changes made (any kind), for the benchmark's steps-while-measuring count. */
   changeCount = 0;
+  /** v8.2.12: windows judged since the last change, after the step-down wait, that kept the level (0 after a change). */
+  held = 0;
 
   constructor(start = AUTO_START) {
     this.level = start;
@@ -74,6 +76,7 @@ export class QualityController {
     this.scaleIdx = 0;
     this.thermal = false;
     this.holdUntil = 0;
+    this.held = 0;
     if (m !== 'auto') this.level = m;
     else this.level = Math.min(this.level, AUTO_START);
   }
@@ -110,6 +113,13 @@ export class QualityController {
     this.bufMs = 0;
     const p90 = s[Math.floor(s.length * 0.9)];
     const since = now - this.lastChange;
+    const changed = this.decide(p90, now, since);
+    // v8.2.12: a window judged after the step-down wait that changed nothing means the level held (benchmark settle)
+    if (!changed && since > DOWN_COOLDOWN) this.held++;
+    return changed;
+  }
+
+  private decide(p90: number, now: number, since: number): boolean {
     if (this.fine) return this.fineStep(p90, now, since);
     if (p90 > SLOW_MS && this.level > 0 && since > DOWN_COOLDOWN) {
       this.failedAt.set(this.level, now);
@@ -162,6 +172,7 @@ export class QualityController {
     const e: { at: number; from: number; to: number; p90: number; scale?: number; thermal?: boolean } = { at: Math.round(now), from: this.level, to, p90: Math.round(p90 * 10) / 10 };
     if (this.fine) { e.scale = SCALES[scaleIdx]; if (this.thermal) e.thermal = true; }
     this.changeCount++;
+    this.held = 0;
     this.changes.push(e);
     this.scaleIdx = this.fine ? scaleIdx : 0;
     if (this.changes.length > 20) this.changes.shift();

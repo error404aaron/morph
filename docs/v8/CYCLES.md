@@ -290,3 +290,20 @@ Target: Replicator Soup and Selection Pressure, ~17 FPS on Light; device surface
   while measuring on 5 of 6 scenes) MISSED: 2-3 steps per pass on all six, ending at Medium 80% (the cycle 11 model had
   already shown 3 steps in the window). P12d (v8 Auto >= slower v8 High run - 1 FPS) HELD 6/6. P12e (Replicator Soup
   below 30 FPS in every column) HELD. v8 ahead of v7 in both modes except Crystal Garden Auto (bimodal v7 pair).
+
+## Cycle 12: the benchmark waits for Auto to settle; update button (Dec 23)
+- Owner: "Start cycle 12" (benchmark-only change as proposed) and "Needs an update to latest build button too".
+- KB applied: Q3 (wait for state, not fixed time), Q6 (owner reports come from a measuring tool), O4, findings 49/52/54.
+- Predictions (written before building): P13a (EMU) every Auto run reports a settle time and settled level; a pass that
+  settles before the cap measures with 0 Auto steps; drawing unchanged. P13b (device) v8 Auto has 0 steps while
+  measuring in both passes on >= 5 of 6 scenes. P13c (device) v8 Auto settles in <= 12 s on >= 5 of 6 scenes and its
+  FPS is >= v8 High on every scene in the same run. P13d (device) v8 Auto settles faster than v7 Auto wherever v7
+  takes >= 3 steps.
+- v8.2.12-exp.1:
+  - Benchmark v8 effects: each Auto run waits at least 3 s, then until Auto has kept one level for 3 s and judged it
+    twice without a step (at most 20 s), then measures 6 s. The summary prints "settled after X s" per pass (time of the
+    last step) or "not settled in 20 s". Quality controller: a read-only counter of windows that kept the level.
+  - Menu > Run > "Update to latest build": checks this page's own service worker for a newer build, waits for it, and
+    reloads into it (session autosaved and resumed); says "Already on the latest build" or, offline, that it could not
+    check. Touches only the v8 page's worker and cache family (morph-v8-).
+- Checks (EMU): all off = v7 24/24, unit 65/65, menu 11/11, benchmark 10/10 (new: settle reported; emulated frames never settle in 20 s, so the cap path is what runs), step 6/6, update 8/8 (new), Chromium 31/31, WebKit 15/15, coexist 13/13.

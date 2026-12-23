@@ -43,6 +43,13 @@ const bufs = [...new Set(probe.map((p) => p.buf))];
 check('fixed High runs hold resolution drop and shedding off; Auto runs run as in normal use; the flat plate run is test-only', probe.length > 10 && probe.filter((p) => p.mode !== 'auto').every((p) => p.ebr && p.shed && !p.shed8) && probe.some((p) => p.mode === 'auto' && !p.ebr && !p.shed) && probe.some((p) => p.dbg === 2) && probe.filter((p) => p.mode === 'auto').every((p) => p.dbg === 0), JSON.stringify({ n: probe.length, bufs, modes: [...new Set(probe.map((p) => p.mode + ':' + p.ebr + ':' + p.dbg))] }));
 check('held switches and resolution are restored afterwards', off7After === off7Before && scaleAfter === 1, JSON.stringify({ off7Before, off7After, scaleAfter }));
 await page.evaluate(() => { const m = window.__morph, r = m.renderer; window.__probeP = []; window.__probeD = []; const iv = setInterval(() => { if (!m.bench) return; window.__probeP.push([...r.skip].sort().join('+')); window.__probeD.push(r.dbg8); if (/warm-up/.test(document.querySelector('#bench-msg')?.textContent || '')) window.__probeW = true; }, 200); window.__probePStop = () => clearInterval(iv); });
+// v8.2.12 (cycle 12): Auto runs wait for a held level; each Auto pass reports when it settled, and a pass that settled
+// before the cap measured with no Auto step
+{
+  const m = [...text8.matchAll(/(v7|v8) (\S+(?: \d+%)?), settled after ((?:[0-9.]+ s|not settled in 20 s)(?: \/ (?:[0-9.]+ s|not settled in 20 s))*) \(steps while measuring ([0-9+]+)\)/g)];
+  const passes = m.flatMap((x) => { const t = x[3].split(' / '), n = x[4].split('+').map(Number); return t.map((ti, i) => ({ path: x[1], level: x[2], t: ti, steps: n[i] })); });
+  check('Auto runs wait until Auto holds one level (3 s, at most 20 s) and report settle time; a settled pass has no step while measuring', m.length === 2 && passes.length === 4 && passes.every((q) => q.t.startsWith('not') || q.steps === 0), passes);
+}
 const textP = await page.evaluate(() => window.__morph.runBenchmark({ profile: true, settle: 1000, measure: 5000, scenes: ['healing-bridge'] }));
 const seenSkips = await page.evaluate(() => { window.__probePStop(); return [...new Set(window.__probeP)]; });
 const seenDbg = await page.evaluate(() => [...new Set(window.__probeD)]);

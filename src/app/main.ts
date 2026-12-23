@@ -20,6 +20,9 @@ const TICK_MS = 1000 / 60;
 // Up to 250 ms of sim per frame (the frame dt cap): on a slow GPU the simulation keeps real-time speed
 // down to about 4 FPS instead of slowing with the renderer. Ticks are deterministic however they are grouped.
 const MAX_STEPS_PER_FRAME = 16;
+// v8.2.12: benchmark Auto runs measure once Auto has held one level this long (or after the cap)
+const AUTO_HOLD_MS = 3000;
+const AUTO_CAP_MS = 20000;
 const PINCH_GRACE_MS = 70; // a second finger landing within this window turns a touch into a pinch
 const SPEEDS = [0.25, 0.5, 1, 2, 4];
 const DRAW_MATS = [M.FEED, M.CRYSTAL, M.MESH, M.REPLICATOR, M.WALL, M.HEATER];
@@ -449,6 +452,7 @@ class App {
       <div class="btn-row"><button class="btn" id="bench8-btn">Benchmark v8 effects</button></div>
       <div class="btn-row"><button class="btn" id="prof8-btn">Profile v8 frame</button></div>
       <p class="muted" id="about"></p>
+      <div class="btn-row"><button class="btn" id="upd-btn">Update to latest build</button></div>
     </div>`);
     $('#save-btn', sheet).addEventListener('click', () => void this.saveSlot());
     $('#replay-btn', sheet).addEventListener('click', () => {
@@ -516,6 +520,7 @@ class App {
     }
     $('#bench-btn', sheet).addEventListener('click', () => void this.runBenchmark());
     $('#bench8-btn', sheet).addEventListener('click', () => void this.runBenchmark({ effects: true }));
+    $('#upd-btn', sheet).addEventListener('click', () => void this.updateBuild());
     $('#prof8-btn', sheet).addEventListener('click', () => void this.runBenchmark({ profile: true, settle: 1000, measure: 4000 }));
     $('#reseed-btn', sheet).addEventListener('click', () => {
       this.loadExperiment(this.engine.experimentId, (Date.now() % 1_000_000) + 2);
@@ -592,6 +597,46 @@ class App {
     $('#gfx-note').textContent = this.rendererNote || (gl ? `${kind === 'engine' ? 'MORPH Engine (3D)' : kind === 'living' ? 'Living matter (v3)' : 'WebGL 2 (v2)'} · ${(kind === 'engine' ? ENGINE_LEVELS : kind === 'living' ? V3_LEVELS : LEVELS)[this.quality.level].name}${kind === 'engine' && this.quality.scale < 1 ? ` ${Math.round(this.quality.scale * 100)}%` : ''}${this.quality.mode === 'auto' ? ' (auto)' : ''}${this.quality.thermal ? ' · sustained-load hold' : ''}` : 'Canvas 2D (v1 look)');
     const sw = 'serviceWorker' in navigator ? (navigator.serviceWorker.controller ? 'Available offline.' : 'Offline cache not active yet.') : 'Offline mode not supported here.';
     $('#about').textContent = `v${__APP_VERSION__} · seed ${this.engine.seed} · ${sw}`;
+  }
+
+  /**
+   * v8.2.12: "Update to latest build" (owner ask): fetch this address's newest service worker and, once it serves a
+   * newer build, reload into it, so a new version needs no close-and-reopen. Only this page's own worker and scope are
+   * touched. The session is autosaved first and resumes after the reload, as on any reload.
+   */
+  async updateBuild(): Promise<void> {
+    const btn = $('#upd-btn') as HTMLButtonElement;
+    if (btn.disabled || this.bench) return;
+    const swc = 'serviceWorker' in navigator ? navigator.serviceWorker : null;
+    const reg = swc ? await swc.getRegistration('./').catch(() => undefined) : undefined;
+    const label = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Checking for a newer build…';
+    try {
+      await this.autosave();
+      if (!swc || !reg) { location.reload(); return; }
+      const checked = await reg.update().then(() => true, () => false);
+      const next = reg.installing || reg.waiting;
+      if (next) {
+        btn.textContent = 'Getting the newer build…';
+        // the worker activates itself once its files are cached (skipWaiting + clients.claim)
+        await new Promise<void>((res) => {
+          const t = setTimeout(res, 30000);
+          swc.addEventListener('controllerchange', () => { clearTimeout(t); res(); }, { once: true });
+        });
+      }
+      // the build this page runs against the one its worker now serves (also catches a build that was fetched in the
+      // background earlier, which the page only picks up on its next load)
+      const mine = document.querySelector<HTMLScriptElement>('script[type="module"][src*="assets/index-"]')?.src.split('/').pop() ?? '';
+      const html = await fetch('./index.html', { cache: 'no-store' }).then((r) => (r.ok ? r.text() : '')).catch(() => '');
+      const served = /assets\/(index-[^"']+\.js)/.exec(html)?.[1] ?? '';
+      if (served && mine && served !== mine) { btn.textContent = 'Reloading…'; location.reload(); return; }
+      if (checked) this.toast(`Already on the latest build (v${__APP_VERSION__}).`, 'ok', 3200);
+      else this.toast(`Couldn't check for a newer build just now (offline?). Still on v${__APP_VERSION__}.`, 'err', 3600);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = label;
+    }
   }
 
   toast(msg: string, kind: '' | 'ok' | 'err' = '', ms = 2600): void {
@@ -1006,7 +1051,7 @@ class App {
           { label: 'v8 High', v7: true, fx: fx8On, auto: false },
           { label: 'v8 Auto', v7: true, fx: fx8On, auto: true },
         ];
-    type Row = { id: string; name: string; fps: number[]; p95: number[]; work: number[]; settled: string; reps: { fps: number; p95: number; work: number }[][]; phases: Record<string, number>[]; settledBy?: Record<string, string>; stepsBy?: Record<string, number[]> };
+    type Row = { id: string; name: string; fps: number[]; p95: number[]; work: number[]; settled: string; reps: { fps: number; p95: number; work: number }[][]; phases: Record<string, number>[]; settledBy?: Record<string, string>; stepsBy?: Record<string, number[]>; settleBy?: Record<string, string[]> };
     const rows: Row[] = [];
     // v8.2 effects benchmark: hold v7's busy-frame resolution drop (EBR) and v8's shedding off, so every run draws the
     // configuration it names; run each configuration twice in a mirrored order (A..E, E..A) so steady warming cancels
@@ -1052,7 +1097,24 @@ class App {
           skipped = (run.skip ?? []).filter((x) => !r.skip.has(x));
           for (const x of skipped) r.skip.add(x);
           if (run.auto) this.quality.level = 2;
-          await sleep(run.auto ? settle * 2 : settle);
+          // v8.2.12 (cycle 12): an Auto run waits for state, not a fixed time: at least the old 3 s, then until Auto has
+          // held one level for AUTO_HOLD_MS and judged it twice without a step (at most AUTO_CAP_MS), so the 6 s measured is
+          // the settled level, not the descent
+          let settledMs = 0, capped = false;
+          if (run.auto && !isWarm) {
+            const t0 = performance.now();
+            let c = this.quality.changeCount, lastAt = t0;
+            await sleep(settle * 2);
+            if (this.quality.changeCount !== c) { c = this.quality.changeCount; lastAt = performance.now(); }
+            while (!bench.stop) {
+              const t = performance.now();
+              if (this.quality.changeCount !== c) { c = this.quality.changeCount; lastAt = t; }
+              if (t - lastAt >= AUTO_HOLD_MS && this.quality.held >= 2) break;
+              if (t - t0 >= AUTO_CAP_MS) { capped = true; break; }
+              await sleep(100);
+            }
+            settledMs = (capped ? performance.now() : lastAt) - t0;
+          } else await sleep(run.auto ? settle * 2 : settle);
           bench.rec = [];
           bench.work = [];
           const steps0 = this.quality.changeCount;
@@ -1077,7 +1139,9 @@ class App {
             const n = this.quality.changeCount - steps0;
             const st = ((row.stepsBy ??= {})[run.label] ??= []);
             st.push(n);
-            (row.settledBy ??= {})[run.label] = `${row.settled} (steps while measuring ${st.join('+')})`;
+            const tm = ((row.settleBy ??= {})[run.label] ??= []);
+            tm.push(capped ? 'not settled in 20 s' : `${(settledMs / 1000).toFixed(1)} s`);
+            (row.settledBy ??= {})[run.label] = `${row.settled}, settled after ${tm.join(' / ')} (steps while measuring ${st.join('+')})`;
           }
         }
       }
@@ -1137,7 +1201,7 @@ class App {
       const mean = (a: { fps: number; p95: number; work: number }[], k: 'fps' | 'p95' | 'work') => (a.length ? a.reduce((t, v) => t + v[k], 0) / a.length : -1);
       const spread = (a: { fps: number }[]) => (a.length > 1 ? Math.abs(a[0].fps - a[a.length - 1].fps) / 2 : 0);
       for (const x of rows) RUNS.forEach((_, i) => { if (x.reps[i].length) { x.fps[i] = mean(x.reps[i], 'fps'); x.p95[i] = mean(x.reps[i], 'p95'); x.work[i] = mean(x.reps[i], 'work'); } });
-      lines.push(`High columns: fixed High, busy-frame resolution drop and effect shedding held off (cost). Auto columns: as in normal use (auto quality, resolution drop and shedding armed). v8 flat plate is test-only shading. One uncounted warm-up per scene, then each run twice (A..E then E..A). v7 columns draw exactly the v7 frame.`);
+      lines.push(`High columns: fixed High, busy-frame resolution drop and effect shedding held off (cost). Auto columns: as in normal use (auto quality, resolution drop and shedding armed), measured once Auto has held one level for 3 s (at most 20 s). v8 flat plate is test-only shading. One uncounted warm-up per scene, then each run twice (A..E then E..A). v7 columns draw exactly the v7 frame.`);
       lines.push('Per cell: fps ± half the difference of the two runs (p95 frame ms, CPU ms per frame):');
       lines.push(`Scene               ${RUNS.map((x) => x.label.padEnd(21)).join('| ')}`);
       const c1 = (v: number) => (v > 0 ? v.toFixed(1) : 'n/a');

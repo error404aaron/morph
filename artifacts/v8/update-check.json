@@ -1,0 +1,85 @@
+[
+ {
+  "name": "U1 /morph/v8/ runs build A under its own worker",
+  "ok": true,
+  "info": {
+   "ver": "v8.2.12-exp.1",
+   "ctl": "/morph/v8/sw.js",
+   "keys": [
+    "morph-main-8943ffb492a4",
+    "morph-v8-3db2c8e9661b"
+   ],
+   "exp": "fire-lattice"
+  }
+ },
+ {
+  "name": "U2 with nothing newer, the button says so and does not reload",
+  "ok": true,
+  "info": {
+   "toast1": "Already on the latest build (v8.2.12-exp.1)."
+  }
+ },
+ {
+  "name": "U3 after a newer build is published, one tap reloads into it (no close and reopen)",
+  "ok": true,
+  "info": {
+   "reloaded": true,
+   "ver": "v8.2.12-exp.1-t2",
+   "ctl": "/morph/v8/sw.js",
+   "keys": [
+    "morph-main-8943ffb492a4",
+    "morph-v8-eb47b0d693b4"
+   ],
+   "exp": "fire-lattice"
+  }
+ },
+ {
+  "name": "U4 the session resumes after the update reload (same experiment)",
+  "ok": true,
+  "info": {
+   "exp": "fire-lattice"
+  }
+ },
+ {
+  "name": "U5 only morph-v8- caches changed; production and other caches kept",
+  "ok": true,
+  "info": {
+   "before": [
+    "morph-main-8943ffb492a4",
+    "morph-v8-3db2c8e9661b"
+   ],
+   "after": [
+    "morph-main-8943ffb492a4",
+    "morph-v8-eb47b0d693b4"
+   ]
+  }
+ },
+ {
+  "name": "U6 offline, the button keeps the page running and says it could not check",
+  "ok": true,
+  "info": {
+   "toast3": "Couldn't check for a newer build just now (offline?). Still on v8.2.12-exp.1-t2.",
+   "ver": "v8.2.12-exp.1-t2"
+  }
+ },
+ {
+  "name": "U7 /morph/ still opens production v7 under its own worker",
+  "ok": true,
+  "info": {
+   "root0": {
+    "ctl": "/morph/sw.js",
+    "keys": [
+     "morph-main-8943ffb492a4"
+    ]
+   },
+   "root1": {
+    "ctl": "/morph/sw.js"
+   }
+  }
+ },
+ {
+  "name": "U8 no page errors",
+  "ok": true,
+  "info": []
+ }
+]
