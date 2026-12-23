@@ -391,3 +391,13 @@ Target: Replicator Soup and Selection Pressure, ~17 FPS on Light; device surface
   change, unchanged with all off), unit 65/65, benchmark 11/11, sustain 6/6.
 - Closed Dec 23 09:29 on the owner's "Option 1": v8.2.16-exp.1 stays unpublished on branch v8 and ships with the next
   meaningful change. P17c/P17d not run. /morph/v8/ stays v8.2.15-exp.1; /morph/ stays v7.0.4-exp.2.
+
+## Final qualification (Dec 23, owner directive 09:40 "Conditional GO", production HOLD)
+- Release candidate v8.2.15-rc.1 on branch release/v8.2.15-rc (f2875ec): v8.2.15-exp.1 (frozen on
+  release/v8.2.15-exp.1 at 5ded482) plus the settings migration at /morph/ (findings 66) and Menu > Run > Touch test
+  (finding 67). Rendering, Auto and simulation are the tested build's code; v8.2.16-exp.1 not included.
+- EMU: see artifacts/v8/rc1/RESULTS.md on the release branch (all checks pass except the Soup profile check, which the
+  tested build fails identically on today's slow emulator); local promote + rollback rehearsal 13/13.
+- One iPhone session prepared: docs/v8/IPHONE-SESSION-rc.1.md on the release branch (offline, touch test, 30 minutes on
+  battery; P18a-d written before the session). Publishing rc.1 to /morph/v8/ waits for the owner's yes.
+- Archives: MORPH/archives/morph-v8.2.15-rc.1-web.zip and -root-web.zip, each with .sha256.
