@@ -389,3 +389,5 @@ Target: Replicator Soup and Selection Pressure, ~17 FPS on Light; device surface
 - v8.2.16-exp.1 (branch only, not published): the lite version (quality.sceneChanged, called on a scene change while a
   v8 effect is on; off7 'fresh8' restores the old way). P17b: step check 7/7 (new S7: heat hold lifted on a v8 scene
   change, unchanged with all off), unit 65/65, benchmark 11/11, sustain 6/6.
+- Closed Dec 23 09:29 on the owner's "Option 1": v8.2.16-exp.1 stays unpublished on branch v8 and ships with the next
+  meaningful change. P17c/P17d not run. /morph/v8/ stays v8.2.15-exp.1; /morph/ stays v7.0.4-exp.2.
