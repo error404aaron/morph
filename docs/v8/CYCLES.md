@@ -347,3 +347,4 @@ Target: Replicator Soup and Selection Pressure, ~17 FPS on Light; device surface
   spread <= 2; P15b flat living saves the most of the four; P15c no membrane saves <= 2 ms; P15d flat plate saves
   <= 2 ms. Checks (EMU): all off = v7 24/24, unit 65/65, menu 11/11, benchmark 11/11, step 6/6, Chromium 31/31,
   WebKit 15/15, coexist 13/13.
+- Dec 23 ~07:26 UTC: v8.2.14-exp.1 live at /morph/v8/ (gh-pages 040eea7, worker c64f9788c72d) on the owner's "Publish it".
