@@ -74,4 +74,4 @@ compare columns within one run, not across runs.
 ## Records
 docs/v8/CYCLES.md (cycles 1-15), docs/v8/DEVICE-v8.2.md, artifacts/v8/device (raw phone texts),
 /mnt/project-files/MORPH/v8/V8-FINDINGS.md (findings 1-65), /mnt/project-files/MORPH/CHECKPOINT.md, archives in
-/mnt/project-files/MORPH/archives (v8.2.11 to v8.2.16, each with .sha256).
+/mnt/project-files/MORPH/archives (v8.2.11 to v8.2.15, each with .sha256; v8.2.16-exp.1 lives on branch v8).
