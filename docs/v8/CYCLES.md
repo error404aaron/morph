@@ -336,3 +336,8 @@ Target: Replicator Soup and Selection Pressure, ~17 FPS on Light; device surface
   coexist 13/13.
 
 - Dec 23 ~06:42 UTC: v8.2.13-exp.1 live at /morph/v8/ (gh-pages d7a0ddd, worker b0750fc5810c) on the owner's "Publish it".
+- Device result (OWNER run, v8.2.13-exp.1, Dec 23 06:43 UTC; findings 59-60): full frame 46.1±14.0 (runs ~60 and ~32),
+  no cache redraw 45.1±15.0, no sim and no cache 41.4±0.7, half res 58.3±1.5, no surface 59.8±0.1. P14a (cache
+  >= 8 ms) MISSED (-0.5 ms); P14b (>= 25 ms resolution-independent) MISSED (half res held ~58); P14c (sim >= 3 ms)
+  MISSED (-2.5 ms); P14d (EMU) HELD. Soup sits at the 60 Hz edge; surface pixel work tips it, not the cache or the sim.
+  The Benchmark's deep slow state (13-20 FPS) was not reproduced in this profile.
