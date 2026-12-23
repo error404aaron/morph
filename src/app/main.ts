@@ -1038,6 +1038,12 @@ class App {
           { label: 'no sim, no cache', v7: true, fx: fx8On, auto: false, mesh: 'light', paused: true, skip: ['cache'] },
           { label: 'half res', v7: true, fx: fx8On, auto: false, mesh: 'light', scale: 0.5 },
           { label: 'no surface', v7: true, fx: fx8On, auto: false, mesh: 'light', skip: ['surface'] },
+          // v8.2.14 (cycle 13, part 2): which part of the surface tips Soup between 60 and 30 FPS (finding 59);
+          // flat living, no cell pattern and flat plate are test-only shading, no membrane skips the membrane layer
+          { label: 'flat living', v7: true, fx: fx8On, auto: false, mesh: 'light', dbg: 1 },
+          { label: 'no cell pattern', v7: true, fx: fx8On, auto: false, mesh: 'light', dbg: 4 },
+          { label: 'no membrane', v7: true, fx: fx8On, auto: false, mesh: 'light', skip: ['shell'] },
+          { label: 'flat plate', v7: true, fx: fx8On, auto: false, mesh: 'light', dbg: 2 },
         ]
       : opts.profile
       ? [
@@ -1198,7 +1204,7 @@ class App {
       lines.push('All eight effects, fixed High, busy-frame resolution drop and effect shedding held off; one uncounted warm-up per scene, then each run twice (mirrored).');
       if (opts.soup) lines[0] = lines[0].replace(' frame profile ', ' Replicator Soup profile ');
       lines.push(opts.soup
-        ? 'Each column takes one part away (no cache redraw keeps the surface cache as it is; no sim, no cache also runs no simulation ticks, so nothing changes or uploads; half res draws a quarter of the pixels; no surface skips the matter surface). Per cell: fps ± half the difference of the two runs (CPU ms per frame);'
+        ? 'Each column takes one part away (no cache redraw keeps the surface cache as it is; no sim, no cache also runs no simulation ticks, so nothing changes or uploads; half res draws a quarter of the pixels; no surface skips the matter surface; flat living, no cell pattern and flat plate are test-only shading; no membrane skips the membrane layer). Per cell: fps ± half the difference of the two runs (CPU ms per frame);'
         : 'Each column simplifies or removes one part of the frame (flat living, no cell pattern and flat plate are test-only shading; half res draws a quarter of the pixels). Per cell: fps ± half the difference of the two runs (CPU ms per frame);');
       lines.push('below each scene, the ms per frame that taking the part away saved (its cost):');
       lines.push(`Scene               ${RUNS.map((x) => x.label.padEnd(17)).join('| ')}`);

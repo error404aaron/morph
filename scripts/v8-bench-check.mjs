@@ -55,8 +55,8 @@ await page.evaluate(() => { const m = window.__morph, r = m.renderer; window.__p
   const before = await page.evaluate(() => ({ playing: window.__morph.playing, skip: [...window.__morph.renderer.skip].join(), exp: window.__morph.engine.experimentId ?? '' }));
   const textS = await page.evaluate(() => window.__morph.runBenchmark({ profile: true, soup: true, scenes: ['replicator-soup'], settle: 800, measure: 2500 }));
   const after = await page.evaluate(() => ({ playing: window.__morph.playing, skip: [...window.__morph.renderer.skip].join(), exp: window.__morph.engine.experimentId ?? '' }));
-  const row = /Replicator Soup\s+([0-9.]+±[0-9.]+ \([0-9.]+\)\s*\|\s*){4}[0-9.]+±[0-9.]+ \([0-9.]+\)/.test(textS);
-  check('Profile Replicator Soup runs full frame, no cache redraw, no sim and no cache, half res and no surface, twice each, and restores the session', /Replicator Soup profile/.test(textS) && /full frame\s+\| no cache redraw\s+\| no sim, no cache\s+\| half res\s+\| no surface/.test(textS) && row && /saves ms/.test(textS) && !/Crystal Garden|Self-Healing Bridge/.test(textS) && JSON.stringify(before) === JSON.stringify(after), { textS, before, after });
+  const row = /Replicator Soup\s+([0-9.]+±[0-9.]+ \([0-9.]+\)\s*\|\s*){8}[0-9.]+±[0-9.]+ \([0-9.]+\)/.test(textS);
+  check('Profile Replicator Soup runs full frame, no cache redraw, no sim and no cache, half res, no surface, flat living, no cell pattern, no membrane and flat plate, twice each, and restores the session', /Replicator Soup profile/.test(textS) && /full frame\s+\| no cache redraw\s+\| no sim, no cache\s+\| half res\s+\| no surface\s+\| flat living\s+\| no cell pattern\s+\| no membrane\s+\| flat plate/.test(textS) && row && /saves ms/.test(textS) && !/Crystal Garden|Self-Healing Bridge/.test(textS) && JSON.stringify(before) === JSON.stringify(after), { textS, before, after });
 }
 const textP = await page.evaluate(() => window.__morph.runBenchmark({ profile: true, settle: 1000, measure: 5000, scenes: ['healing-bridge'] }));
 const seenSkips = await page.evaluate(() => { window.__probePStop(); return [...new Set(window.__probeP)]; });

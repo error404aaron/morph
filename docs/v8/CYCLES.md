@@ -341,3 +341,9 @@ Target: Replicator Soup and Selection Pressure, ~17 FPS on Light; device surface
   >= 8 ms) MISSED (-0.5 ms); P14b (>= 25 ms resolution-independent) MISSED (half res held ~58); P14c (sim >= 3 ms)
   MISSED (-2.5 ms); P14d (EMU) HELD. Soup sits at the 60 Hz edge; surface pixel work tips it, not the cache or the sim.
   The Benchmark's deep slow state (13-20 FPS) was not reproduced in this profile.
+- Part 2 (owner: "Option 1"): v8.2.14-exp.1 adds four surface-part columns to Profile Replicator Soup: flat living,
+  no cell pattern, flat plate (test-only shading) and no membrane (membrane layer skipped). Run about 3 minutes.
+  Drawing unchanged. Predictions (written before building): P15a at least one of the four holds Soup at >= 57 FPS with
+  spread <= 2; P15b flat living saves the most of the four; P15c no membrane saves <= 2 ms; P15d flat plate saves
+  <= 2 ms. Checks (EMU): all off = v7 24/24, unit 65/65, menu 11/11, benchmark 11/11, step 6/6, Chromium 31/31,
+  WebKit 15/15, coexist 13/13.

@@ -2,7 +2,7 @@
  "fx8": 0,
  "note": "SwiftShader. Same frozen frame (seed 1, 300 ticks, paused, time fixed, particles off, v7 path) rendered by the reference and candidate builds; FNV-1a hashes of the 8-bit presented frame and of both surface-cache targets.",
  "reference": "/tmp/d7",
- "candidate": "/tmp/dist-c14",
+ "candidate": "/tmp/dist-c15",
  "rows": [
   {
    "exp": "crystal-garden",
