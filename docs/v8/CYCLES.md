@@ -334,3 +334,5 @@ Target: Replicator Soup and Selection Pressure, ~17 FPS on Light; device surface
   (finding 58), which is why the sim column also holds the cache.
 - Checks (EMU): all off = v7 24/24, unit 65/65, menu 11/11, benchmark 11/11, step 6/6, Chromium 31/31, WebKit 15/15,
   coexist 13/13.
+
+- Dec 23 ~06:42 UTC: v8.2.13-exp.1 live at /morph/v8/ (gh-pages d7a0ddd, worker b0750fc5810c) on the owner's "Publish it".
