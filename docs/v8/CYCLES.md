@@ -371,7 +371,7 @@ Target: Replicator Soup and Selection Pressure, ~17 FPS on Light; device surface
   to 0 differing channels, and a targeted rerun matched (also seen once between two v8 builds on Soup Ultra), so it is a
   capture flake; renderer code is unchanged since v8.2.14 (only the app menu and run code changed).
 - Dec 23 ~08:34 UTC: v8.2.15-exp.1 live at /morph/v8/ (gh-pages 6fa2ae2, worker 86c72fa45aed) on the owner's "Publish it".
-- Device result (OWNER run, v8.2.15-exp.1, Dec 23 08:37 UTC; findings 63-64; charging not stated): completed 30.1
+- Device result (OWNER run, v8.2.15-exp.1, Dec 23 08:37 UTC; findings 63-64; phone plugged in and charging, per the owner): completed 30.1
   minutes, screen awake, no context loss; round averages 59.2/59.3/59.7/59.1/59.3 FPS (+0.2% last against first);
   Auto 82 steps, end-of-minute levels swinging between High and Low on the same scene; three sustained-load holds.
   P16a (completes, no reload or context loss) HELD; P16b (round 5 within 10% of round 1) HELD (+0.2%); P16c (round 5
