@@ -23,8 +23,20 @@ const MAX_STEPS_PER_FRAME = 16;
 // v8.2.12: benchmark Auto runs measure once Auto has held one level this long (or after the cap)
 const AUTO_HOLD_MS = 3000;
 const AUTO_CAP_MS = 20000;
+/**
+ * v8.2.15-rc.1: settings migration. Every MORPH address shares this site's storage. At the production address
+ * (/morph/) the v8 settings have names of their own, so effect strengths, the surface mesh choice and run logs set on
+ * the /morph/v8/ preview never carry into production, and production starts on v8's defaults (all eight effects,
+ * Light mesh). The v7-era settings (quality, graphics, dynamics) carry over from v7 exactly as they always have, and a
+ * rollback to v7 reads only those. Every other address keeps the names used so far.
+ */
+const PREF_NS = typeof location !== 'undefined' && /^\/morph\/(index\.html)?$/.test(location.pathname) ? 'morph.main.' : 'morph.';
 // v8.2.15: where the sustained run keeps its progress (one run, overwritten by the next)
-const SUSTAIN_KEY = 'morph.v8.sustain';
+const SUSTAIN_KEY = PREF_NS + 'v8.sustain';
+// v8.2.15-rc.1: the last touch test
+const TOUCH_KEY = PREF_NS + 'v8.touch';
+const TOUCH_TAPS = 20;
+type TapRec = { down: number; visArmed: boolean; vis: number; matQueued: boolean; matArmed: boolean; mat: number };
 type SustainRun = { v: string; started: string; done: boolean; stopped: boolean; rounds: number; perSceneMs: number; fx: number; mesh: string; ua: string; wake: string; lost: number; saved: string; cells: { round: number; id: string; name: string; fps: number; p95: number; work: number; level: string; steps: number; hold: boolean; hidden: boolean }[] };
 function sustainedText(run: SustainRun, minutes?: number): string {
   const f1 = (v: number) => (v > 0 ? v.toFixed(1) : 'n/a');
@@ -72,12 +84,12 @@ const PREF_RENDERER = 'morph.v7.renderer';
 const PREF_QUALITY = 'morph.quality';
 const PREF_DYNAMICS = 'morph.v7.dynamics';
 // v8 rendering effects: each can be switched off (all off = the v7 image) and has a strength slider
-const PREF_FX8 = 'morph.v8.fx';
+const PREF_FX8 = PREF_NS + 'v8.fx';
 // v8.2.4 Surface mesh: Fine = the level's relief mesh (2 vertices per cell at High), Light = 1 vertex per cell.
 // v8.2.5: Light is the default (device: 3-27 ms per frame saved, owner saw no crystal difference); it applies only
 // while a v8 effect is on, so all eight off stays the v7 image
 // (a quarter of the surface triangles; edges move by about a pixel). Fine is the default.
-const PREF_MESH8 = 'morph.v8.mesh';
+const PREF_MESH8 = PREF_NS + 'v8.mesh';
 const FX8_ROWS = [
   { bit: FX8.env, idx: 0, name: 'Studio lighting', max: 150, def: 100 },
   { bit: FX8.tone, idx: 1, name: 'Tone and colour', max: 100, def: 100 },
@@ -186,6 +198,12 @@ class App {
   private gestureLock = false;
   /** A single finger that has landed but not yet committed to a stroke (it may be the first of a pinch). */
   private pendingStroke: { id: number; c: { x: number; y: number }; timer: number } | null = null;
+  /**
+   * v8.2.15-rc.1 Touch test: for each tap, the time from the finger landing (the touch event) to the start of the display
+   * refresh after the frame that first drew (a) the visual response under the finger (the dent) and (b) the matter the
+   * simulation placed. The display may add up to one more refresh that the page cannot see.
+   */
+  private tt: { taps: TapRec[]; cur: TapRec | null; prevTool: Tool; t0: number; frames: number } | null = null;
   private root: HTMLElement;
   private toastTimer = 0;
 
@@ -483,6 +501,7 @@ class App {
       <div class="btn-row"><button class="btn" id="prof8-btn">Profile v8 frame</button></div>
       <div class="btn-row"><button class="btn" id="soup8-btn">Profile Replicator Soup</button></div>
       <div class="btn-row"><button class="btn" id="sus8-btn">Sustained run (30 min)</button><button class="btn" id="sus8-last">Last sustained run</button></div>
+      <div class="btn-row"><button class="btn" id="touch8-btn">Touch test</button><button class="btn" id="touch8-last">Last touch test</button></div>
       <p class="muted" id="about"></p>
       <div class="btn-row"><button class="btn" id="upd-btn">Update to latest build</button></div>
     </div>`);
@@ -557,6 +576,8 @@ class App {
     $('#soup8-btn', sheet).addEventListener('click', () => void this.runBenchmark({ profile: true, soup: true, scenes: ['replicator-soup'], settle: 1000, measure: 6000 }));
     $('#sus8-btn', sheet).addEventListener('click', () => void this.runSustained());
     $('#sus8-last', sheet).addEventListener('click', () => this.showLastSustained());
+    $('#touch8-btn', sheet).addEventListener('click', () => this.startTouchTest());
+    $('#touch8-last', sheet).addEventListener('click', () => this.showLastTouch());
     $('#reseed-btn', sheet).addEventListener('click', () => {
       this.loadExperiment(this.engine.experimentId, (Date.now() % 1_000_000) + 2);
       this.closeSheets();
@@ -734,6 +755,74 @@ class App {
       this.syncMenu();
     }
     const text = sustainedText(run, (performance.now() - t0) / 60000);
+    $('#bench-out').textContent = text;
+    this.openSheet('bench-sheet');
+    return text;
+  }
+
+  /** v8.2.15-rc.1: start the touch test (Draw tool, the current scene and settings as they are). */
+  startTouchTest(): void {
+    this.closeSheets();
+    this.tt = { taps: [], cur: null, prevTool: this.tool, t0: performance.now(), frames: 0 };
+    this.tool = 'draw';
+    this.syncControls();
+    this.toast(`Touch test: tap the plate ${TOUCH_TAPS} times with one finger, about a second apart`, 'ok', 5000);
+  }
+
+  private touchFrame(now: number): void {
+    const t = this.tt;
+    if (!t) return;
+    t.frames++;
+    const c = t.cur;
+    if (c) {
+      if (c.visArmed && Number.isNaN(c.vis)) c.vis = now - c.down;
+      if (c.matArmed && Number.isNaN(c.mat)) c.mat = now - c.down;
+      if (!Number.isNaN(c.vis) && !Number.isNaN(c.mat)) { t.taps.push(c); t.cur = null; }
+      else if (now - c.down > 1500) t.cur = null; // no matter placed (pinch, off the plate): not counted
+    }
+    if (t.taps.length >= TOUCH_TAPS) this.finishTouchTest(now);
+  }
+
+  private finishTouchTest(now: number): void {
+    const t = this.tt;
+    if (!t) return;
+    this.tt = null;
+    this.tool = t.prevTool;
+    this.syncControls();
+    const fps = t.frames / Math.max(0.001, (now - t.t0) / 1000);
+    const run = { v: __APP_VERSION__, at: new Date().toISOString(), ua: navigator.userAgent, scene: getExperiment(this.engine.experimentId).name,
+      quality: `${this.quality.mode === 'auto' ? 'Auto' : 'fixed'} ${ENGINE_LEVELS[this.quality.level].name}${this.quality.scale < 1 ? ` ${Math.round(this.quality.scale * 100)}%` : ''}`,
+      fx: this.renderer.kind === 'engine' ? (this.renderer as EngineRenderer).fx8 : 0, mesh: this.renderer.kind === 'engine' && (this.renderer as EngineRenderer).forceDensity === 1 ? 'Light' : 'Fine', fps, vis: t.taps.map((x) => x.vis), mat: t.taps.map((x) => x.mat) };
+    try { localStorage.setItem(TOUCH_KEY, JSON.stringify(run)); } catch { /* storage blocked: still shown */ }
+    this.showTouch(run);
+  }
+
+  private showTouch(run: { v: string; at: string; ua: string; scene: string; quality: string; fx: number; mesh: string; fps: number; vis: number[]; mat: number[] }): string {
+    const pct = (a: number[], q: number) => { const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(q * s.length))] ?? NaN; };
+    const line = (a: number[]) => `p50 ${pct(a, 0.5).toFixed(0)} ms, p95 ${pct(a, 0.95).toFixed(0)} ms, max ${Math.max(...a).toFixed(0)} ms; ${a.filter((x) => x >= 100).length} of ${a.length} at 100 ms or more`;
+    const text = [
+      `MORPH v${run.v} touch test ${run.at.slice(0, 16).replace('T', ' ')} UTC`,
+      `Device: ${run.ua.replace(/^Mozilla\/5\.0 /, '')}`,
+      `${run.scene}, ${run.quality}, v8 effects ${run.fx}, surface mesh ${run.mesh}; ${run.vis.length} taps; ${run.fps.toFixed(1)} fps during the test`,
+      `First visual response (the dent under the finger): ${line(run.vis)}`,
+      `Matter appears (placed by the simulation):        ${line(run.mat)}`,
+      'Each time runs from the touch event to the start of the display refresh that shows it; the display may add up to one more refresh (about 17 ms) that the page cannot see.',
+      'Matter waits up to 70 ms after a finger lands so that a two-finger pinch never leaves a dab; lifting the finger sooner places it at once.',
+      `Per tap, visual / matter ms: ${run.vis.map((v, i) => `${v.toFixed(0)}/${run.mat[i].toFixed(0)}`).join(' ')}`,
+    ].join('\n');
+    $('#bench-out').textContent = text;
+    this.openSheet('bench-sheet');
+    return text;
+  }
+
+  /** v8.2.15-rc.1: the last touch test on this device. */
+  showLastTouch(): string {
+    try {
+      const raw = localStorage.getItem(TOUCH_KEY);
+      if (raw) { this.closeSheets(); return this.showTouch(JSON.parse(raw)); }
+    } catch { /* fall through */ }
+    this.closeSheets();
+    const text = 'No touch test has been saved on this device yet.';
     $('#bench-out').textContent = text;
     this.openSheet('bench-sheet');
     return text;
@@ -967,6 +1056,7 @@ class App {
         this.pendingStroke = null;
         this.pointers.clear();
         this.gestureLock = true;
+        if (this.tt) this.tt.cur = null;
         this.renderer.setTouch(0, 0, false);
         this.gesture = gestureInfo();
         return;
@@ -978,6 +1068,7 @@ class App {
       const g = this.renderer.view.toGrid(p.x, p.y);
       this.renderer.setTouch(g.x, g.y, true);
       this.noteInput(e);
+      if (this.tt) this.tt.cur = { down: e.timeStamp || performance.now(), visArmed: false, vis: NaN, matQueued: false, matArmed: false, mat: NaN };
       if (e.pointerType !== 'touch') {
         this.strokeCount++;
         this.pointers.set(e.pointerId, c);
@@ -1061,6 +1152,7 @@ class App {
     const gene = this.mat === M.CRYSTAL ? this.strokeCount & 3 : this.mat === M.REPLICATOR ? 2 : 0;
     this.engine.queue({ k: 'brush', tool: this.tool, mat: this.tool === 'draw' ? this.mat : undefined, gene, x, y, r: this.brush - 1, dx: Math.sign(dx), dy: Math.sign(dy) });
     this.dirty = true;
+    if (this.tt?.cur) this.tt.cur.matQueued = true;
   }
 
   // ---------- loop ----------
@@ -1090,6 +1182,7 @@ class App {
       if (this.touchLat.length > 300) this.touchLat.shift();
       this.drawnInputTs = 0;
     }
+    if (this.tt) this.touchFrame(now);
     this.frameTimes.push(dt);
     if (this.bench?.rec) this.bench.rec.push(dt);
     if (this.frameTimes.length > 240) this.frameTimes.shift();
@@ -1122,6 +1215,12 @@ class App {
     if (this.quality.sample(dt, now)) this.syncMenu();
     this.renderer.draw(this.replay ? this.replay.world : this.engine.world, now, dt);
     if (this.inputTs) { this.drawnInputTs = this.inputTs; this.inputTs = 0; }
+    const tc = this.tt?.cur;
+    if (tc) {
+      tc.visArmed = true;
+      // the matter is drawn once the simulation has taken the queued stroke (it does so before this frame's draw)
+      if (tc.matQueued && (this.engine as unknown as { pending: unknown[] }).pending.length === 0) tc.matArmed = true;
+    }
     const t2 = performance.now();
     this.stepMs = this.stepMs * 0.9 + (t1 - t0) * 0.1;
     this.drawMs = this.drawMs * 0.9 + (t2 - t1) * 0.1;
