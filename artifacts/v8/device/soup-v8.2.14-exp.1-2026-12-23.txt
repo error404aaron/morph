@@ -1,0 +1,10 @@
+MORPH v8.2.14-exp.1 Replicator Soup profile 2026-12-23 07:28 UTC
+Device: (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148
+Screen 390x844 @3x, sim 1x, 6 s per run
+v8 effects 1839 (Studio lighting 100%, Tone and colour 100%, Soft bloom 100%, Mirror plate 70%, Crystal flashes 100%, Crystal optics 100%, Material models 100%, Bounce light 100%); surface mesh Light
+All eight effects, fixed High, busy-frame resolution drop and effect shedding held off; one uncounted warm-up per scene, then each run twice (mirrored).
+Each column takes one part away (no cache redraw keeps the surface cache as it is; no sim, no cache also runs no simulation ticks, so nothing changes or uploads; half res draws a quarter of the pixels; no surface skips the matter surface; flat living, no cell pattern and flat plate are test-only shading; no membrane skips the membrane layer). Per cell: fps ± half the difference of the two runs (CPU ms per frame);
+below each scene, the ms per frame that taking the part away saved (its cost):
+Scene               full frame       | no cache redraw  | no sim, no cache | half res         | no surface       | flat living      | no cell pattern  | no membrane      | flat plate       
+Replicator Soup     60.0±0.0 (4.2)   | 45.5±14.6 (6.9)  | 48.2±8.5 (5.4)   | 44.2±12.5 (7.0)  | 60.1±0.0 (4.0)   | 58.7±1.4 (4.3)   | 45.0±15.1 (7.0)  | 59.4±0.4 (4.2)   | 60.0±0.0 (4.2)   
+  saves ms          16.7 ms frame    | -5.3             | -4.1             | -6.0             | 0.0              | -0.4             | -5.6             | -0.2             | 0.0

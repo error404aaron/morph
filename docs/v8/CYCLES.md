@@ -348,3 +348,8 @@ Target: Replicator Soup and Selection Pressure, ~17 FPS on Light; device surface
   <= 2 ms. Checks (EMU): all off = v7 24/24, unit 65/65, menu 11/11, benchmark 11/11, step 6/6, Chromium 31/31,
   WebKit 15/15, coexist 13/13.
 - Dec 23 ~07:26 UTC: v8.2.14-exp.1 live at /morph/v8/ (gh-pages 040eea7, worker c64f9788c72d) on the owner's "Publish it".
+- Device result part 2 (OWNER run, v8.2.14-exp.1, Dec 23 07:28 UTC; findings 61-62): full frame 60.0±0.0, so no
+  column could show a saving; four columns (no cache redraw, no sim and no cache, half res, no cell pattern) had one
+  run lock at about 30, half res included. P15a held trivially; P15b untestable; P15c and P15d held. Conclusion: Soup
+  at fixed High sits just under the 60 Hz edge in a fresh session; its 60/30 flips are chance lock-in, not one costly
+  part, and frame-interval ablation cannot rank costs below the cap on this phone. No Soup fix is indicated.
