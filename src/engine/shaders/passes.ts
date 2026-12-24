@@ -1,6 +1,6 @@
 /** Instanced microstructures (prototype C), particles, background and the HDR post chain. */
 import { HEADER, FIELD, SHADING, TONEMAP } from './common';
-import { SKY9_UNIFORMS } from '../sky9';
+import { SKY9_UNIFORMS, TERRAIN9_UNIFORMS, TERRAIN9_FN } from '../sky9';
 
 const SHADOW_FROM_OCC = `
 uniform sampler2D u_occ;
@@ -278,6 +278,10 @@ uniform samplerCube u_sky9;
 uniform vec3 u_eye9;
 in vec4 v_far9;
 #endif
+#if defined(V9_TERRAIN) && defined(V9_SKY)
+${TERRAIN9_UNIFORMS}
+${TERRAIN9_FN}
+#endif
 out vec4 o;
 ${TONEMAP}
 void main() {
@@ -298,7 +302,14 @@ void main() {
   vec3 d9 = normalize(v_far9.xyz / v_far9.w - u_eye9);
   vec4 e9 = texture(u_sky9, d9);
   vec3 s9 = e9.rgb * (e9.a * 8.0);
-  s9 += u_sunA9.rgb * u_fx9.y * smoothstep(0.99986, 0.99993, dot(d9, u_sun9));
+  float cv9 = 0.0;
+#ifdef V9_TERRAIN
+  // v9.2 terrain detail (one ridge texel and one ground texel); off under load, where the sky cube (which holds the
+  // terrain at its own resolution) stands in for it
+  if (u_fx9.z > 0.5) s9 = terrain9(d9, u_eye9, s9, -1.0, cv9);
+  else cv9 = d9.y < 0.0 ? 1.0 : 0.0;
+#endif
+  s9 += u_sunA9.rgb * u_fx9.y * smoothstep(0.99986, 0.99993, dot(d9, u_sun9)) * (1.0 - cv9);
   c = mix(c, s9 * max(u_fx9.x, 1.0), min(u_fx9.x, 1.0));
 #endif
   if (u_direct == 1) c = DISPLAY(c);

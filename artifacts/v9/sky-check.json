@@ -20,15 +20,27 @@
     "tris": 55296
    },
    "same": true,
+   "control": true,
+   "terrain": true
+  }
+ },
+ {
+  "name": "S3 (P21g, P22d) a still scene draws the same frame twice with the sky on and with the terrain on (control: off)",
+  "pass": true,
+  "v": {
+   "sky": true,
+   "terrain": true,
    "control": true
   }
  },
  {
-  "name": "S3 (P21g) a still scene draws the same frame twice with the sky on (control: sky off)",
+  "name": "S5 (P22a) terrain textures baked once; terrain detail shed while early busy resolution is engaged",
   "pass": true,
   "v": {
-   "sky": true,
-   "control": true
+   "bakes": 1,
+   "normal": true,
+   "shed": false,
+   "after": true
   }
  },
  {

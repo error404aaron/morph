@@ -9,11 +9,23 @@ describe('v9.1 sky', () => {
     expect(fx9Defines(0)).toBe('');
     expect(fx9Defines(FX9.sky)).toContain('#define V9_SKY 1');
     expect(fx9Defines(FX9.sky | FX9.skyEnv)).toContain('#define V9_SKYENV 1');
+    expect(fx9Defines(FX9.sky | FX9.skyEnv)).not.toContain('V9_TERRAIN');
+    expect(fx9Defines(FX9.sky | FX9.terrain | FX9.ground)).toContain('#define V9_GROUND 1');
   });
   it('keeps every v9 line of the shared shaders behind a V9 define', () => {
-    // with the V9_* blocks removed, the shaders must be the v8 shaders (no stray v9 tokens outside the blocks)
-    const strip = (s: string) => s.replace(/#ifdef V9_[A-Z]+\n[\s\S]*?#endif\n/g, '');
-    for (const src of [BG_FS, BG_VS, ENV8_BAKE_FS]) expect(strip(src)).not.toMatch(/u_(sky|sun|fx|amb|inv|eye|far)9|sky9|v_far9/);
+    // with every V9 conditional block removed (nested blocks included), no v9 token may remain
+    const strip = (src: string) => {
+      const out: string[] = [];
+      let depth = 0;
+      for (const line of src.split('\n')) {
+        const t = line.trim();
+        if (depth > 0) { if (/^#if/.test(t)) depth++; else if (/^#endif/.test(t)) depth--; continue; }
+        if (/^#if(def)? .*V9_/.test(t) || /^#if defined\(V9_/.test(t)) { depth = 1; continue; }
+        out.push(line);
+      }
+      return out.join('\n');
+    };
+    for (const src of [BG_FS, BG_VS, ENV8_BAKE_FS]) expect(strip(src)).not.toMatch(/u_(sky|sun|fx|amb|inv|eye|far|ter|ridge|ground)9|sky9|terrain9|v_far9/);
   });
   it('has looks with sane radiance', () => {
     for (const l of SKY_LOOKS) for (const c of [...l.zenith, ...l.horizon, ...l.ground]) expect(c).toBeGreaterThanOrEqual(0), expect(c).toBeLessThan(2);

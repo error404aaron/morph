@@ -1,0 +1,137 @@
+{
+ "note": "SwiftShader, frozen High frame (seed 1, 300 ticks, paused), particles off, EBR off; 7 interleaved rounds; median draw+readback ms; relative only, never device numbers",
+ "rows": [
+  {
+   "exp": "crystal-garden",
+   "name": "v8",
+   "fx": 1839,
+   "fx9": 0,
+   "look": 1,
+   "ms": 1599.8,
+   "min": 1460.5,
+   "max": 1746.3,
+   "vsFirst": 0
+  },
+  {
+   "exp": "crystal-garden",
+   "name": "s91",
+   "fx": 1839,
+   "fx9": 3,
+   "look": 1,
+   "ms": 1664.8,
+   "min": 1514.9,
+   "max": 2085.9,
+   "vsFirst": 4.1
+  },
+  {
+   "exp": "crystal-garden",
+   "name": "R",
+   "fx": 1839,
+   "fx9": 11,
+   "look": 1,
+   "ms": 1689.2,
+   "min": 1636.6,
+   "max": 1967.7,
+   "vsFirst": 5.6
+  },
+  {
+   "exp": "crystal-garden",
+   "name": "RG",
+   "fx": 1839,
+   "fx9": 27,
+   "look": 1,
+   "ms": 1796.2,
+   "min": 1603.6,
+   "max": 2309.3,
+   "vsFirst": 12.3
+  },
+  {
+   "exp": "healing-bridge",
+   "name": "v8",
+   "fx": 1839,
+   "fx9": 0,
+   "look": 1,
+   "ms": 1610.3,
+   "min": 1315.6,
+   "max": 1654.5,
+   "vsFirst": 0
+  },
+  {
+   "exp": "healing-bridge",
+   "name": "s91",
+   "fx": 1839,
+   "fx9": 3,
+   "look": 1,
+   "ms": 1601.6,
+   "min": 1434.5,
+   "max": 1745.7,
+   "vsFirst": -0.5
+  },
+  {
+   "exp": "healing-bridge",
+   "name": "R",
+   "fx": 1839,
+   "fx9": 11,
+   "look": 1,
+   "ms": 1678.7,
+   "min": 1450.4,
+   "max": 1785.2,
+   "vsFirst": 4.2
+  },
+  {
+   "exp": "healing-bridge",
+   "name": "RG",
+   "fx": 1839,
+   "fx9": 27,
+   "look": 1,
+   "ms": 1707,
+   "min": 1468.2,
+   "max": 1770.4,
+   "vsFirst": 6
+  },
+  {
+   "exp": "selection-pressure",
+   "name": "v8",
+   "fx": 1839,
+   "fx9": 0,
+   "look": 1,
+   "ms": 1897.3,
+   "min": 1705.6,
+   "max": 2052.9,
+   "vsFirst": 0
+  },
+  {
+   "exp": "selection-pressure",
+   "name": "s91",
+   "fx": 1839,
+   "fx9": 3,
+   "look": 1,
+   "ms": 1946.8,
+   "min": 1856,
+   "max": 1974.5,
+   "vsFirst": 2.6
+  },
+  {
+   "exp": "selection-pressure",
+   "name": "R",
+   "fx": 1839,
+   "fx9": 11,
+   "look": 1,
+   "ms": 1950.9,
+   "min": 1885.9,
+   "max": 2107.9,
+   "vsFirst": 2.8
+  },
+  {
+   "exp": "selection-pressure",
+   "name": "RG",
+   "fx": 1839,
+   "fx9": 27,
+   "look": 1,
+   "ms": 1930.8,
+   "min": 1730.9,
+   "max": 2119.4,
+   "vsFirst": 1.8
+  }
+ ]
+}

@@ -83,3 +83,58 @@ preview.
   /morph/v9/ opens the app with the v9 environment section in the Menu (the cloud browser draws with Classic, so the
   sky itself was not seen live); /morph/sw.js still morph-main-0a8d045eb18a (v8.2.15-rc.2). Rollback of the preview:
   revert 10204ce.
+
+## 9.2 Terrain backdrop (cycle 2, Dec 24)
+
+Started after the 9.1 publish ("Publish with Deep", 15:14 UTC), under the same directive. Base: branch v9 1cd5890.
+
+### Design (from the 9.1 view facts)
+- The strip above the plate shows 0 to +5.5 degrees, so ridgelines that rise a few degrees above the horizon show there.
+- The area below the plate looks 17-28 degrees down, so a valley floor far below fills it (ground plane 1000 units under
+  the plate, about 1.1-2 km away along those rays).
+- Both are procedural and baked once per context (lesson: bake, don't compute per pixel): a 2048 x 1 ridge profile
+  (three layers) and a 512 x 512 tiling, mipmapped ground (ridged height, slopes, colour variation). The backdrop reads
+  one texel of each; the sky cube and the v8 reflection cube take the terrain in, so reflections show it.
+- Adaptive quality: while early busy resolution is engaged (v7.0.4 EBR, armed only after the phone misses busy
+  frames), the terrain detail is skipped and the sky cube, which holds the terrain at its own resolution, stands in.
+- Menu: Terrain (switch, 0-100%), Valley floor (switch). Both need the sky; the sky switch turns all parts on or off.
+
+### Predictions (written after the first prototype frames, before the cost and exactness runs)
+| Lesson (source) | Prediction |
+|---|---|
+| Bake once (v8 1, 17) | P22a (EMU): terrain textures baked once per context; detail shed while EBR is engaged |
+| Exactness gate (v7 4; v8 2, 8) | P22b (EMU): terrain off = the 9.1 image; all v9 off = v8.2.15-rc.2 image 24/24 |
+| Environment cost budget (kickoff plan P20b) | P22c (EMU): sky + terrain at most 5% of a frozen High frame over v8 |
+| Derivatives in uniform flow (v8 cycle 8) | P22d (EMU): textureGrad with derivatives taken before the branch gives no run-to-run differences in terrain pixels |
+| One address, settings carried (v8 66) | P22e (EMU): a phone on 9.1 at /morph/v9/ moves to 9.2 with its sky settings kept and the terrain added |
+| Device cost below the 60 cap (v8 62) | P20c (device, kickoff plan): terrain under 1 ms per frame, judged in the consolidated session |
+
+### Prototypes and cost (EMU, frozen High frames, 7 interleaved rounds)
+| Direction | crystal / bridge / selection vs v8 all-on |
+|---|---|
+| 9.1 sky (Deep, sky-lit) | +4 / +2 / +1% |
+| R Ridgelines only | +5 / +6 / +4% |
+| RG Ridgelines + valley floor | +4 / +2 / 0% |
+First RG draft (ground and ridges evaluated on every uncovered pixel) cost +12 / +6 / +2%; branching per pixel with
+derivatives taken first brought it to the figures above. SwiftShader noise is about +-7%.
+Frames: artifacts/v9/terrain-directions-9.2.jpg (copy MORPH/v9/proto-9.2/). Pick: RG (ridgelines and valley floor) on by
+default, valley floor switchable.
+
+### Results against predictions (EMU)
+- P22a HELD: terrain textures baked once; terrain detail off while EBR is engaged and back on after (sky check S5).
+- P22b HELD: terrain off = 9.1 image, 12/12 frozen frames with the sky backdrop only (v8 effects off; replicator soup
+  Low: hash mismatch with 0 values differing); with v8 all-on and the sky lit, 4/6 identical, crystal garden 17 values
+  (max 3) and avalanche 4 values (max 2), inside v8's same-build noise. All v9 off = v8.2.15-rc.2 image 24/24.
+- P22c HELD: sky + terrain +0 to +4% over v8 all-on (ridgelines only +4 to +6%), within noise. Not a device claim.
+- P22d HELD: a still healing bridge frame with the terrain on draws identically twice (sky check S3, with the sky-off
+  control also exact).
+- P22e HELD: upgrade check 4/4: a 9.1 phone at /morph/v9/ (sky 80%, Clear afternoon) moves to 9.2 with one morph-v9-
+  cache, keeps its sky settings and gets the terrain at full strength.
+- Final build (v9.2.0-exp.1 with the v9 environment benchmark): unit 69/69, sky 5/5, touch 7/7, coexistence 14/14,
+  upgrade 4/4, v9 benchmark check 4/4, Chromium 31/31, WebKit 15/15, menu 11/11 (the surface-mesh step needed longer
+  waits in the emulator: the bigger backdrop shader compiles between those frames; the check's waits went from 1.5 s
+  to 4 s; with 1.5 s it read the mesh before the new frame was drawn).
+
+### Phone session (next, owner's step)
+Menu > Run > Benchmark v9 environment (new): v8 High, v9 High, v9 no terrain, v8 Auto, v9 Auto, mirrored repeats, one
+warm-up per scene. Sheet: docs/v9/IPHONE-SESSION-9.2.md (copy MORPH/v9/IPHONE-SESSION-9.2.md). Decides P20c, P20d, P21e.

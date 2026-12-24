@@ -40,12 +40,20 @@ const counts = await page.evaluate(() => {
   const w2 = m.engine.world; r.snap(); r.view.camera.reset(true);
   const vsU = r.vs.update, phU = r.dyn6?.update;
   const twice = (fx9) => { r.fx9 = fx9; r.vs.update = vsU; if (r.dyn6) r.dyn6.update = phU; r.time = 5; r.draw(w2, 1000, 0); r.vs.update = () => false; if (r.dyn6) r.dyn6.update = () => {}; r.invalidate7?.(); r.draw(w2, 1000, 0); const a = h(r.readFrame()); r.draw(w2, 1000, 0); const b = h(r.readFrame()); return a === b; };
-  const ctl = twice(0), sky = twice(3);
+  const ctl = twice(0), sky = twice(3), ter = twice(27);
   r.vs.update = vsU; if (r.dyn6) r.dyn6.update = phU; r.skip.delete('particles');
-  return { off, on, same: sky, control: ctl };
+  return { off, on, same: sky, control: ctl, terrain: ter };
 });
 check('S2 (P21c) draw calls and triangles unchanged with the sky on', counts.off.draws === counts.on.draws && counts.off.tris === counts.on.tris, counts);
-check('S3 (P21g) a still scene draws the same frame twice with the sky on (control: sky off)', counts.same && counts.control, { sky: counts.same, control: counts.control });
+check('S3 (P21g, P22d) a still scene draws the same frame twice with the sky on and with the terrain on (control: off)', counts.same && counts.control && counts.terrain, { sky: counts.same, terrain: counts.terrain, control: counts.control });
+const t9 = await page.evaluate(() => {
+  const m = window.__morph, r = m.renderer, w = m.engine.world;
+  r.fx9 = 27; r.draw(w, 1000, 0); r.draw(w, 1000, 0);
+  const bakes = r.ter9Bakes, normal = r.ter9Detail;
+  r.ebrOn = true; r.draw(w, 1000, 0); const shed = r.ter9Detail; r.ebrOn = false; r.draw(w, 1000, 0);
+  return { bakes, normal, shed, after: r.ter9Detail };
+});
+check('S5 (P22a) terrain textures baked once; terrain detail shed while early busy resolution is engaged', t9.bakes === 1 && t9.normal && !t9.shed && t9.after, t9);
 check('S4 no page errors', errors.length === 0, errors);
 if (process.argv[3]) writeFileSync(process.argv[3], JSON.stringify(results, null, 1));
 console.log(`sky check: ${results.filter((x) => x.pass).length}/${results.length} passed`);

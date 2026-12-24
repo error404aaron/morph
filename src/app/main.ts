@@ -110,11 +110,17 @@ const FX8_ALL = FX8_ROWS.reduce((a, r) => a | r.bit, 0);
 // v9.1 sky and atmosphere: one switch and strength, a part that lets the sky light the scene, and the sky's look.
 // Off draws v8's image exactly.
 const PREF_FX9 = PREF_NS + 'v9.fx';
-const FX9_DEF = { fx: FX9.sky | FX9.skyEnv, s: 1, look: 1 }; // default look: Deep atmosphere (keeps v8's contrast)
-function readFx9(): { fx: number; s: number; look: number } {
+const FX9_MASK = FX9.sky | FX9.skyEnv | FX9.terrain | FX9.ground;
+// default look: Deep atmosphere (owner, Dec 24 15:14 "Publish with Deep"); v9.2: terrain with ridgelines and valley floor
+const FX9_DEF = { fx: FX9_MASK, s: 1, t: 1, look: 1 };
+function readFx9(): { fx: number; s: number; t: number; look: number } {
   try {
     const j = JSON.parse(readPref(PREF_FX9) ?? 'null');
-    if (j && typeof j.fx === 'number') return { fx: j.fx & (FX9.sky | FX9.skyEnv), s: Math.min(1.5, Math.max(0, Number(j.s) || 0)), look: SKY_LOOKS[j.look] ? j.look : 0 };
+    if (j && typeof j.fx === 'number') {
+      // settings saved by 9.1 (no terrain strength yet) get the terrain parts added on, at full strength
+      const added = j.t === undefined ? FX9.terrain | FX9.ground : 0;
+      return { fx: (j.fx | added) & FX9_MASK, s: Math.min(1.5, Math.max(0, Number(j.s) || 0)), t: j.t === undefined ? 1 : Math.min(1, Math.max(0, Number(j.t) || 0)), look: SKY_LOOKS[j.look] ? j.look : 0 };
+    }
   } catch { /* defaults */ }
   return { ...FX9_DEF };
 }
@@ -262,7 +268,7 @@ class App {
         g.fx8 = f8.fx;
         g.s8.set(f8.s);
         const f9 = readFx9();
-        g.fx9 = f9.fx; g.s9[0] = f9.s; g.skyLook = f9.look;
+        g.fx9 = f9.fx; g.s9[0] = f9.s; g.s9[1] = f9.t; g.skyLook = f9.look;
         g.forceDensity = readPref(PREF_MESH8) === 'fine' ? undefined : 1; // v8.2.5: Light is the default (owner Dec 20 23:55)
         g.onLost = () => this.onGpuLost(g, 'engine');
         g.onRestored = () => {
@@ -516,12 +522,16 @@ class App {
       <div class="row-between"><span>Sky and atmosphere <span class="muted small" id="fx9v-sky"></span></span><button class="switch" id="fx9-sky" role="switch" aria-checked="true" aria-label="Sky and atmosphere"></button></div>
       <input class="range" id="fx9s-sky" type="range" min="0" max="150" step="5" aria-label="Sky strength" />
       <div class="row-between"><span>Sky lights the scene</span><button class="switch" id="fx9-env" role="switch" aria-checked="true" aria-label="Sky lights the scene"></button></div>
+      <div class="row-between"><span>Terrain <span class="muted small" id="fx9v-ter"></span></span><button class="switch" id="fx9-ter" role="switch" aria-checked="true" aria-label="Terrain"></button></div>
+      <input class="range" id="fx9s-ter" type="range" min="0" max="100" step="5" aria-label="Terrain strength" />
+      <div class="row-between"><span>Valley floor</span><button class="switch" id="fx9-gnd" role="switch" aria-checked="true" aria-label="Valley floor"></button></div>
       <div class="seg" id="look9">${SKY_LOOKS.map((l, i) => `<button data-l="${i}">${l.name}</button>`).join('')}</div>
       <div class="row-between"><span>Surface mesh</span><div class="seg" id="mesh8" style="min-width:150px"><button data-m="fine">Fine</button><button data-m="light">Light</button></div></div>
       <div class="row-between"><span>Heat overlay</span><button class="switch" id="heat-view" role="switch" aria-checked="false" aria-label="Heat overlay"></button></div>
       <h3>Run</h3>
       <div class="btn-row"><button class="btn" id="reseed-btn">New random seed</button><button class="btn" id="bench-btn">Benchmark</button></div>
       <div class="btn-row"><button class="btn" id="bench8-btn">Benchmark v8 effects</button></div>
+      <div class="btn-row"><button class="btn" id="bench9-btn">Benchmark v9 environment</button></div>
       <div class="btn-row"><button class="btn" id="prof8-btn">Profile v8 frame</button></div>
       <div class="btn-row"><button class="btn" id="soup8-btn">Profile Replicator Soup</button></div>
       <div class="btn-row"><button class="btn" id="sus8-btn">Sustained run (30 min)</button><button class="btn" id="sus8-last">Last sustained run</button></div>
@@ -577,9 +587,13 @@ class App {
       this.syncMenu();
     }));
     const saveFx8 = (r: EngineRenderer) => writePref(PREF_FX8, JSON.stringify({ fx: r.fx8, s: FX8_ROWS.map((x) => +r.s8[x.idx].toFixed(2)) }));
-    const saveFx9 = (r: EngineRenderer) => writePref(PREF_FX9, JSON.stringify({ fx: r.fx9, s: +r.s9[0].toFixed(2), look: r.skyLook }));
+    const saveFx9 = (r: EngineRenderer) => writePref(PREF_FX9, JSON.stringify({ fx: r.fx9, s: +r.s9[0].toFixed(2), t: +r.s9[1].toFixed(2), look: r.skyLook }));
     const eng = (): EngineRenderer | null => (this.renderer.kind === 'engine' ? (this.renderer as EngineRenderer) : null);
-    $('#fx9-sky', sheet).addEventListener('click', () => { const r = eng(); if (!r) return; r.fx9 ^= FX9.sky; if (!(r.fx9 & FX9.sky)) r.fx9 &= ~FX9.skyEnv; else r.fx9 |= FX9.skyEnv; saveFx9(r); this.syncMenu(); });
+    // the sky switch turns its parts on and off together; terrain and its valley floor need the sky
+    $('#fx9-sky', sheet).addEventListener('click', () => { const r = eng(); if (!r) return; r.fx9 = r.fx9 & FX9.sky ? 0 : FX9_MASK; saveFx9(r); this.syncMenu(); });
+    $('#fx9-ter', sheet).addEventListener('click', () => { const r = eng(); if (!r || !(r.fx9 & FX9.sky)) return; r.fx9 = r.fx9 & FX9.terrain ? r.fx9 & ~(FX9.terrain | FX9.ground) : r.fx9 | FX9.terrain | FX9.ground; saveFx9(r); this.syncMenu(); });
+    $('#fx9-gnd', sheet).addEventListener('click', () => { const r = eng(); if (!r || !(r.fx9 & FX9.terrain)) return; r.fx9 ^= FX9.ground; saveFx9(r); this.syncMenu(); });
+    $('#fx9s-ter', sheet).addEventListener('input', (e) => { const r = eng(); if (!r) return; r.s9[1] = Number((e.target as HTMLInputElement).value) / 100; saveFx9(r); this.syncMenu(); });
     $('#fx9-env', sheet).addEventListener('click', () => { const r = eng(); if (!r || !(r.fx9 & FX9.sky)) return; r.fx9 ^= FX9.skyEnv; saveFx9(r); this.syncMenu(); });
     $('#fx9s-sky', sheet).addEventListener('input', (e) => { const r = eng(); if (!r) return; r.s9[0] = Number((e.target as HTMLInputElement).value) / 100; saveFx9(r); this.syncMenu(); });
     sheet.querySelectorAll<HTMLElement>('#look9 [data-l]').forEach((b) => b.addEventListener('click', () => { const r = eng(); if (!r) return; r.skyLook = Number(b.dataset.l); saveFx9(r); this.syncMenu(); }));
@@ -601,6 +615,7 @@ class App {
     }
     $('#bench-btn', sheet).addEventListener('click', () => void this.runBenchmark());
     $('#bench8-btn', sheet).addEventListener('click', () => void this.runBenchmark({ effects: true }));
+    $('#bench9-btn', sheet).addEventListener('click', () => void this.runBenchmark({ env9: true }));
     $('#upd-btn', sheet).addEventListener('click', () => void this.updateBuild());
     $('#prof8-btn', sheet).addEventListener('click', () => void this.runBenchmark({ profile: true, settle: 1000, measure: 4000 }));
     $('#soup8-btn', sheet).addEventListener('click', () => void this.runBenchmark({ profile: true, soup: true, scenes: ['replicator-soup'], settle: 1000, measure: 6000 }));
@@ -681,10 +696,20 @@ class App {
       const pct = r ? Math.round(r.s9[0] * 100) : 100;
       sl.value = String(pct); sl.disabled = !on;
       $('#fx9v-sky').textContent = on ? `${pct}%` : 'off';
+      const ter = on && (r!.fx9 & FX9.terrain) !== 0;
+      const tsw = $('#fx9-ter') as HTMLButtonElement;
+      tsw.setAttribute('aria-checked', String(ter)); tsw.disabled = !on;
+      const gsw = $('#fx9-gnd') as HTMLButtonElement;
+      gsw.setAttribute('aria-checked', String(ter && (r!.fx9 & FX9.ground) !== 0)); gsw.disabled = !ter;
+      const tsl = $('#fx9s-ter') as HTMLInputElement;
+      const tp = r ? Math.round(r.s9[1] * 100) : 100;
+      tsl.value = String(tp); tsl.disabled = !ter;
+      $('#fx9v-ter').textContent = ter ? `${tp}%` : 'off';
       document.querySelectorAll<HTMLButtonElement>('#look9 [data-l]').forEach((b) => { b.setAttribute('aria-pressed', String(!!r && Number(b.dataset.l) === r.skyLook)); b.disabled = !on; });
     }
     ($('#bench-btn') as HTMLButtonElement).disabled = kind !== 'engine';
     ($('#bench8-btn') as HTMLButtonElement).disabled = kind !== 'engine';
+    ($('#bench9-btn') as HTMLButtonElement).disabled = kind !== 'engine';
     ($('#prof8-btn') as HTMLButtonElement).disabled = kind !== 'engine';
     ($('#soup8-btn') as HTMLButtonElement).disabled = kind !== 'engine';
     ($('#sus8-btn') as HTMLButtonElement).disabled = kind !== 'engine';
@@ -1294,7 +1319,9 @@ class App {
    * the sim plays at 1x. The
    * person's own session is put aside and restored afterwards; autosave is held while it runs.
    */
-  async runBenchmark(opts: { settle?: number; measure?: number; scenes?: string[]; effects?: boolean; profile?: boolean; soup?: boolean } = {}): Promise<string> {
+  async runBenchmark(opts: { settle?: number; measure?: number; scenes?: string[]; effects?: boolean; profile?: boolean; soup?: boolean; env9?: boolean } = {}): Promise<string> {
+    // v9.2: the environment benchmark runs like the v8 effects benchmark (mirrored repeats, warm-up, held shedding)
+    if (opts.env9) opts = { ...opts, effects: true };
     if (this.bench || this.renderer.kind !== 'engine' || this.replay) return '';
     const settle = opts.settle ?? 1500, measure = opts.measure ?? 6000;
     const scenes = EXPERIMENTS.filter((e) => !opts.scenes || opts.scenes.includes(e.id));
@@ -1306,6 +1333,7 @@ class App {
     const meshName = r.forceDensity === 1 ? 'Light' : 'Fine';
     // v8: the effects as set in the menu (all four if every one is off, so the comparison still means something)
     const fx8On = r.fx8 || FX8_ALL;
+    const fx9On = saved.fx9 || FX9_MASK;
     const bench: { rec: number[] | null; work: number[] | null; stop: boolean } = (this.bench = { rec: null, work: null, stop: false });
     const ov = $('#bench-ov');
     ov.classList.add('on');
@@ -1320,7 +1348,17 @@ class App {
     // v8.2.3 "Profile v8 frame": on iOS a 1x1 readPixels does not wait for the GPU, so a per-phase timing measures only
     // CPU submission. Instead, take one part of the frame away at a time and read the frame interval: what it saves is
     // that part's real cost (all eight effects, fixed High, adaptive held off, each run twice, mirrored)
-    const RUNS: { label: string; v7: boolean; fx: number; auto: boolean; scale?: number; skip?: string[]; mesh?: 'fine' | 'light'; dbg?: number; live?: boolean; paused?: boolean }[] = opts.soup
+    const RUNS: { label: string; v7: boolean; fx: number; fx9?: number; auto: boolean; scale?: number; skip?: string[]; mesh?: 'fine' | 'light'; dbg?: number; live?: boolean; paused?: boolean }[] = opts.env9
+      ? [
+          // v9.2 consolidated device check: v8 against v9 (sky and terrain on), v9 without terrain (the terrain's cost at
+          // fixed High), and Auto as in normal use for both
+          { label: 'v8 High', v7: true, fx: fx8On, fx9: 0, auto: false },
+          { label: 'v9 High', v7: true, fx: fx8On, fx9: fx9On, auto: false },
+          { label: 'v9 no terrain', v7: true, fx: fx8On, fx9: fx9On & ~(FX9.terrain | FX9.ground), auto: false },
+          { label: 'v8 Auto', v7: true, fx: fx8On, fx9: 0, auto: true, live: true },
+          { label: 'v9 Auto', v7: true, fx: fx8On, fx9: fx9On, auto: true, live: true },
+        ]
+      : opts.soup
       ? [
           // v8.2.13 (cycle 13): where Replicator Soup's frame goes. All eight effects, fixed High, Light mesh; each test
           // column takes one part away: the surface cache redraw (cache kept as it is), then the simulation as well (no
@@ -1395,6 +1433,7 @@ class App {
           $('#bench-msg').textContent = `${k}/${total} · ${ex.name} · ${isWarm ? 'warm-up' : run.label}`;
           r.v7 = run.v7;
           r.fx8 = run.fx;
+          r.fx9 = run.fx9 ?? 0;
           this.engine = new Engine(ex.id, 1);
           for (let i = 0; i < 300; i++) this.engine.tick();
           r.snap();
@@ -1514,12 +1553,14 @@ class App {
       return text;
     }
     if (opts.effects) {
-      lines[0] = lines[0].replace(' benchmark ', ' v8 effects benchmark ');
+      lines[0] = lines[0].replace(' benchmark ', opts.env9 ? ' v9 environment benchmark ' : ' v8 effects benchmark ');
+      if (opts.env9) lines.push(`v9 environment ${fx9On} (sky ${Math.round(r.s9[0] * 100)}%, terrain ${Math.round(r.s9[1] * 100)}%, ${SKY_LOOKS[r.skyLook]?.name ?? ''})`);
       // mean of the repeats; the spread (half the difference) shows how far one run can be trusted
       const mean = (a: { fps: number; p95: number; work: number }[], k: 'fps' | 'p95' | 'work') => (a.length ? a.reduce((t, v) => t + v[k], 0) / a.length : -1);
       const spread = (a: { fps: number }[]) => (a.length > 1 ? Math.abs(a[0].fps - a[a.length - 1].fps) / 2 : 0);
       for (const x of rows) RUNS.forEach((_, i) => { if (x.reps[i].length) { x.fps[i] = mean(x.reps[i], 'fps'); x.p95[i] = mean(x.reps[i], 'p95'); x.work[i] = mean(x.reps[i], 'work'); } });
-      lines.push(`High columns: fixed High, busy-frame resolution drop and effect shedding held off (cost). Auto columns: as in normal use (auto quality, resolution drop and shedding armed), measured once Auto has held one level for 3 s (at most 20 s). v8 flat plate is test-only shading. One uncounted warm-up per scene, then each run twice (A..E then E..A). v7 columns draw exactly the v7 frame.`);
+      if (opts.env9) lines.push('High columns: fixed High, busy-frame resolution drop and shedding held off (cost); v9 no terrain = sky only. Auto columns: as in normal use, measured once Auto has held one level for 3 s (at most 20 s). One uncounted warm-up per scene, then each run twice (A..E then E..A).');
+      else lines.push(`High columns: fixed High, busy-frame resolution drop and effect shedding held off (cost). Auto columns: as in normal use (auto quality, resolution drop and shedding armed), measured once Auto has held one level for 3 s (at most 20 s). v8 flat plate is test-only shading. One uncounted warm-up per scene, then each run twice (A..E then E..A). v7 columns draw exactly the v7 frame.`);
       lines.push('Per cell: fps ± half the difference of the two runs (p95 frame ms, CPU ms per frame):');
       lines.push(`Scene               ${RUNS.map((x) => x.label.padEnd(21)).join('| ')}`);
       const c1 = (v: number) => (v > 0 ? v.toFixed(1) : 'n/a');

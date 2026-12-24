@@ -1,6 +1,6 @@
 /** Shared GLSL for the MORPH Engine: field reconstruction, physically based shading, studio environment, shadows. */
 
-import { SKY9_UNIFORMS, SKY9_FN } from '../sky9';
+import { SKY9_UNIFORMS, SKY9_FN, TERRAIN9_UNIFORMS, TERRAIN9_FN, TERRAIN9_EYE_ABOVE } from '../sky9';
 
 export const HEADER = `#version 300 es
 precision highp float;
@@ -522,7 +522,12 @@ vec3 env8A(vec3 r, float rough) {
   // v9.1 sky-lit: the sky replaces the studio's dark surroundings (rough surfaces see it softened toward its
   // average); the key softbox and rim strip stay, the overhead panels fade as the sky takes over
   float s9 = min(u_fx9.x, 1.0);
-  vec3 sk9 = sky9(normalize(mix(r, vec3(0.0, 1.0, 0.0), a * 0.35)));
+  vec3 dr9 = normalize(mix(r, vec3(0.0, 1.0, 0.0), a * 0.35));
+  vec3 sk9 = sky9(dr9);
+#ifdef V9_TERRAIN
+  float cv9;
+  sk9 = terrain9(dr9, vec3(0.0, u_ter9.x + TERRAIN9_EYE, 0.0), sk9, 3.0 + rough * 4.0, cv9);
+#endif
   c = mix(c, sk9 * max(u_fx9.x, 1.0), s9);
 #endif
   // key softbox on the light's side, with a brighter core (one edge distance serves both)
@@ -562,6 +567,11 @@ out vec4 o;
 #ifdef V9_SKYENV
 ${SKY9_UNIFORMS}
 ${SKY9_FN}
+#ifdef V9_TERRAIN
+${TERRAIN9_UNIFORMS}
+const float TERRAIN9_EYE = ${TERRAIN9_EYE_ABOVE.toFixed(1)};
+${TERRAIN9_FN}
+#endif
 #endif
 ${ENV8_ANALYTIC}
 void main() {

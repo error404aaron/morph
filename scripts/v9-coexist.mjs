@@ -38,6 +38,7 @@ const info = async () => { await page.waitForFunction(() => (document.getElement
 const open = async (p) => { await page.goto(O + p); await ready(); await page.waitForFunction(() => navigator.serviceWorker.controller, null, { timeout: 60000 }).catch(() => {}); };
 
 const OLD = ['/morph/', '/morph/v8/', '/morph/v7/'];
+const VER = process.env.VER || 'v9.2.0-exp.1', FX9V = Number(process.env.FX9V || 27);
 for (const p of OLD) { await open(p); await page.reload(); await ready(); }
 // a strength set on the v8 preview must not reach the v9 preview (v8 finding 66: one settings name space per address)
 await open('/morph/v8/');
@@ -45,7 +46,7 @@ await page.evaluate(() => localStorage.setItem('morph.v8.fx', JSON.stringify({ f
 const before = await page.evaluate(() => caches.keys());
 await check('before: three addresses installed', async () => { assert(['morph-main-', 'morph-v8-', 'morph-v7-'].every((p) => before.some((x) => x.startsWith(p))), before.join()); return before; });
 await open('/morph/v9/'); await page.reload(); await ready();
-await check('W1 /morph/v9/ opens v9.1.0-exp.1 under its own worker; v8 effects at defaults, sky on', async () => { const i = await info(); const st = await page.evaluate(() => ({ fx: window.__morph.renderer.fx8, fx9: window.__morph.renderer.fx9, look: window.__morph.renderer.skyLook })); assert(i.ctl === '/morph/v9/sw.js' && i.ver === 'v9.1.0-exp.1' && st.fx === 1839 && st.fx9 === 3 && st.look === 1, JSON.stringify({ ...i, ...st })); return { ...i, ...st }; });
+await check(`W1 /morph/v9/ opens ${VER} under its own worker; v8 effects at defaults, v9 parts on`, async () => { const i = await info(); const st = await page.evaluate(() => ({ fx: window.__morph.renderer.fx8, fx9: window.__morph.renderer.fx9, look: window.__morph.renderer.skyLook })); assert(i.ctl === '/morph/v9/sw.js' && i.ver === VER && st.fx === 1839 && st.fx9 === FX9V && st.look === 1, JSON.stringify({ ...i, ...st })); return { ...i, ...st }; });
 await check('W2 a separate cache family and registration; the other caches untouched', async () => {
   const k = await page.evaluate(() => caches.keys());
   const r = await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).map((x) => new URL(x.scope).pathname).sort());
@@ -70,7 +71,7 @@ for (const [p, n] of [['/morph/v9/', 'W8'], ['/morph/', 'W9'], ['/morph/v8/', 'W
   await page.goto(O + p); await ready();
   await check(`${n} ${p} opens offline`, async () => { const i = await info(); assert(i.path === p, JSON.stringify(i)); return i; });
 }
-await check('W12 /morph/v9/ offline still draws the sky', async () => { await page.goto(O + '/morph/v9/'); await ready(); const fx9 = await page.evaluate(() => window.__morph.renderer.fx9); assert(fx9 === 3, String(fx9)); return fx9; });
+await check('W12 /morph/v9/ offline still draws the sky', async () => { await page.goto(O + '/morph/v9/'); await ready(); const fx9 = await page.evaluate(() => window.__morph.renderer.fx9); assert(fx9 === FX9V, String(fx9)); return fx9; });
 await ctx.setOffline(false);
 await check('W13 no page errors', async () => { assert(errors.length === 0, errors.join('; ')); return 0; });
 writeFileSync(join(OUT, 'coexist-v9.json'), JSON.stringify(results, null, 1));

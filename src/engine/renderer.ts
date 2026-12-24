@@ -22,7 +22,7 @@ import { CACHE_VS, cacheFS } from './shaders/cache';
 import { SHELL_VS, SHELL_FS } from './shaders/shell';
 import { NANO_VS, NANO_FS, PART_VS, SPARK_FS, SHARD_FS, QUAD_VS, BG_VS, BG_FS, BRIGHT_FS, BLUR_FS, COMPOSITE_FS } from './shaders/passes';
 import { ENV8_BAKE_FS, BOUNCE8_BAKE_FS, CELL8_BAKE_FS } from './shaders/common';
-import { FX9, fx9Defines, skyUniforms, SKY_LOOKS, SKY9_BAKE_FS } from './sky9';
+import { FX9, fx9Defines, skyUniforms, SKY_LOOKS, SKY9_BAKE_FS, TERRAIN9, TERRAIN9_BAKE_FS } from './sky9';
 
 export interface EngineLevel {
   name: string;
@@ -242,8 +242,16 @@ export class EngineRenderer implements WorldRenderer {
   /** v9 effects (bit mask of FX9). 0 = the v8 image exactly: no v9 code is compiled in. */
   fx9 = 0;
   private fx9Built = 0;
-  /** v9 effect strengths: sky, (reserved) */
-  readonly s9 = new Float32Array([1, 0, 0, 0]);
+  /** v9 effect strengths: sky, terrain, (reserved) */
+  readonly s9 = new Float32Array([1, 1, 0, 0]);
+  /** v9.2 terrain textures (ridge profile 2048 x 1, ground 512 x 512 mipmapped), baked once per context */
+  private ridge9Tex: WebGLTexture | null = null;
+  private ground9Tex: WebGLTexture | null = null;
+  private sky9Progs = new Map<string, Program>();
+  /** v9.2: terrain detail drawn this frame (off on busy frames once early busy resolution is armed) */
+  ter9Detail = true;
+  ter9Bakes = 0;
+  private readonly ter9u = new Float32Array(4);
   /** v9.1 sky look (index into SKY_LOOKS) */
   skyLook = 0;
   private sky9Tex: WebGLTexture | null = null;
@@ -259,8 +267,16 @@ export class EngineRenderer implements WorldRenderer {
     const k = skyUniforms(look, st.light.dir, st.light.color);
     gl.uniform3fv(u.u_sun9, k.sun); gl.uniform4fv(u.u_skyA9, k.A); gl.uniform4fv(u.u_skyB9, k.B);
     gl.uniform4fv(u.u_skyC9, k.C); gl.uniform4fv(u.u_sunA9, k.S);
-    this.fx9u[0] = this.s9[0]; this.fx9u[1] = look.sun;
+    this.fx9u[0] = this.s9[0]; this.fx9u[1] = look.sun; this.fx9u[2] = this.ter9Detail ? 1 : 0;
     gl.uniform4fv(u.u_fx9, this.fx9u);
+    if (u.u_ter9) {
+      this.ter9u[0] = TERRAIN9.groundY; this.ter9u[1] = TERRAIN9.tile; this.ter9u[2] = TERRAIN9.haze; this.ter9u[3] = this.s9[1];
+      gl.uniform4fv(u.u_ter9, this.ter9u);
+      if (this.ridge9Tex && this.ground9Tex) {
+        gl.activeTexture(gl.TEXTURE13); gl.bindTexture(gl.TEXTURE_2D, this.ridge9Tex); gl.uniform1i(u.u_ridge9, 13);
+        gl.activeTexture(gl.TEXTURE14); gl.bindTexture(gl.TEXTURE_2D, this.ground9Tex); gl.uniform1i(u.u_ground9, 14);
+      }
+    }
     if (u.u_amb9) {
       // hemisphere irradiance of the sky above and the ground below (rough averages of the analytic sky)
       const sy = Math.max(st.light.dir[1], 0);
@@ -456,7 +472,7 @@ export class EngineRenderer implements WorldRenderer {
     gl.bindVertexArray(null);
     this.scene = null;
     this.syncFb = null;
-    this.env8Tex = null; this.env8Fb = null; this.env8Prog = null; this.env8Key = ''; this.env8Progs.clear(); this.sky9Tex = null; this.sky9Fb = null; this.sky9Prog = null; this.sky9Key = '';
+    this.env8Tex = null; this.env8Fb = null; this.env8Prog = null; this.env8Key = ''; this.env8Progs.clear(); this.sky9Tex = null; this.sky9Fb = null; this.sky9Prog = null; this.sky9Key = ''; this.sky9Progs.clear(); this.ridge9Tex = null; this.ground9Tex = null;
     this.bnc8Tex = null; this.bnc8Fb = null; this.bnc8Prog = null; this.bnc8Dirty = true;
     this.cell8Tex = null;
     this.bloomA = [];
@@ -968,6 +984,7 @@ export class EngineRenderer implements WorldRenderer {
     if (this.quality.fine !== this.v7) { this.quality.fine = this.v7; this.quality.scaleIdx = 0; }
     this.quality.v8 = this.v7 && this.fx8 !== 0 && !this.off7.has('ng8');
     if (this.physOn !== this.dynBuilt || this.v7 !== this.v7Built || (this.v7 && !this.off7.has('shader')) !== this.v7Shader || this.fx8 !== this.fx8Built || this.fx9 !== this.fx9Built) this.buildPrograms();
+    if ((this.fx9 & (FX9.sky | FX9.terrain)) === (FX9.sky | FX9.terrain)) this.bakeTerrain9();
     if (this.fx8 & FX8.env) this.bakeEnv8();
     if (this.fx9 & FX9.sky) this.bakeSky9();
     if (this.physOn) {
@@ -1185,6 +1202,8 @@ export class EngineRenderer implements WorldRenderer {
       gl.uniform1i(bp.u.u_direct, this.direct ? 1 : 0);
       if (this.fx8) this.setFx8(bp.u);
       if (far && (this.fx9 & FX9.sky) && this.sky9Tex) {
+        // v9.2: under load (early busy resolution engaged) the terrain detail is shed first; the sky cube keeps the land
+        this.ter9Detail = !(this.ebrOn && !this.off7.has('shed9'));
         this.setSky9(bp.u);
         gl.uniformMatrix4fv(bp.u.u_inv9, false, v.inv);
         gl.uniform3fv(bp.u.u_eye9, v.eye);
@@ -1447,10 +1466,11 @@ export class EngineRenderer implements WorldRenderer {
     const gl = this.gl;
     const st = this.style;
     const env9 = (this.fx9 & FX9.skyEnv) !== 0;
-    const key = `${st.light.dir.join()}|${st.light.color.join()}|${this.s8[0]}` + (env9 ? `|sky${this.skyLook}|${this.s9[0]}` : '');
+    const ter9 = env9 && (this.fx9 & FX9.terrain) !== 0;
+    const key = `${st.light.dir.join()}|${st.light.color.join()}|${this.s8[0]}` + (env9 ? `|sky${this.skyLook}|${this.s9[0]}` : '') + (ter9 ? `|ter${this.s9[1]}|${this.fx9 & FX9.ground}` : '');
     if (key === this.env8Key && this.env8Tex) return;
     // v9.1: a sky-lit variant of the bake program (the v8 program stays exactly as it was)
-    const pd = env9 ? fx9Defines(FX9.sky | FX9.skyEnv) : '';
+    const pd = env9 ? fx9Defines(FX9.sky | FX9.skyEnv | (ter9 ? FX9.terrain | (this.fx9 & FX9.ground) : 0)) : '';
     let ep = this.env8Progs.get(pd);
     if (!ep) { ep = program(gl, QUAD_VS, pd ? ENV8_BAKE_FS.replace('precision highp sampler2D;\n', 'precision highp sampler2D;\n' + pd) : ENV8_BAKE_FS, 'env8-bake'); this.env8Progs.set(pd, ep); }
     this.env8Prog = ep;
@@ -1495,9 +1515,14 @@ export class EngineRenderer implements WorldRenderer {
   private bakeSky9(): void {
     const gl = this.gl;
     const st = this.style;
-    const key = `${st.light.dir.join()}|${st.light.color.join()}|${this.skyLook}`;
+    const ter9 = (this.fx9 & FX9.terrain) !== 0;
+    const key = `${st.light.dir.join()}|${st.light.color.join()}|${this.skyLook}` + (ter9 ? `|ter${this.s9[1]}|${this.fx9 & FX9.ground}` : '');
     if (key === this.sky9Key && this.sky9Tex) return;
-    if (!this.sky9Prog) this.sky9Prog = program(gl, QUAD_VS, SKY9_BAKE_FS, 'sky9-bake');
+    // v9.2: a terrain variant of the bake program (the 9.1 program stays exactly as it was)
+    const pd = ter9 ? '#define V9_TERRAIN 1\n' + (this.fx9 & FX9.ground ? '#define V9_GROUND 1\n' : '') : '';
+    let sp = this.sky9Progs.get(pd);
+    if (!sp) { sp = program(gl, QUAD_VS, pd ? SKY9_BAKE_FS.replace('precision highp float;\n', 'precision highp float;\n' + pd) : SKY9_BAKE_FS, 'sky9-bake'); this.sky9Progs.set(pd, sp); }
+    this.sky9Prog = sp;
     if (!this.sky9Tex) {
       this.sky9Tex = gl.createTexture()!;
       gl.bindTexture(gl.TEXTURE_CUBE_MAP, this.sky9Tex);
@@ -1525,6 +1550,44 @@ export class EngineRenderer implements WorldRenderer {
     gl.bindVertexArray(null);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     this.sky9Bakes++;
+  }
+
+  /** v9.2: bake the terrain textures (ridge profile and ground) once per context; procedural, about 270 k texels. */
+  private bakeTerrain9(): void {
+    if (this.ridge9Tex && this.ground9Tex) return;
+    const gl = this.gl;
+    const prog = program(gl, QUAD_VS, TERRAIN9_BAKE_FS, 'terrain9-bake');
+    const fb = gl.createFramebuffer()!;
+    const make = (w: number, h: number, mips: number, wrapS: number, wrapT: number) => {
+      const t = gl.createTexture()!;
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texStorage2D(gl.TEXTURE_2D, mips, gl.RGBA8, w, h);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mips > 1 ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrapS);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrapT);
+      return t;
+    };
+    this.ridge9Tex = make(2048, 1, 1, gl.REPEAT, gl.CLAMP_TO_EDGE);
+    this.ground9Tex = make(512, 512, 10, gl.REPEAT, gl.REPEAT);
+    gl.useProgram(prog.prog);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.disable(gl.SCISSOR_TEST);
+    gl.bindVertexArray(this.quad);
+    for (const [mode, tex, w, h] of [[0, this.ridge9Tex, 2048, 1], [1, this.ground9Tex, 512, 512]] as const) {
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+      gl.viewport(0, 0, w, h);
+      gl.uniform1i(prog.u.u_mode, mode);
+      gl.uniform2f(prog.u.u_size, w, h);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+    gl.bindVertexArray(null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.bindTexture(gl.TEXTURE_2D, this.ground9Tex);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.deleteFramebuffer(fb);
+    gl.deleteProgram(prog.prog);
+    this.ter9Bakes++;
   }
 
   /** v8.2: bake the view-independent bounce term into a grid-resolution texture (half float where the context can

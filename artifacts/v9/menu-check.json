@@ -102,8 +102,8 @@
      "fine": "true",
      "light": "false"
     },
-    "triFine": 221462,
-    "triLight": 55496
+    "triFine": 221420,
+    "triLight": 55566
    }
   },
   {
@@ -112,8 +112,8 @@
    "info": {
     "perOn": 1,
     "perOff": 2,
-    "triOff": 221438,
-    "triFine": 221462
+    "triOff": 221448,
+    "triFine": 221420
    }
   },
   {

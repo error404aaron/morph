@@ -49,12 +49,12 @@ const lbl = await page.evaluate(() => [document.querySelector('#fx8v-1').textCon
 check('labels show strength or off', lbl[0] === '130%' && lbl[1] === 'off' && lbl[2] === '40%', lbl);
 const tri = () => page.evaluate(() => window.__morph.renderer.stats().triangles);
 await page.evaluate(() => window.__morph.setQuality(2));
-await page.waitForTimeout(1500);
+await page.waitForTimeout(4000); // v9.2: longer, the emulator compiles the bigger v9 backdrop shader between these frames
 const lightShown = await page.evaluate(() => [document.querySelector('#mesh8 [data-m="fine"]')?.getAttribute('aria-pressed'), document.querySelector('#mesh8 [data-m="light"]')?.getAttribute('aria-pressed')].join());
 check('Surface mesh shows Light pressed by default', lightShown === 'false,true', lightShown);
 const triLight = await tri();
 await page.click('#mesh8 [data-m="fine"]');
-await page.waitForTimeout(1500);
+await page.waitForTimeout(4000); // v9.2: longer, the emulator compiles the bigger v9 backdrop shader between these frames
 const triFine = await tri();
 s = await st();
 check('Surface mesh Fine: the level mesh, more triangles, button pressed, remembered', s.mesh === 'fine' && s.fine === 'true' && s.light === 'false' && triFine > triLight && (await page.evaluate(() => localStorage.getItem('morph.v8.mesh'))) === 'fine', { s, triFine, triLight });
@@ -62,10 +62,10 @@ check('Surface mesh Fine: the level mesh, more triangles, button pressed, rememb
 await page.click('#mesh8 [data-m="light"]');
 const fxKeep = await page.evaluate(() => window.__morph.renderer.fx8);
 await page.evaluate(() => { window.__morph.renderer.fx8 = 0; });
-await page.waitForTimeout(1500);
+await page.waitForTimeout(4000); // v9.2: longer, the emulator compiles the bigger v9 backdrop shader between these frames
 const triOff = await tri(); const perOff = await page.evaluate(() => window.__morph.renderer.meshPer8);
 await page.evaluate((f) => { window.__morph.renderer.fx8 = f; }, fxKeep);
-await page.waitForTimeout(1500);
+await page.waitForTimeout(4000); // v9.2: longer, the emulator compiles the bigger v9 backdrop shader between these frames
 const perOn = await page.evaluate(() => window.__morph.renderer.meshPer8);
 check('Light: 1 vertex per cell with effects on; all eight off draws the level (v7) mesh, 2 per cell at High', perOn === 1 && perOff === 2, { perOn, perOff, triOff, triFine });
 await page.click('#mesh8 [data-m="fine"]');
