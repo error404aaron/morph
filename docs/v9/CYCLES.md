@@ -144,3 +144,49 @@ warm-up per scene. Sheet: docs/v9/IPHONE-SESSION-9.2.md (copy MORPH/v9/IPHONE-SE
   archives/morph-v9.2.0-exp.1-web.zip; sw morph-v9-85d9e1ac4945). Deployment success. Live check in the cloud browser:
   /morph/v9/sw.js = 85d9e1ac4945; /morph/v9/ opens with Terrain, Valley floor and Benchmark v9 environment in the Menu;
   /morph/sw.js still morph-main-0a8d045eb18a. Preview rollback: revert b9dac89 (back to v9.1.0-exp.1).
+
+## 9.3 Terrain variety and weather (cycle 3, Dec 24)
+
+Owner: "Variety of terrain should be the next development cycle. Weather too." (17:55 UTC). Visual only; phase 2 HOLD.
+Base: branch v9 faa70d4 (v9.2.0-exp.1, live on /morph/v9/ while the owner's phone session runs).
+
+### What changed
+- Landscapes (Menu, under Terrain): Highlands (9.2's land, unchanged), Alpine (sharp ridged peaks with snow caps, snow
+  on high ground), Dunes (wind-aligned sand crests, low rolling ridges), Mesas (terraced red uplands, flat-topped
+  ridges). Each is a set of bake parameters and colour multipliers of the sky look's ground colour; changing landscape
+  rebakes the two terrain textures and the sky and reflection cubes once.
+- Weather (Menu): Off / Rain / Snow, intensity 5-100%, wind 0-100%. Instanced quads whose positions are a pure function
+  of index and clock (no buffers, no per-frame CPU work), in a frustum volume from 0.15x to 3x the plate distance,
+  depth-tested (behind matter and the plate they are hidden), no depth writes. Rain: up to 1400 thin additive streaks;
+  snow: up to 900 soft flakes. Wind leans and drifts them. Count halves while early busy resolution is engaged (shed
+  first). Weather compiles into its own program only: switching it never recompiles the scene shaders. Default Off.
+
+### Predictions (written after the first frames, before exactness and suites)
+- P23a (EMU): Highlands with weather off = the 9.2 image; all v9 off = v8.2.15-rc.2 image 24/24.
+- P23b (EMU): landscapes cost the same as 9.2 per frame (bake only on change).
+- P23c (EMU): weather counts follow intensity, halve under EBR, are 0 when off; a frozen frame repeats exactly.
+- P23d (device, later): rain at 60% intensity costs under 1 ms per frame on the phone.
+
+### Cost (EMU, frozen High frames, 7 rounds, % over v8 all-on; noise about +-7%)
+| Scene | 9.2 | Rain 80% | Snow 80% | Alpine |
+|---|---|---|---|---|
+| Crystal garden | -3 | -2 | -3 | -4 |
+| Healing bridge | +2 | +13 | +5 | +8 |
+| Selection pressure | +7 | +8 | +7 | +5 |
+Rain is the one visible cost here (+11% over 9.2 in healing bridge, where many streaks overlap the plate); SwiftShader
+blends in software, so this overstates a GPU's cost. Not a device claim.
+
+Frames: artifacts/v9/landscapes-weather-9.3.jpg (copy MORPH/v9/proto-9.3/).
+
+### Results against predictions (EMU)
+- P23a HELD: all v9 off = v8.2.15-rc.2 image 24/24; Highlands, weather off = 9.2 image 12/12 (on the build before the
+  dunes and weather-define changes) and 6/6 on the final build.
+- P23b HELD within noise: Alpine -4 / +8 / +5% vs v8, 9.2 -3 / +2 / +7%.
+- P23c HELD: weather check 4/4 (counts 0 / 1400 / 900 / 700 at half intensity; 700 under EBR; frozen rain and snow
+  frames repeat exactly, with the no-weather control exact too; the clock moves the drops).
+- P23d open: device cost of rain, for the next phone session.
+- Method finding: with weather bits in the shared shader defines, every weather switch rebuilt every scene program and
+  invalidated the surface cache (a visible hitch on a phone, and frame-to-frame differences in the check); weather now
+  has its own program and switches without a rebuild.
+- Final build suites: unit 69/69, menu 11/11, touch 7/7, sky 5/5, weather 4/4, coexistence 14/14, upgrade 9.2 -> 9.3
+  4/4 (settings kept; landscape Highlands, weather Off), benchmark 4/4, Chromium 31/31, WebKit 15/15.

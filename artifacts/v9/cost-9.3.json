@@ -1,0 +1,170 @@
+{
+ "note": "SwiftShader, frozen High frame (seed 1, 300 ticks, paused), particles off, EBR off; 7 interleaved rounds; median draw+readback ms; relative only, never device numbers",
+ "rows": [
+  {
+   "exp": "crystal-garden",
+   "name": "v8",
+   "fx": 1839,
+   "fx9": 0,
+   "look": 1,
+   "ms": 1620.7,
+   "min": 1393.1,
+   "max": 1893.7,
+   "vsFirst": 0
+  },
+  {
+   "exp": "crystal-garden",
+   "name": "v92",
+   "fx": 1839,
+   "fx9": 27,
+   "look": 1,
+   "ms": 1570.4,
+   "min": 1441.7,
+   "max": 1812.7,
+   "vsFirst": -3.1
+  },
+  {
+   "exp": "crystal-garden",
+   "name": "rain",
+   "fx": 1839,
+   "fx9": 59,
+   "look": 1,
+   "ms": 1587.7,
+   "min": 1480,
+   "max": 1945.5,
+   "vsFirst": -2
+  },
+  {
+   "exp": "crystal-garden",
+   "name": "snow",
+   "fx": 1839,
+   "fx9": 91,
+   "look": 1,
+   "ms": 1569.7,
+   "min": 1459.8,
+   "max": 1705.7,
+   "vsFirst": -3.1
+  },
+  {
+   "exp": "crystal-garden",
+   "name": "alpine",
+   "fx": 1839,
+   "fx9": 27,
+   "look": 1,
+   "ms": 1550.9,
+   "min": 1447.6,
+   "max": 1704.5,
+   "vsFirst": -4.3
+  },
+  {
+   "exp": "healing-bridge",
+   "name": "v8",
+   "fx": 1839,
+   "fx9": 0,
+   "look": 1,
+   "ms": 1394.7,
+   "min": 1321.3,
+   "max": 1529.2,
+   "vsFirst": 0
+  },
+  {
+   "exp": "healing-bridge",
+   "name": "v92",
+   "fx": 1839,
+   "fx9": 27,
+   "look": 1,
+   "ms": 1421.9,
+   "min": 1363.9,
+   "max": 1752.3,
+   "vsFirst": 2
+  },
+  {
+   "exp": "healing-bridge",
+   "name": "rain",
+   "fx": 1839,
+   "fx9": 59,
+   "look": 1,
+   "ms": 1581.1,
+   "min": 1350.7,
+   "max": 1715.2,
+   "vsFirst": 13.4
+  },
+  {
+   "exp": "healing-bridge",
+   "name": "snow",
+   "fx": 1839,
+   "fx9": 91,
+   "look": 1,
+   "ms": 1463.3,
+   "min": 1422.5,
+   "max": 1868,
+   "vsFirst": 4.9
+  },
+  {
+   "exp": "healing-bridge",
+   "name": "alpine",
+   "fx": 1839,
+   "fx9": 27,
+   "look": 1,
+   "ms": 1509.2,
+   "min": 1401.2,
+   "max": 1588.4,
+   "vsFirst": 8.2
+  },
+  {
+   "exp": "selection-pressure",
+   "name": "v8",
+   "fx": 1839,
+   "fx9": 0,
+   "look": 1,
+   "ms": 1579.9,
+   "min": 1519.5,
+   "max": 1799.2,
+   "vsFirst": 0
+  },
+  {
+   "exp": "selection-pressure",
+   "name": "v92",
+   "fx": 1839,
+   "fx9": 27,
+   "look": 1,
+   "ms": 1695.3,
+   "min": 1661.1,
+   "max": 1873.2,
+   "vsFirst": 7.3
+  },
+  {
+   "exp": "selection-pressure",
+   "name": "rain",
+   "fx": 1839,
+   "fx9": 59,
+   "look": 1,
+   "ms": 1701.9,
+   "min": 1665,
+   "max": 1877.5,
+   "vsFirst": 7.7
+  },
+  {
+   "exp": "selection-pressure",
+   "name": "snow",
+   "fx": 1839,
+   "fx9": 91,
+   "look": 1,
+   "ms": 1684.1,
+   "min": 1581,
+   "max": 1749.2,
+   "vsFirst": 6.6
+  },
+  {
+   "exp": "selection-pressure",
+   "name": "alpine",
+   "fx": 1839,
+   "fx9": 27,
+   "look": 1,
+   "ms": 1665.3,
+   "min": 1597.1,
+   "max": 1808.8,
+   "vsFirst": 5.4
+  }
+ ]
+}

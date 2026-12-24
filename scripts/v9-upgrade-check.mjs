@@ -6,6 +6,10 @@ import { createServer } from 'node:http';
 import { readFileSync, existsSync, statSync } from 'node:fs';
 import { join, extname, resolve } from 'node:path';
 const DIRS = [resolve(process.argv[2]), resolve(process.argv[3])];
+// v9.3: OLD/NEW versions and the settings the old build saved (defaults: the 9.1 -> 9.2 case)
+const OLD = process.env.OLD || 'v9.1.0-exp.1', NEW = process.env.NEW || 'v9.2.0-exp.1';
+const SAVED = process.env.SAVED || JSON.stringify({ fx: 3, s: 0.8, look: 0 });
+const OLDFX = Number(process.env.OLDFX || 3), NEWFX = Number(process.env.NEWFX || 27);
 let cur = 0;
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
 const srv = createServer((req, res) => {
@@ -28,15 +32,15 @@ const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
 const ready = () => page.waitForFunction(() => window.__morph && window.__morph.debug().tick > 10, null, { timeout: 120000 });
 const state = () => page.evaluate(async () => { for (let i = 0; i < 50 && !(document.getElementById('about')?.textContent ?? '').startsWith('v'); i++) await new Promise((r) => setTimeout(r, 200)); const r = window.__morph.renderer; return { ver: document.getElementById('about')?.textContent?.split(' ')[0] ?? '', fx9: r.fx9, sky: +r.s9[0].toFixed(2), ter: +r.s9[1].toFixed(2), look: r.skyLook, caches: (await caches.keys()).filter((k) => k.startsWith('morph-v9-')) }; });
 await page.goto(O); await ready(); await page.waitForFunction(() => navigator.serviceWorker.controller, null, { timeout: 60000 }).catch(() => {});
-await page.evaluate(() => localStorage.setItem('morph.v9p.v9.fx', JSON.stringify({ fx: 3, s: 0.8, look: 0 })));
+await page.evaluate((v) => localStorage.setItem('morph.v9p.v9.fx', v), SAVED);
 await page.reload(); await ready();
 const a = await state();
-check('U1 9.1 installed with its own settings (sky 80%, Clear afternoon)', a.ver === 'v9.1.0-exp.1' && a.fx9 === 3 && a.sky === 0.8 && a.look === 0, a);
+check(`U1 ${OLD} installed with its own settings (sky 80%, Clear afternoon)`, a.ver === OLD && a.fx9 === OLDFX && a.sky === 0.8 && a.look === 0, a);
 cur = 1;
-for (let k = 0; k < 6; k++) { await page.evaluate(async () => { const g = await navigator.serviceWorker.getRegistration(); await g?.update(); await new Promise((r) => setTimeout(r, 3000)); }); await page.reload(); await ready(); const s = await state(); if (s.ver === 'v9.2.0-exp.1') break; }
+for (let k = 0; k < 6; k++) { await page.evaluate(async () => { const g = await navigator.serviceWorker.getRegistration(); await g?.update(); await new Promise((r) => setTimeout(r, 3000)); }); await page.reload(); await ready(); const s = await state(); if (s.ver === NEW) break; }
 const b = await state();
-check('U2 the same address now runs 9.2; one morph-v9- cache left', b.ver === 'v9.2.0-exp.1' && b.caches.length === 1, b);
-check('U3 the 9.1 sky settings carried over and the terrain parts were added at full strength', b.fx9 === 27 && b.sky === 0.8 && b.look === 0 && b.ter === 1, b);
+check(`U2 the same address now runs ${NEW}; one morph-v9- cache left`, b.ver === NEW && b.caches.length === 1, b);
+check('U3 the earlier sky settings carried over; terrain on at full strength; new parts at their defaults', b.fx9 === NEWFX && b.sky === 0.8 && b.look === 0 && b.ter === 1, b);
 check('U4 no page errors', errors.length === 0, errors);
 console.log(`upgrade check: ${results.filter((x) => x.pass).length}/${results.length} passed`);
 await browser.close(); srv.close();

@@ -11,7 +11,7 @@ import { ClassicRenderer, replicatorRGB } from './classicRenderer';
 import { GLRenderer } from '../render/glRenderer';
 import { LivingRenderer, V3_LEVELS } from '../render/v3/livingRenderer';
 import { EngineRenderer, ENGINE_LEVELS, FX8 } from '../engine/renderer';
-import { FX9, SKY_LOOKS } from '../engine/sky9';
+import { FX9, SKY_LOOKS, LANDSCAPES } from '../engine/sky9';
 import { nearestRank } from './stats';
 import { QualityController, LEVELS, type QualityMode } from '../render/quality';
 import type { WorldRenderer } from '../render/types';
@@ -112,14 +112,18 @@ const FX8_ALL = FX8_ROWS.reduce((a, r) => a | r.bit, 0);
 const PREF_FX9 = PREF_NS + 'v9.fx';
 const FX9_MASK = FX9.sky | FX9.skyEnv | FX9.terrain | FX9.ground;
 // default look: Deep atmosphere (owner, Dec 24 15:14 "Publish with Deep"); v9.2: terrain with ridgelines and valley floor
-const FX9_DEF = { fx: FX9_MASK, s: 1, t: 1, look: 1 };
-function readFx9(): { fx: number; s: number; t: number; look: number } {
+const FX9_WX = FX9.rain | FX9.snow;
+// v9.3: weather is off until chosen (it changes the whole frame); landscape Highlands is 9.2's land
+const FX9_DEF = { fx: FX9_MASK, s: 1, t: 1, look: 1, land: 0, wi: 0.6, ww: 0.3 };
+type Fx9Pref = { fx: number; s: number; t: number; look: number; land: number; wi: number; ww: number };
+function readFx9(): Fx9Pref {
   try {
     const j = JSON.parse(readPref(PREF_FX9) ?? 'null');
     if (j && typeof j.fx === 'number') {
       // settings saved by 9.1 (no terrain strength yet) get the terrain parts added on, at full strength
       const added = j.t === undefined ? FX9.terrain | FX9.ground : 0;
-      return { fx: (j.fx | added) & FX9_MASK, s: Math.min(1.5, Math.max(0, Number(j.s) || 0)), t: j.t === undefined ? 1 : Math.min(1, Math.max(0, Number(j.t) || 0)), look: SKY_LOOKS[j.look] ? j.look : 0 };
+      const cl = (v: unknown, d: number) => (typeof v === 'number' && isFinite(v) ? Math.min(1, Math.max(0, v)) : d);
+      return { fx: (j.fx | added) & (FX9_MASK | FX9_WX), s: Math.min(1.5, Math.max(0, Number(j.s) || 0)), t: j.t === undefined ? 1 : Math.min(1, Math.max(0, Number(j.t) || 0)), look: SKY_LOOKS[j.look] ? j.look : 0, land: LANDSCAPES[j.land] ? j.land : 0, wi: cl(j.wi, FX9_DEF.wi), ww: cl(j.ww, FX9_DEF.ww) };
     }
   } catch { /* defaults */ }
   return { ...FX9_DEF };
@@ -268,7 +272,7 @@ class App {
         g.fx8 = f8.fx;
         g.s8.set(f8.s);
         const f9 = readFx9();
-        g.fx9 = f9.fx; g.s9[0] = f9.s; g.s9[1] = f9.t; g.skyLook = f9.look;
+        g.fx9 = f9.fx; g.s9[0] = f9.s; g.s9[1] = f9.t; g.skyLook = f9.look; g.landscape = f9.land; g.s9[2] = f9.wi; g.s9[3] = f9.ww;
         g.forceDensity = readPref(PREF_MESH8) === 'fine' ? undefined : 1; // v8.2.5: Light is the default (owner Dec 20 23:55)
         g.onLost = () => this.onGpuLost(g, 'engine');
         g.onRestored = () => {
@@ -525,6 +529,11 @@ class App {
       <div class="row-between"><span>Terrain <span class="muted small" id="fx9v-ter"></span></span><button class="switch" id="fx9-ter" role="switch" aria-checked="true" aria-label="Terrain"></button></div>
       <input class="range" id="fx9s-ter" type="range" min="0" max="100" step="5" aria-label="Terrain strength" />
       <div class="row-between"><span>Valley floor</span><button class="switch" id="fx9-gnd" role="switch" aria-checked="true" aria-label="Valley floor"></button></div>
+      <div class="seg" id="land9">${LANDSCAPES.map((l, i) => `<button data-n="${i}">${l.name}</button>`).join('')}</div>
+      <div class="row-between"><span>Weather <span class="muted small" id="wx9v"></span></span><div class="seg" id="wx9" style="min-width:180px"><button data-w="0">Off</button><button data-w="1">Rain</button><button data-w="2">Snow</button></div></div>
+      <input class="range" id="wx9-amt" type="range" min="5" max="100" step="5" aria-label="Weather intensity" />
+      <div class="row-between"><span>Wind <span class="muted small" id="wind9v"></span></span></div>
+      <input class="range" id="wx9-wind" type="range" min="0" max="100" step="5" aria-label="Wind strength" />
       <div class="seg" id="look9">${SKY_LOOKS.map((l, i) => `<button data-l="${i}">${l.name}</button>`).join('')}</div>
       <div class="row-between"><span>Surface mesh</span><div class="seg" id="mesh8" style="min-width:150px"><button data-m="fine">Fine</button><button data-m="light">Light</button></div></div>
       <div class="row-between"><span>Heat overlay</span><button class="switch" id="heat-view" role="switch" aria-checked="false" aria-label="Heat overlay"></button></div>
@@ -587,10 +596,15 @@ class App {
       this.syncMenu();
     }));
     const saveFx8 = (r: EngineRenderer) => writePref(PREF_FX8, JSON.stringify({ fx: r.fx8, s: FX8_ROWS.map((x) => +r.s8[x.idx].toFixed(2)) }));
-    const saveFx9 = (r: EngineRenderer) => writePref(PREF_FX9, JSON.stringify({ fx: r.fx9, s: +r.s9[0].toFixed(2), t: +r.s9[1].toFixed(2), look: r.skyLook }));
+    const saveFx9 = (r: EngineRenderer) => writePref(PREF_FX9, JSON.stringify({ fx: r.fx9, s: +r.s9[0].toFixed(2), t: +r.s9[1].toFixed(2), look: r.skyLook, land: r.landscape, wi: +r.s9[2].toFixed(2), ww: +r.s9[3].toFixed(2) }));
     const eng = (): EngineRenderer | null => (this.renderer.kind === 'engine' ? (this.renderer as EngineRenderer) : null);
     // the sky switch turns its parts on and off together; terrain and its valley floor need the sky
-    $('#fx9-sky', sheet).addEventListener('click', () => { const r = eng(); if (!r) return; r.fx9 = r.fx9 & FX9.sky ? 0 : FX9_MASK; saveFx9(r); this.syncMenu(); });
+    $('#fx9-sky', sheet).addEventListener('click', () => { const r = eng(); if (!r) return; r.fx9 = r.fx9 & FX9.sky ? r.fx9 & FX9_WX : FX9_MASK | (r.fx9 & FX9_WX); saveFx9(r); this.syncMenu(); });
+    // v9.3: landscape, weather (independent of the sky switch), intensity and wind
+    sheet.querySelectorAll<HTMLElement>('#land9 [data-n]').forEach((b) => b.addEventListener('click', () => { const r = eng(); if (!r) return; r.landscape = Number(b.dataset.n); saveFx9(r); this.syncMenu(); }));
+    sheet.querySelectorAll<HTMLElement>('#wx9 [data-w]').forEach((b) => b.addEventListener('click', () => { const r = eng(); if (!r) return; const w = Number(b.dataset.w); r.fx9 = (r.fx9 & ~FX9_WX) | (w === 1 ? FX9.rain : w === 2 ? FX9.snow : 0); saveFx9(r); this.syncMenu(); }));
+    $('#wx9-amt', sheet).addEventListener('input', (e) => { const r = eng(); if (!r) return; r.s9[2] = Number((e.target as HTMLInputElement).value) / 100; saveFx9(r); this.syncMenu(); });
+    $('#wx9-wind', sheet).addEventListener('input', (e) => { const r = eng(); if (!r) return; r.s9[3] = Number((e.target as HTMLInputElement).value) / 100; saveFx9(r); this.syncMenu(); });
     $('#fx9-ter', sheet).addEventListener('click', () => { const r = eng(); if (!r || !(r.fx9 & FX9.sky)) return; r.fx9 = r.fx9 & FX9.terrain ? r.fx9 & ~(FX9.terrain | FX9.ground) : r.fx9 | FX9.terrain | FX9.ground; saveFx9(r); this.syncMenu(); });
     $('#fx9-gnd', sheet).addEventListener('click', () => { const r = eng(); if (!r || !(r.fx9 & FX9.terrain)) return; r.fx9 ^= FX9.ground; saveFx9(r); this.syncMenu(); });
     $('#fx9s-ter', sheet).addEventListener('input', (e) => { const r = eng(); if (!r) return; r.s9[1] = Number((e.target as HTMLInputElement).value) / 100; saveFx9(r); this.syncMenu(); });
@@ -705,6 +719,14 @@ class App {
       const tp = r ? Math.round(r.s9[1] * 100) : 100;
       tsl.value = String(tp); tsl.disabled = !ter;
       $('#fx9v-ter').textContent = ter ? `${tp}%` : 'off';
+      document.querySelectorAll<HTMLButtonElement>('#land9 [data-n]').forEach((b) => { b.setAttribute('aria-pressed', String(!!r && Number(b.dataset.n) === r.landscape)); b.disabled = !ter; });
+      const wx = r ? (r.fx9 & FX9.rain ? 1 : r.fx9 & FX9.snow ? 2 : 0) : 0;
+      document.querySelectorAll<HTMLButtonElement>('#wx9 [data-w]').forEach((b) => { b.setAttribute('aria-pressed', String(Number(b.dataset.w) === wx)); b.disabled = !r; });
+      const wa = $('#wx9-amt') as HTMLInputElement, ww = $('#wx9-wind') as HTMLInputElement;
+      wa.value = String(r ? Math.round(r.s9[2] * 100) : 60); wa.disabled = !wx;
+      ww.value = String(r ? Math.round(r.s9[3] * 100) : 30); ww.disabled = !wx;
+      $('#wx9v').textContent = wx ? `${wa.value}%` : 'off';
+      $('#wind9v').textContent = wx ? `${ww.value}%` : '';
       document.querySelectorAll<HTMLButtonElement>('#look9 [data-l]').forEach((b) => { b.setAttribute('aria-pressed', String(!!r && Number(b.dataset.l) === r.skyLook)); b.disabled = !on; });
     }
     ($('#bench-btn') as HTMLButtonElement).disabled = kind !== 'engine';

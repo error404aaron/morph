@@ -22,7 +22,9 @@ import { CACHE_VS, cacheFS } from './shaders/cache';
 import { SHELL_VS, SHELL_FS } from './shaders/shell';
 import { NANO_VS, NANO_FS, PART_VS, SPARK_FS, SHARD_FS, QUAD_VS, BG_VS, BG_FS, BRIGHT_FS, BLUR_FS, COMPOSITE_FS } from './shaders/passes';
 import { ENV8_BAKE_FS, BOUNCE8_BAKE_FS, CELL8_BAKE_FS } from './shaders/common';
-import { FX9, fx9Defines, skyUniforms, SKY_LOOKS, SKY9_BAKE_FS, TERRAIN9, TERRAIN9_BAKE_FS } from './sky9';
+import { WEATHER9_VS, WEATHER9_FS } from './weather9';
+const FX9_WX = 32 | 64; // FX9.rain | FX9.snow
+import { FX9, fx9Defines, skyUniforms, SKY_LOOKS, SKY9_BAKE_FS, TERRAIN9, TERRAIN9_BAKE_FS, LANDSCAPES } from './sky9';
 
 export interface EngineLevel {
   name: string;
@@ -251,6 +253,12 @@ export class EngineRenderer implements WorldRenderer {
   /** v9.2: terrain detail drawn this frame (off on busy frames once early busy resolution is armed) */
   ter9Detail = true;
   ter9Bakes = 0;
+  /** v9.3 weather program (compiled on first use) and the particle count drawn last frame */
+  private wx9Prog: Program | null = null;
+  wx9Count = 0;
+  /** v9.3 landscape (index into LANDSCAPES); 0 = 9.2's highlands */
+  landscape = 0;
+  private ter9Kind = -1;
   private readonly ter9u = new Float32Array(4);
   /** v9.1 sky look (index into SKY_LOOKS) */
   skyLook = 0;
@@ -272,6 +280,10 @@ export class EngineRenderer implements WorldRenderer {
     if (u.u_ter9) {
       this.ter9u[0] = TERRAIN9.groundY; this.ter9u[1] = TERRAIN9.tile; this.ter9u[2] = TERRAIN9.haze; this.ter9u[3] = this.s9[1];
       gl.uniform4fv(u.u_ter9, this.ter9u);
+      const L = LANDSCAPES[this.landscape] ?? LANDSCAPES[0];
+      gl.uniform4f(u.u_terA9, L.low[0], L.low[1], L.low[2], L.slope);
+      gl.uniform4f(u.u_terB9, L.rock[0], L.rock[1], L.rock[2], L.snowLine);
+      gl.uniform4f(u.u_terC9, L.ridgeTint[0], L.ridgeTint[1], L.ridgeTint[2], L.snowCap);
       if (this.ridge9Tex && this.ground9Tex) {
         gl.activeTexture(gl.TEXTURE13); gl.bindTexture(gl.TEXTURE_2D, this.ridge9Tex); gl.uniform1i(u.u_ridge9, 13);
         gl.activeTexture(gl.TEXTURE14); gl.bindTexture(gl.TEXTURE_2D, this.ground9Tex); gl.uniform1i(u.u_ground9, 14);
@@ -472,7 +484,7 @@ export class EngineRenderer implements WorldRenderer {
     gl.bindVertexArray(null);
     this.scene = null;
     this.syncFb = null;
-    this.env8Tex = null; this.env8Fb = null; this.env8Prog = null; this.env8Key = ''; this.env8Progs.clear(); this.sky9Tex = null; this.sky9Fb = null; this.sky9Prog = null; this.sky9Key = ''; this.sky9Progs.clear(); this.ridge9Tex = null; this.ground9Tex = null;
+    this.env8Tex = null; this.env8Fb = null; this.env8Prog = null; this.env8Key = ''; this.env8Progs.clear(); this.sky9Tex = null; this.sky9Fb = null; this.sky9Prog = null; this.sky9Key = ''; this.sky9Progs.clear(); this.ridge9Tex = null; this.ground9Tex = null; this.ter9Kind = -1; this.wx9Prog = null;
     this.bnc8Tex = null; this.bnc8Fb = null; this.bnc8Prog = null; this.bnc8Dirty = true;
     this.cell8Tex = null;
     this.bloomA = [];
@@ -493,7 +505,7 @@ export class EngineRenderer implements WorldRenderer {
     this.v7Built = this.v7;
     this.v7Shader = this.v7 && !this.off7.has('shader');
     this.fx8Built = this.fx8;
-    this.fx9Built = this.fx9;
+    this.fx9Built = this.fx9 & ~FX9_WX;
     this.cacheValid = false;
     this.texValid = false;
     // v6 dynamics compile in with one define, so with them off the shaders are the v5 shaders exactly; the v7
@@ -501,7 +513,8 @@ export class EngineRenderer implements WorldRenderer {
     const defs = (dy ? '#define DYN 1\n' : '') + (this.v7Shader ? '#define V7 1\n' : '') + fx8Defines(this.fx8) + (this.fx8 && this.hdr && !this.off7.has('cell8') ? '#define CELL8 1\n' : '');
     // v9: one more set of defines, so with every v9 effect off each shader is the v8 shader exactly
     const defs8 = defs;
-    const defs9 = defs + fx9Defines(this.fx9);
+    // weather compiles into its own program only, so switching it never recompiles the scene shaders
+    const defs9 = defs + fx9Defines(this.fx9 & ~FX9_WX);
     const D8 = (src: string) => (defs8 ? src.replace('precision highp sampler2D;\n', 'precision highp sampler2D;\n' + defs8) : src);
     const D = (src: string) => (defs9 ? src.replace('precision highp sampler2D;\n', 'precision highp sampler2D;\n' + defs9) : src);
     // v7: compiled sets are kept (a few), so switching the v6/v7 path or dynamics back and forth does not recompile
@@ -983,7 +996,7 @@ export class EngineRenderer implements WorldRenderer {
     if (jumped) { this.shards.clear(); this.sparks.clear(); } else this.spawnEvents(w);
     if (this.quality.fine !== this.v7) { this.quality.fine = this.v7; this.quality.scaleIdx = 0; }
     this.quality.v8 = this.v7 && this.fx8 !== 0 && !this.off7.has('ng8');
-    if (this.physOn !== this.dynBuilt || this.v7 !== this.v7Built || (this.v7 && !this.off7.has('shader')) !== this.v7Shader || this.fx8 !== this.fx8Built || this.fx9 !== this.fx9Built) this.buildPrograms();
+    if (this.physOn !== this.dynBuilt || this.v7 !== this.v7Built || (this.v7 && !this.off7.has('shader')) !== this.v7Shader || this.fx8 !== this.fx8Built || (this.fx9 & ~FX9_WX) !== this.fx9Built) this.buildPrograms();
     if ((this.fx9 & (FX9.sky | FX9.terrain)) === (FX9.sky | FX9.terrain)) this.bakeTerrain9();
     if (this.fx8 & FX8.env) this.bakeEnv8();
     if (this.fx9 & FX9.sky) this.bakeSky9();
@@ -1325,6 +1338,36 @@ export class EngineRenderer implements WorldRenderer {
       }
       gl.disable(gl.BLEND);
     }
+    // v9.3 weather: instanced rain streaks or snow flakes, depth-tested against the scene, no depth writes
+    if ((this.fx9 & (FX9.rain | FX9.snow)) && this.s9[2] > 0 && !this.skip.has('weather')) {
+      if (!this.wx9Prog) this.wx9Prog = program(gl, WEATHER9_VS, WEATHER9_FS, 'weather9');
+      const p = this.wx9Prog, u = p.u, snow = (this.fx9 & FX9.snow) !== 0;
+      const shed = this.ebrOn && !this.off7.has('shed9');
+      const n = Math.round((snow ? 900 : 1400) * Math.min(1, this.s9[2]) * (shed ? 0.5 : 1));
+      this.wx9Count = n;
+      if (n > 0) {
+        gl.useProgram(p.prog);
+        gl.uniformMatrix4fv(u.u_viewProj, false, v.viewProj);
+        gl.uniform3fv(u.u_eye, v.eye);
+        gl.uniform3fv(u.u_camR, camR);
+        gl.uniform3fv(u.u_camU, camU);
+        gl.uniform3f(u.u_camF, -vm[2], -vm[6], -vm[10]);
+        const tanY = Math.tan(v.fovy / 2), D = Math.hypot(v.eye[0] - v.camera.cx, v.eye[1] + v.camera.cy, v.eye[2] - 1.2);
+        gl.uniform4f(u.u_frus, tanY * (v.cssW / v.cssH), tanY, D * 0.15, D * 3);
+        gl.uniform4f(u.u_wx9, this.time, snow ? 1 : 0, this.s9[3], (2 * tanY) / v.cssH);
+        const look = SKY_LOOKS[this.skyLook] ?? SKY_LOOKS[0], lc = this.style.light.color;
+        const k = snow ? [0.9, 0.2, 0.05] : [0.5, 0.06, 0];
+        gl.uniform3f(u.u_wxCol9, look.horizon[0] * k[0] + lc[0] * k[1] + k[2], look.horizon[1] * k[0] + lc[1] * k[1] + k[2], look.horizon[2] * k[0] + lc[2] * k[1] + k[2]);
+        gl.uniform1f(u.u_wxAmt9, Math.min(1, this.s9[2]));
+        gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(false);
+        gl.enable(gl.BLEND);
+        if (snow) gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); else gl.blendFunc(gl.ONE, gl.ONE);
+        gl.bindVertexArray(this.quad);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
+        gl.depthMask(true); gl.disable(gl.BLEND);
+        draws++; tris += n * 2;
+      }
+    } else this.wx9Count = 0;
     gl.disable(gl.DEPTH_TEST);
     tp = this.mark('particles', tp);
 
@@ -1467,7 +1510,7 @@ export class EngineRenderer implements WorldRenderer {
     const st = this.style;
     const env9 = (this.fx9 & FX9.skyEnv) !== 0;
     const ter9 = env9 && (this.fx9 & FX9.terrain) !== 0;
-    const key = `${st.light.dir.join()}|${st.light.color.join()}|${this.s8[0]}` + (env9 ? `|sky${this.skyLook}|${this.s9[0]}` : '') + (ter9 ? `|ter${this.s9[1]}|${this.fx9 & FX9.ground}` : '');
+    const key = `${st.light.dir.join()}|${st.light.color.join()}|${this.s8[0]}` + (env9 ? `|sky${this.skyLook}|${this.s9[0]}` : '') + (ter9 ? `|ter${this.s9[1]}|${this.fx9 & FX9.ground}|L${this.landscape}` : '');
     if (key === this.env8Key && this.env8Tex) return;
     // v9.1: a sky-lit variant of the bake program (the v8 program stays exactly as it was)
     const pd = env9 ? fx9Defines(FX9.sky | FX9.skyEnv | (ter9 ? FX9.terrain | (this.fx9 & FX9.ground) : 0)) : '';
@@ -1516,7 +1559,7 @@ export class EngineRenderer implements WorldRenderer {
     const gl = this.gl;
     const st = this.style;
     const ter9 = (this.fx9 & FX9.terrain) !== 0;
-    const key = `${st.light.dir.join()}|${st.light.color.join()}|${this.skyLook}` + (ter9 ? `|ter${this.s9[1]}|${this.fx9 & FX9.ground}` : '');
+    const key = `${st.light.dir.join()}|${st.light.color.join()}|${this.skyLook}` + (ter9 ? `|ter${this.s9[1]}|${this.fx9 & FX9.ground}|L${this.landscape}` : '');
     if (key === this.sky9Key && this.sky9Tex) return;
     // v9.2: a terrain variant of the bake program (the 9.1 program stays exactly as it was)
     const pd = ter9 ? '#define V9_TERRAIN 1\n' + (this.fx9 & FX9.ground ? '#define V9_GROUND 1\n' : '') : '';
@@ -1554,8 +1597,13 @@ export class EngineRenderer implements WorldRenderer {
 
   /** v9.2: bake the terrain textures (ridge profile and ground) once per context; procedural, about 270 k texels. */
   private bakeTerrain9(): void {
-    if (this.ridge9Tex && this.ground9Tex) return;
+    const kind = LANDSCAPES[this.landscape] ? this.landscape : 0;
+    if (this.ridge9Tex && this.ground9Tex && this.ter9Kind === kind) return;
     const gl = this.gl;
+    // v9.3: another landscape rebakes into the same textures (about 270 k texels, only on a change)
+    if (this.ridge9Tex) gl.deleteTexture(this.ridge9Tex);
+    if (this.ground9Tex) gl.deleteTexture(this.ground9Tex);
+    this.ter9Kind = kind;
     const prog = program(gl, QUAD_VS, TERRAIN9_BAKE_FS, 'terrain9-bake');
     const fb = gl.createFramebuffer()!;
     const make = (w: number, h: number, mips: number, wrapS: number, wrapT: number) => {
@@ -1578,6 +1626,7 @@ export class EngineRenderer implements WorldRenderer {
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
       gl.viewport(0, 0, w, h);
       gl.uniform1i(prog.u.u_mode, mode);
+      gl.uniform1i(prog.u.u_kind, kind);
       gl.uniform2f(prog.u.u_size, w, h);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }

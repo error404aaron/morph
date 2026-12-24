@@ -7,7 +7,7 @@ import { readFileSync, existsSync, statSync, writeFileSync, mkdirSync } from 'no
 import { join, extname, resolve } from 'node:path';
 const DIR = resolve(process.argv[2]); const OUT = resolve(process.argv[3]); // looks: name=fx[:s0/s1/s2/s3] (fx = v8 effect bits: 1 env, 2 tone, 4 bloom, 8 plate, 16 coat, 32 fire, 64 haze, 128 agx)
 const S8 = [1, 1, 1, 0.7, 1, 1, 1, 1];
-const LOOKS = process.argv[4].split(',').map((x) => { const [n, rest] = x.split('='); const [fx, fx9, look, sky] = rest.split(':'); return { n, fx: Number(fx), fx9: Number(fx9 || 0), look: Number(look || 0), sky: sky !== undefined ? Number(sky) : 1, s: S8 }; });
+const LOOKS = process.argv[4].split(',').map((x) => { const [n, rest] = x.split('='); const [fx, fx9, look, sky, land, wx] = rest.split(':'); return { n, fx: Number(fx), fx9: Number(fx9 || 0), look: Number(look || 0), sky: sky !== undefined && sky !== '' ? Number(sky) : 1, land: Number(land || 0), wx: wx || '', s: S8 }; });
 const VIEWS = (process.env.VIEWS || 'default,zoom').split(',');
 const PORT = Number(process.env.PORT || 4391);
 mkdirSync(OUT, { recursive: true });
@@ -37,11 +37,11 @@ for (const exp of (process.env.EXPS || 'crystal-garden,healing-bridge,fire-latti
   await frames(30);
   for (const view of VIEWS) {
   await page.evaluate((view) => { const r = window.__morph.renderer, c = r.view.camera; c.reset(true); if (view === 'zoom') c.zoomAt(3, c.gw * 0.5, c.gh * 0.3, true); }, view);
-  for (const { n: name, fx, fx9, look, sky, s: st } of LOOKS) {
-    const d = await page.evaluate(async ([fx, st, fx9, look, sky]) => {
+  for (const { n: name, fx, fx9, look, sky, land, wx, s: st } of LOOKS) {
+    const d = await page.evaluate(async ([fx, st, fx9, look, sky, land, wx]) => {
       const m = window.__morph, r = m.renderer, w = m.engine.world, now = 1000;
       r.skip.add('particles');
-      r.fx8 = fx; r.s8?.set(st); r.time = 0; r.fx9 = fx9; r.skyLook = look; r.s9[0] = sky;
+      r.fx8 = fx; r.s8?.set(st); r.time = 0; r.fx9 = fx9; r.skyLook = look; r.s9[0] = sky; r.landscape = land; if (wx) { const [i, w] = wx.split('/').map(Number); r.s9[2] = i; r.s9[3] = w; }
       r.draw(w, now, 0); r.readFrame();
       const vsU = r.vs.update, phU = r.dyn6?.update;
       r.vs.update = () => false; if (r.dyn6) r.dyn6.update = () => {};
@@ -53,7 +53,7 @@ for (const exp of (process.env.EXPS || 'crystal-garden,healing-bridge,fire-latti
       ts.sort((a, b) => a - b);
       let bin = ''; for (let i = 0; i < px.length; i += 0x8000) bin += String.fromCharCode.apply(null, px.subarray(i, i + 0x8000));
       return { w: r.canvas.width, h: r.canvas.height, ms: ts[2], b64: btoa(bin) };
-    }, [fx, st, fx9, look, sky]);
+    }, [fx, st, fx9, look, sky, land, wx]);
     writeFileSync(join(OUT, `${exp}-${view}-${name}.rgba`), Buffer.from(d.b64, 'base64'));
     meta.rows.push({ exp, view, name, fx, fx9, look, sky, w: d.w, h: d.h, medianDrawMs: +d.ms.toFixed(1) });
     console.log(exp, view, name, d.w + 'x' + d.h, d.ms.toFixed(1), 'ms');

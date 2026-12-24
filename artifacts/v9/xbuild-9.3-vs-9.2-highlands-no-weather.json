@@ -1,0 +1,104 @@
+{
+ "fx8": 0,
+ "note": "SwiftShader. Same frozen frame (seed 1, 300 ticks, paused, time fixed, particles off, v7 path) rendered by the reference and candidate builds; FNV-1a hashes of the 8-bit presented frame and of both surface-cache targets.",
+ "reference": "/tmp/dist-c3final",
+ "candidate": "/tmp/dist-c4",
+ "rows": [
+  {
+   "exp": "crystal-garden",
+   "quality": "Low",
+   "buffer": "390x844",
+   "imageSame": true,
+   "cacheSame": true,
+   "channels": 1316640
+  },
+  {
+   "exp": "crystal-garden",
+   "quality": "High",
+   "buffer": "780x1688",
+   "imageSame": true,
+   "cacheSame": true,
+   "channels": 5266560
+  },
+  {
+   "exp": "healing-bridge",
+   "quality": "Low",
+   "buffer": "390x844",
+   "imageSame": true,
+   "cacheSame": true,
+   "channels": 1316640
+  },
+  {
+   "exp": "healing-bridge",
+   "quality": "High",
+   "buffer": "780x1688",
+   "imageSame": true,
+   "cacheSame": true,
+   "channels": 5266560
+  },
+  {
+   "exp": "fire-lattice",
+   "quality": "Low",
+   "buffer": "390x844",
+   "imageSame": true,
+   "cacheSame": true,
+   "channels": 1316640
+  },
+  {
+   "exp": "fire-lattice",
+   "quality": "High",
+   "buffer": "780x1688",
+   "imageSame": true,
+   "cacheSame": true,
+   "channels": 5266560
+  },
+  {
+   "exp": "replicator-soup",
+   "quality": "Low",
+   "buffer": "390x844",
+   "imageSame": true,
+   "cacheSame": true,
+   "channels": 1316640
+  },
+  {
+   "exp": "replicator-soup",
+   "quality": "High",
+   "buffer": "780x1688",
+   "imageSame": true,
+   "cacheSame": true,
+   "channels": 5266560
+  },
+  {
+   "exp": "avalanche",
+   "quality": "Low",
+   "buffer": "390x844",
+   "imageSame": true,
+   "cacheSame": true,
+   "channels": 1316640
+  },
+  {
+   "exp": "avalanche",
+   "quality": "High",
+   "buffer": "780x1688",
+   "imageSame": true,
+   "cacheSame": true,
+   "channels": 5266560
+  },
+  {
+   "exp": "selection-pressure",
+   "quality": "Low",
+   "buffer": "390x844",
+   "imageSame": true,
+   "cacheSame": true,
+   "channels": 1316640
+  },
+  {
+   "exp": "selection-pressure",
+   "quality": "High",
+   "buffer": "780x1688",
+   "imageSame": true,
+   "cacheSame": true,
+   "channels": 5266560
+  }
+ ]
+}
