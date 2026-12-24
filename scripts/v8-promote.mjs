@@ -42,7 +42,7 @@ const until = async (p, pre) => { let i; for (let k = 0; k < 6; k++) { await ope
 const keys = () => page.evaluate(() => caches.keys());
 const render = () => page.evaluate(() => { const r = window.__morph.renderer; return { fx: r.fx8, light: r.forceDensity === 1, quality: window.__morph.quality.mode, store: Object.fromEntries(Object.keys(localStorage).filter((k) => k.startsWith('morph.')).sort().map((k) => [k, localStorage.getItem(k).slice(0, 80)])) }; });
 const save = async () => { await page.waitForTimeout(3000); await page.evaluate(() => window.__morph.autosave?.()); await page.waitForTimeout(600); const s = await page.evaluate(() => ({ tick: window.__morph.engine.world.tick, exp: window.__morph.engine.experimentId })); await page.goto('about:blank'); return s; };
-const PREV = [['/morph/v7/', 'v7.0.0-rc.1'], ['/morph/v7-ebr/', 'v7.0.4-exp.2'], ['/morph/v8/', 'v8.2.15-rc.1']];
+const PREV = [['/morph/v7/', 'v7.0.0-rc.1'], ['/morph/v7-ebr/', 'v7.0.4-exp.2'], ['/morph/v8/', 'v8.2.15-rc.2']];
 
 go(T0);
 for (const [p] of PREV) await open(p);
@@ -57,9 +57,9 @@ await page.evaluate(() => window.__morph.loadExperiment('fire-lattice', 7));
 const s7 = await save();
 
 go(T1);
-const i1 = await until('/morph/', 'v8.2.15-rc.1');
-await check('R1 T1 (promoted): /morph/ updates to v8.2.15-rc.1, its new morph-main- cache replaces v7\'s, previews\' caches kept', async () => {
-  const k = await keys(); assert(i1.ver.startsWith('v8.2.15-rc.1') && i1.ctl === '/morph/sw.js', JSON.stringify(i1));
+const i1 = await until('/morph/', 'v8.2.15-rc.2');
+await check('R1 T1 (promoted): /morph/ updates to v8.2.15-rc.2, its new morph-main- cache replaces v7\'s, previews\' caches kept', async () => {
+  const k = await keys(); assert(i1.ver.startsWith('v8.2.15-rc.2') && i1.ctl === '/morph/sw.js', JSON.stringify(i1));
   assert(!k.includes(mainV7) && k.some((x) => x.startsWith('morph-main-') && x !== mainV7), k.join());
   assert(k0.filter((x) => !x.startsWith('morph-main-')).every((x) => k.includes(x)), 'a preview cache was lost: ' + k.join());
   return { i1, caches: k };
@@ -76,7 +76,7 @@ await check('R4 the preview keeps its own settings (Fine, lowered effects) next 
 await open('/morph/'); await page.evaluate(() => { localStorage.removeItem('morph.main.v8.mesh'); });
 await ctx.setOffline(true);
 await page.goto(O + '/morph/'); await ready();
-await check('R5 /morph/ (v8) opens offline and runs', async () => { const i = await info(); const t0 = i.tick; await page.evaluate(() => { window.__morph.playing = true; }); await page.waitForFunction((t) => window.__morph.engine.world.tick > t + 5, t0, { timeout: 60000 }).catch(() => {}); const t1 = await page.evaluate(() => window.__morph.engine.world.tick); assert(i.ver.startsWith('v8.2.15-rc.1') && t1 > t0, JSON.stringify({ i, t1 })); return { i, t1 }; });
+await check('R5 /morph/ (v8) opens offline and runs', async () => { const i = await info(); const t0 = i.tick; await page.evaluate(() => { window.__morph.playing = true; }); await page.waitForFunction((t) => window.__morph.engine.world.tick > t + 5, t0, { timeout: 60000 }).catch(() => {}); const t1 = await page.evaluate(() => window.__morph.engine.world.tick); assert(i.ver.startsWith('v8.2.15-rc.2') && t1 > t0, JSON.stringify({ i, t1 })); return { i, t1 }; });
 await ctx.setOffline(false);
 await page.evaluate(() => window.__morph.loadExperiment('avalanche', 3));
 const s8 = await save();

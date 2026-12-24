@@ -4,39 +4,39 @@
   "ok": true,
   "info": {
    "head": [
-    "MORPH v8.2.15-rc.1 touch test 2026-12-23 09:50 UTC",
+    "MORPH v8.2.15-rc.2 touch test 2026-12-24 10:48 UTC",
     "Device: (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/141.0.7390.0 Safari/537.36",
-    "Avalanche, fixed Low, v8 effects 0, surface mesh Fine; 20 taps; 45.8 fps during the test",
-    "First visual response (the dent under the finger): p50 68 ms, p95 114 ms, max 114 ms; 2 of 20 at 100 ms or more",
-    "Matter appears (placed by the simulation):        p50 177 ms, p95 200 ms, max 200 ms; 20 of 20 at 100 ms or more"
+    "Avalanche, fixed Low, v8 effects 0, surface mesh Fine; 20 taps; 36.9 fps during the test",
+    "First visual response (the dent under the finger): p50 91 ms, p95 116 ms, max 116 ms; 6 of 20 at 100 ms or more",
+    "Matter appears (placed by the simulation):        p50 188 ms, p95 235 ms, max 235 ms; 20 of 20 at 100 ms or more"
    ],
    "tool": "push"
   }
  },
  {
-  "name": "T2 held touches (160 ms): matter appears at least 50 ms after the dent (the pinch wait), never before it",
+  "name": "T2 held touches (160 ms): matter appears at least 20 ms after the dent (the 30 ms pinch wait), never before it",
   "ok": true,
   "info": {
-   "vis": 68.2999999999538,
-   "mat": 176.50000000004638,
-   "gapMedian": 100
+   "vis": 90.7000000000462,
+   "mat": 187.800000000012,
+   "gapMedian": 99.90000000000055
   }
  },
  {
   "name": "T3 quick taps (20 ms): matter follows the dent sooner than with held touches, never before it",
   "ok": true,
   "info": {
-   "vis": 69.60000000002401,
-   "mat": 122.09999999995307,
-   "gapMedian": 66.69999999999891,
-   "heldGapMedian": 100
+   "vis": 99.300000000012,
+   "mat": 158.20000000001164,
+   "gapMedian": 50.100000000000364,
+   "heldGapMedian": 99.90000000000055
   }
  },
  {
   "name": "T4 Last touch test shows the saved run after a reload",
   "ok": true,
   "info": {
-   "head": "MORPH v8.2.15-rc.1 touch test 2026-12-23 09:50 UTC"
+   "head": "MORPH v8.2.15-rc.2 touch test 2026-12-24 10:48 UTC"
   }
  },
  {
@@ -46,6 +46,14 @@
    "morph.quality",
    "morph.v8.touch"
   ]
+ },
+ {
+  "name": "T7 a pinch with both fingers together, or the second 10 ms later, places no matter",
+  "ok": true,
+  "info": {
+   "together": 0,
+   "lag10": 0
+  }
  },
  {
   "name": "T6 no page errors",

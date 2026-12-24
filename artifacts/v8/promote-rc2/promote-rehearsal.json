@@ -1,0 +1,191 @@
+{
+ "note": "Local rehearsal on a copy of the gh-pages tree; nothing pushed. T0/T1/T2 = preview staged / promoted / reverted.",
+ "T0": "856145b",
+ "T1": "54bae50",
+ "T2": "a2d74d5",
+ "results": [
+  {
+   "name": "R0 T0: /morph/ is v7.0.4-exp.2 under its own worker; the preview has Fine mesh and lowered effects saved",
+   "pass": true,
+   "v": {
+    "i": {
+     "path": "/morph/",
+     "ver": "v7.0.4-exp.2",
+     "ctl": "/morph/sw.js",
+     "tick": 53,
+     "exp": "crystal-garden"
+    },
+    "caches": [
+     "morph-v7-a8a3eb627fc6",
+     "morph-v7ebr-8943ffb492a4",
+     "morph-v8-0a8d045eb18a",
+     "morph-main-8943ffb492a4"
+    ],
+    "prevFx": {
+     "fx": 1839,
+     "s": [
+      0.5,
+      0.5,
+      0.5,
+      0.35,
+      0.5,
+      0.5,
+      0.5,
+      0.5
+     ]
+    }
+   }
+  },
+  {
+   "name": "R1 T1 (promoted): /morph/ updates to v8.2.15-rc.2, its new morph-main- cache replaces v7's, previews' caches kept",
+   "pass": true,
+   "v": {
+    "i1": {
+     "path": "/morph/",
+     "ver": "v8.2.15-rc.2",
+     "ctl": "/morph/sw.js",
+     "tick": 158,
+     "exp": "fire-lattice"
+    },
+    "caches": [
+     "morph-v7-a8a3eb627fc6",
+     "morph-v7ebr-8943ffb492a4",
+     "morph-v8-0a8d045eb18a",
+     "morph-main-0a8d045eb18a"
+    ]
+   }
+  },
+  {
+   "name": "R2 settings migration: production runs v8's defaults (all eight effects, Light mesh) although the preview saved Fine and lowered effects; quality mode carried from v7",
+   "pass": true,
+   "v": {
+    "fx": 1839,
+    "light": true,
+    "quality": "auto",
+    "store": {
+     "morph.v8.fx": "{\"fx\":1839,\"s\":[0.5,0.5,0.5,0.35,0.5,0.5,0.5,0.5]}",
+     "morph.v8.mesh": "fine"
+    },
+    "strengths": null
+   }
+  },
+  {
+   "name": "R3 the save written under v7 resumes in v8 (same scene, tick not behind)",
+   "pass": true,
+   "v": {
+    "s7": {
+     "tick": 30,
+     "exp": "fire-lattice"
+    },
+    "resumedAt": 158
+   }
+  },
+  {
+   "name": "R4 the preview keeps its own settings (Fine, lowered effects) next to production",
+   "pass": true,
+   "v": {
+    "fx": 1839,
+    "light": false,
+    "quality": "auto",
+    "store": {
+     "morph.main.v8.mesh": "fine",
+     "morph.v8.fx": "{\"fx\":1839,\"s\":[0.5,0.5,0.5,0.35,0.5,0.5,0.5,0.5]}",
+     "morph.v8.mesh": "fine"
+    }
+   }
+  },
+  {
+   "name": "R5 /morph/ (v8) opens offline and runs",
+   "pass": true,
+   "v": {
+    "i": {
+     "path": "/morph/",
+     "ver": "v8.2.15-rc.2",
+     "ctl": "/morph/sw.js",
+     "tick": 158,
+     "exp": "fire-lattice"
+    },
+    "t1": 173
+   }
+  },
+  {
+   "name": "R6 T2 (reverted): /morph/ goes back to v7.0.4-exp.2, its original cache returns, the v8 root cache is removed",
+   "pass": true,
+   "v": {
+    "i2": {
+     "path": "/morph/",
+     "ver": "v7.0.4-exp.2",
+     "ctl": "/morph/sw.js",
+     "tick": 97,
+     "exp": "avalanche"
+    },
+    "caches": [
+     "morph-v7-a8a3eb627fc6",
+     "morph-v7ebr-8943ffb492a4",
+     "morph-v8-0a8d045eb18a",
+     "morph-main-8943ffb492a4"
+    ]
+   }
+  },
+  {
+   "name": "R7 the save written under v8 resumes in v7 (same scene, tick not behind)",
+   "pass": true,
+   "v": {
+    "s8": {
+     "tick": 31,
+     "exp": "avalanche"
+    },
+    "resumedAt": 97
+   }
+  },
+  {
+   "name": "R8 /morph/v7/ untouched through promote and revert (v7.0.0-rc.1)",
+   "pass": true,
+   "v": {
+    "path": "/morph/v7/",
+    "ver": "v7.0.0-rc.1",
+    "ctl": "/morph/v7/sw.js",
+    "tick": 95,
+    "exp": "avalanche"
+   }
+  },
+  {
+   "name": "R8 /morph/v7-ebr/ untouched through promote and revert (v7.0.4-exp.2)",
+   "pass": true,
+   "v": {
+    "path": "/morph/v7-ebr/",
+    "ver": "v7.0.4-exp.2",
+    "ctl": "/morph/v7-ebr/sw.js",
+    "tick": 97,
+    "exp": "avalanche"
+   }
+  },
+  {
+   "name": "R8 /morph/v8/ untouched through promote and revert (v8.2.15-rc.2)",
+   "pass": true,
+   "v": {
+    "path": "/morph/v8/",
+    "ver": "v8.2.15-rc.2",
+    "ctl": "/morph/v8/sw.js",
+    "tick": 77,
+    "exp": "avalanche"
+   }
+  },
+  {
+   "name": "R9 /morph/ (v7) opens offline after the rollback",
+   "pass": true,
+   "v": {
+    "path": "/morph/",
+    "ver": "v7.0.4-exp.2",
+    "ctl": "/morph/sw.js",
+    "tick": 94,
+    "exp": "avalanche"
+   }
+  },
+  {
+   "name": "R10 no page errors",
+   "pass": true,
+   "v": 0
+  }
+ ]
+}

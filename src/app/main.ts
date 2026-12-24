@@ -65,7 +65,9 @@ function sustainedText(run: SustainRun, minutes?: number): string {
   }
   return lines.join('\n');
 }
-const PINCH_GRACE_MS = 70; // a second finger landing within this window turns a touch into a pinch
+// a second finger landing within this window turns a touch into a pinch. v8.2.15-rc.2: 70 -> 30 ms (owner, Dec 24: the
+// under-100 ms touch target is judged on matter appearing; rc.1 on the phone: matter p95 129 ms, about 59 ms plus this wait)
+const PINCH_GRACE_MS = 30;
 const SPEEDS = [0.25, 0.5, 1, 2, 4];
 const DRAW_MATS = [M.FEED, M.CRYSTAL, M.MESH, M.REPLICATOR, M.WALL, M.HEATER];
 const MAT_SWATCH: Record<number, string> = {
@@ -807,7 +809,7 @@ class App {
       `First visual response (the dent under the finger): ${line(run.vis)}`,
       `Matter appears (placed by the simulation):        ${line(run.mat)}`,
       'Each time runs from the touch event to the start of the display refresh that shows it; the display may add up to one more refresh (about 17 ms) that the page cannot see.',
-      'Matter waits up to 70 ms after a finger lands so that a two-finger pinch never leaves a dab; lifting the finger sooner places it at once.',
+      `Matter waits up to ${PINCH_GRACE_MS} ms after a finger lands so that a two-finger pinch never leaves a dab; lifting the finger sooner places it at once.`,
       `Per tap, visual / matter ms: ${run.vis.map((v, i) => `${v.toFixed(0)}/${run.mat[i].toFixed(0)}`).join(' ')}`,
     ].join('\n');
     $('#bench-out').textContent = text;
