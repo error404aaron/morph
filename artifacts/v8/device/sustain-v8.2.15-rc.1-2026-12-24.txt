@@ -1,0 +1,15 @@
+MORPH v8.2.15-rc.1 sustained run 2026-12-24 10:10 UTC: completed
+(Owner's pasted text, relayed Dec 24 10:42 UTC. Unplugged/battery not yet confirmed by the owner at the time of recording.)
+Device: (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148
+v8 effects 1839, surface mesh Light; Auto quality as in normal use, running the whole time; sim 1x; each scene 60 s per round, 5 rounds (30.1 min in all)
+Screen kept awake: on; graphics context lost: 0 time(s)
+Per cell: fps (p95 frame ms, CPU ms per frame) and the quality Auto held at the end of that minute; + marks a sustained-load hold:
+Scene               round 1                     | round 2                     | round 3                     | round 4                     | round 5                     
+Crystal Garden      58.9 (19, 5.2) Low 80%      | 54.2 (33, 5.8) Low          | 54.8 (33, 4.8) Low 80%      | 58.0 (21, 4.8) Low 80%      | 58.1 (21, 5.6) Low          
+Self-Healing Bridge 60.1 (17, 4.6) Low 80%      | 60.1 (17, 3.9) Low          | 59.8 (17, 3.9) Medium 90%   | 60.1 (17, 3.9) Low 80%      | 60.1 (17, 3.9) Low          
+Fire Lattice        60.1 (18, 4.5) Low 80%      | 60.1 (18, 4.7) Low          | 59.8 (18, 4.7) Low          | 60.1 (18, 4.6) Low          | 59.5 (18, 4.7) Medium 80%   
+Replicator Soup     60.1 (18, 4.3) Low 80%      | 60.1 (17, 4.2) Low          | 59.9 (18, 4.6) Low 80%+     | 59.8 (18, 4.2) Low          | 60.1 (18, 4.2) Low          
+Avalanche           60.1 (17, 4.0) Low 80%      | 60.0 (17, 4.0) Low          | 60.1 (17, 4.0) Low 80%+     | 60.1 (17, 4.0) Low          | 60.1 (17, 4.0) Low          
+Selection Pressure  59.9 (18, 4.2) High         | 59.4 (18, 4.1) High 80%     | 60.0 (18, 4.3) Low 90%      | 60.0 (18, 4.2) High 80%     | 59.2 (18, 4.2) Medium 80%   
+Average fps by round: 1: 59.8, 2: 59.0, 3: 59.1, 4: 59.7, 5: 59.5
+Last round against the first: -0.6% fps; Auto steps in all: 67
