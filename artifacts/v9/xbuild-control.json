@@ -1,0 +1,88 @@
+{
+ "fx8": 1839,
+ "note": "SwiftShader. Same frozen frame (seed 1, 300 ticks, paused, time fixed, particles off, v7 path) rendered by the reference and candidate builds; FNV-1a hashes of the 8-bit presented frame and of both surface-cache targets.",
+ "reference": "/tmp/dist-base",
+ "candidate": "/tmp/dist-base",
+ "rows": [
+  {
+   "exp": "crystal-garden",
+   "quality": "Low",
+   "buffer": "390x844",
+   "imageSame": false,
+   "cacheSame": true,
+   "channels": 1316640,
+   "channelsDiffer": 27,
+   "maxDiff": 10
+  },
+  {
+   "exp": "crystal-garden",
+   "quality": "Medium",
+   "buffer": "624x1350",
+   "imageSame": false,
+   "cacheSame": true,
+   "channels": 3369600,
+   "channelsDiffer": 8,
+   "maxDiff": 5
+  },
+  {
+   "exp": "crystal-garden",
+   "quality": "High",
+   "buffer": "780x1688",
+   "imageSame": false,
+   "cacheSame": true,
+   "channels": 5266560,
+   "channelsDiffer": 23,
+   "maxDiff": 4
+  },
+  {
+   "exp": "crystal-garden",
+   "quality": "Ultra",
+   "buffer": "780x1688",
+   "imageSame": false,
+   "cacheSame": true,
+   "channels": 5266560,
+   "channelsDiffer": 20,
+   "maxDiff": 1
+  },
+  {
+   "exp": "avalanche",
+   "quality": "Low",
+   "buffer": "390x844",
+   "imageSame": false,
+   "cacheSame": true,
+   "channels": 1316640,
+   "channelsDiffer": 6,
+   "maxDiff": 8
+  },
+  {
+   "exp": "avalanche",
+   "quality": "Medium",
+   "buffer": "624x1350",
+   "imageSame": false,
+   "cacheSame": true,
+   "channels": 3369600,
+   "channelsDiffer": 8,
+   "maxDiff": 9
+  },
+  {
+   "exp": "avalanche",
+   "quality": "High",
+   "buffer": "780x1688",
+   "imageSame": false,
+   "cacheSame": true,
+   "channels": 5266560,
+   "channelsDiffer": 7,
+   "maxDiff": 4
+  },
+  {
+   "exp": "avalanche",
+   "quality": "Ultra",
+   "buffer": "780x1688",
+   "imageSame": false,
+   "cacheSame": true,
+   "channels": 5266560,
+   "channelsDiffer": 6,
+   "maxDiff": 2
+  }
+ ]
+}

@@ -1,7 +1,7 @@
 {
   "name": "morph",
-  "version": "8.2.15-rc.2",
-  "description": "MORPH v8: programmable-matter simulation PWA with the MORPH Engine 3D renderer",
+  "version": "9.1.0-exp.1",
+  "description": "MORPH v9: programmable-matter simulation PWA with the MORPH Engine 3D renderer",
   "scripts": {
     "dev": "vite",
     "typecheck": "tsc --noEmit -p .",

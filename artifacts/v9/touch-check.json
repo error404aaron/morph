@@ -1,0 +1,63 @@
+[
+ {
+  "name": "T1 the touch test ends after 20 taps with both readings and per-tap times, and restores the tool",
+  "ok": true,
+  "info": {
+   "head": [
+    "MORPH v9.1.0-exp.1 touch test 2026-12-24 12:52 UTC",
+    "Device: (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/141.0.7390.0 Safari/537.36",
+    "Avalanche, fixed Low, v8 effects 0, v9 environment 0, surface mesh Fine; 20 taps; 37.6 fps during the test",
+    "First visual response (the dent under the finger): p50 92 ms, p95 118 ms, max 126 ms; 7 of 20 at 100 ms or more",
+    "Matter appears (placed by the simulation):        p50 181 ms, p95 221 ms, max 228 ms; 20 of 20 at 100 ms or more"
+   ],
+   "tool": "push"
+  }
+ },
+ {
+  "name": "T2 held touches (160 ms): matter appears at least 20 ms after the dent (the 30 ms pinch wait), never before it",
+  "ok": true,
+  "info": {
+   "vis": 92.79999999981374,
+   "mat": 185.89999999999964,
+   "gapMedian": 100
+  }
+ },
+ {
+  "name": "T3 quick taps (20 ms): matter follows the dent sooner than with held touches, never before it",
+  "ok": true,
+  "info": {
+   "vis": 89.79999999999927,
+   "mat": 142.29999999972097,
+   "gapMedian": 50.100000000000364,
+   "heldGapMedian": 100
+  }
+ },
+ {
+  "name": "T4 Last touch test shows the saved run after a reload",
+  "ok": true,
+  "info": {
+   "head": "MORPH v9.1.0-exp.1 touch test 2026-12-24 12:53 UTC"
+  }
+ },
+ {
+  "name": "T5 at an address other than /morph/ the settings keep their names (morph.v8.*)",
+  "ok": true,
+  "info": [
+   "morph.quality",
+   "morph.v8.touch"
+  ]
+ },
+ {
+  "name": "T7 a pinch with both fingers together, or the second 10 ms later, places no matter",
+  "ok": true,
+  "info": {
+   "together": 0,
+   "lag10": 0
+  }
+ },
+ {
+  "name": "T6 no page errors",
+  "ok": true,
+  "info": []
+ }
+]

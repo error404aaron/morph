@@ -22,6 +22,7 @@ import { CACHE_VS, cacheFS } from './shaders/cache';
 import { SHELL_VS, SHELL_FS } from './shaders/shell';
 import { NANO_VS, NANO_FS, PART_VS, SPARK_FS, SHARD_FS, QUAD_VS, BG_VS, BG_FS, BRIGHT_FS, BLUR_FS, COMPOSITE_FS } from './shaders/passes';
 import { ENV8_BAKE_FS, BOUNCE8_BAKE_FS, CELL8_BAKE_FS } from './shaders/common';
+import { FX9, fx9Defines, skyUniforms, SKY_LOOKS, SKY9_BAKE_FS } from './sky9';
 
 export interface EngineLevel {
   name: string;
@@ -237,6 +238,39 @@ export class EngineRenderer implements WorldRenderer {
   /** relief mesh vertices per cell used by the last frame (checks read it) */
   meshPer8 = 0;
   private env8Key = '';
+  private env8Progs = new Map<string, Program>();
+  /** v9 effects (bit mask of FX9). 0 = the v8 image exactly: no v9 code is compiled in. */
+  fx9 = 0;
+  private fx9Built = 0;
+  /** v9 effect strengths: sky, (reserved) */
+  readonly s9 = new Float32Array([1, 0, 0, 0]);
+  /** v9.1 sky look (index into SKY_LOOKS) */
+  skyLook = 0;
+  private sky9Tex: WebGLTexture | null = null;
+  private sky9Fb: WebGLFramebuffer | null = null;
+  private sky9Prog: Program | null = null;
+  private sky9Key = '';
+  sky9Bakes = 0;
+  private readonly fx9u = new Float32Array(4);
+  private readonly amb9 = new Float32Array(6);
+  /** v9: set the sky uniforms on a program that declares them (no-ops where it does not). */
+  private setSky9(u: Program['u']): void {
+    const gl = this.gl, st = this.style, look = SKY_LOOKS[this.skyLook] ?? SKY_LOOKS[0];
+    const k = skyUniforms(look, st.light.dir, st.light.color);
+    gl.uniform3fv(u.u_sun9, k.sun); gl.uniform4fv(u.u_skyA9, k.A); gl.uniform4fv(u.u_skyB9, k.B);
+    gl.uniform4fv(u.u_skyC9, k.C); gl.uniform4fv(u.u_sunA9, k.S);
+    this.fx9u[0] = this.s9[0]; this.fx9u[1] = look.sun;
+    gl.uniform4fv(u.u_fx9, this.fx9u);
+    if (u.u_amb9) {
+      // hemisphere irradiance of the sky above and the ground below (rough averages of the analytic sky)
+      const sy = Math.max(st.light.dir[1], 0);
+      for (let i = 0; i < 3; i++) {
+        this.amb9[i] = look.zenith[i] * 0.45 + look.horizon[i] * 0.55;
+        this.amb9[3 + i] = look.ground[i] * (0.35 + 0.65 * sy) * 0.6 + look.horizon[i] * 0.85 * 0.4;
+      }
+      gl.uniform3fv(u.u_amb9, this.amb9);
+    }
+  }
   /** v7 diagnostics: cells whose cache inputs changed last frame, by cause, and whether the cache was redrawn whole. */
   readonly why7 = { field: 0, cls: 0, dyn: 0, phys: 0, occ: 0, shell: 0, touch: 0, full: 0, tiles: 0, b2a: 0, ebr: 0 };
   /** EBR: scene resolution used on busy frames, relative to the level's full resolution. */
@@ -422,7 +456,7 @@ export class EngineRenderer implements WorldRenderer {
     gl.bindVertexArray(null);
     this.scene = null;
     this.syncFb = null;
-    this.env8Tex = null; this.env8Fb = null; this.env8Prog = null; this.env8Key = '';
+    this.env8Tex = null; this.env8Fb = null; this.env8Prog = null; this.env8Key = ''; this.env8Progs.clear(); this.sky9Tex = null; this.sky9Fb = null; this.sky9Prog = null; this.sky9Key = '';
     this.bnc8Tex = null; this.bnc8Fb = null; this.bnc8Prog = null; this.bnc8Dirty = true;
     this.cell8Tex = null;
     this.bloomA = [];
@@ -443,14 +477,19 @@ export class EngineRenderer implements WorldRenderer {
     this.v7Built = this.v7;
     this.v7Shader = this.v7 && !this.off7.has('shader');
     this.fx8Built = this.fx8;
+    this.fx9Built = this.fx9;
     this.cacheValid = false;
     this.texValid = false;
     // v6 dynamics compile in with one define, so with them off the shaders are the v5 shaders exactly; the v7
     // performance path is one more define, so with it off the shaders are the v6 shaders exactly
     const defs = (dy ? '#define DYN 1\n' : '') + (this.v7Shader ? '#define V7 1\n' : '') + fx8Defines(this.fx8) + (this.fx8 && this.hdr && !this.off7.has('cell8') ? '#define CELL8 1\n' : '');
-    const D = (src: string) => (defs ? src.replace('precision highp sampler2D;\n', 'precision highp sampler2D;\n' + defs) : src);
+    // v9: one more set of defines, so with every v9 effect off each shader is the v8 shader exactly
+    const defs8 = defs;
+    const defs9 = defs + fx9Defines(this.fx9);
+    const D8 = (src: string) => (defs8 ? src.replace('precision highp sampler2D;\n', 'precision highp sampler2D;\n' + defs8) : src);
+    const D = (src: string) => (defs9 ? src.replace('precision highp sampler2D;\n', 'precision highp sampler2D;\n' + defs9) : src);
     // v7: compiled sets are kept (a few), so switching the v6/v7 path or dynamics back and forth does not recompile
-    const key = `${st}|${c}|${this.direct}|${defs}`;
+    const key = `${st}|${c}|${this.direct}|${defs9}`;
     const have = this.progSets.get(key);
     if (have) { this.P = have; return; }
     if (this.progSets.size >= 4) {
@@ -465,8 +504,8 @@ export class EngineRenderer implements WorldRenderer {
       nano: program(gl, D(NANO_VS), D(NANO_FS), 'nano'),
       spark: program(gl, PART_VS, D(SPARK_FS), 'spark'),
       shard: program(gl, PART_VS, D(SHARD_FS), 'shard'),
-      bg: program(gl, QUAD_VS, D(BG_FS), 'bg'),
-      bgFar: program(gl, BG_VS, D(BG_FS), 'bg-far'),
+      bg: program(gl, QUAD_VS, D8(BG_FS), 'bg'),
+      bgFar: program(gl, D(BG_VS), D(BG_FS), 'bg-far'),
       bright: program(gl, QUAD_VS, D(BRIGHT_FS), 'bright'),
       blur: program(gl, QUAD_VS, D(BLUR_FS), 'blur'),
       comp: program(gl, QUAD_VS, D(COMPOSITE_FS), 'composite'),
@@ -878,6 +917,7 @@ export class EngineRenderer implements WorldRenderer {
         gl.uniformMatrix3fv(u.u_rim8, false, e.rim);
         gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_CUBE_MAP, this.env8Tex); gl.uniform1i(u.u_env8, 9);
       }
+      if (this.fx9 & FX9.skyEnv) this.setSky9(u);
       if (u.u_bounce8 && this.bnc8Tex) { gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_2D, this.bnc8Tex); gl.uniform1i(u.u_bounce8, 10); }
       if (u.u_cell8) { if (!this.cell8Tex) this.bakeCell8(); gl.activeTexture(gl.TEXTURE11); gl.bindTexture(gl.TEXTURE_2D, this.cell8Tex); gl.uniform1i(u.u_cell8, 11); }
     }
@@ -927,8 +967,9 @@ export class EngineRenderer implements WorldRenderer {
     if (jumped) { this.shards.clear(); this.sparks.clear(); } else this.spawnEvents(w);
     if (this.quality.fine !== this.v7) { this.quality.fine = this.v7; this.quality.scaleIdx = 0; }
     this.quality.v8 = this.v7 && this.fx8 !== 0 && !this.off7.has('ng8');
-    if (this.physOn !== this.dynBuilt || this.v7 !== this.v7Built || (this.v7 && !this.off7.has('shader')) !== this.v7Shader || this.fx8 !== this.fx8Built) this.buildPrograms();
+    if (this.physOn !== this.dynBuilt || this.v7 !== this.v7Built || (this.v7 && !this.off7.has('shader')) !== this.v7Shader || this.fx8 !== this.fx8Built || this.fx9 !== this.fx9Built) this.buildPrograms();
     if (this.fx8 & FX8.env) this.bakeEnv8();
+    if (this.fx9 & FX9.sky) this.bakeSky9();
     if (this.physOn) {
       const tq = performance.now();
       this.dyn6.update(w, this.vs, Math.min(dt, 100), jumped, this.vs.touch);
@@ -1143,6 +1184,12 @@ export class EngineRenderer implements WorldRenderer {
       gl.uniform1i(bp.u.u_style, STYLE_INDEX[this.style.id]);
       gl.uniform1i(bp.u.u_direct, this.direct ? 1 : 0);
       if (this.fx8) this.setFx8(bp.u);
+      if (far && (this.fx9 & FX9.sky) && this.sky9Tex) {
+        this.setSky9(bp.u);
+        gl.uniformMatrix4fv(bp.u.u_inv9, false, v.inv);
+        gl.uniform3fv(bp.u.u_eye9, v.eye);
+        gl.activeTexture(gl.TEXTURE12); gl.bindTexture(gl.TEXTURE_CUBE_MAP, this.sky9Tex); gl.uniform1i(bp.u.u_sky9, 12);
+      }
       gl.bindVertexArray(this.quad);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       draws++;
@@ -1399,9 +1446,14 @@ export class EngineRenderer implements WorldRenderer {
   private bakeEnv8(): void {
     const gl = this.gl;
     const st = this.style;
-    const key = `${st.light.dir.join()}|${st.light.color.join()}|${this.s8[0]}`;
+    const env9 = (this.fx9 & FX9.skyEnv) !== 0;
+    const key = `${st.light.dir.join()}|${st.light.color.join()}|${this.s8[0]}` + (env9 ? `|sky${this.skyLook}|${this.s9[0]}` : '');
     if (key === this.env8Key && this.env8Tex) return;
-    if (!this.env8Prog) this.env8Prog = program(gl, QUAD_VS, ENV8_BAKE_FS, 'env8-bake');
+    // v9.1: a sky-lit variant of the bake program (the v8 program stays exactly as it was)
+    const pd = env9 ? fx9Defines(FX9.sky | FX9.skyEnv) : '';
+    let ep = this.env8Progs.get(pd);
+    if (!ep) { ep = program(gl, QUAD_VS, pd ? ENV8_BAKE_FS.replace('precision highp sampler2D;\n', 'precision highp sampler2D;\n' + pd) : ENV8_BAKE_FS, 'env8-bake'); this.env8Progs.set(pd, ep); }
+    this.env8Prog = ep;
     if (!this.env8Tex) {
       this.env8Tex = gl.createTexture()!;
       gl.bindTexture(gl.TEXTURE_CUBE_MAP, this.env8Tex);
@@ -1419,6 +1471,7 @@ export class EngineRenderer implements WorldRenderer {
     gl.uniformMatrix3fv(u.u_key8, false, e.key);
     gl.uniformMatrix3fv(u.u_rim8, false, e.rim);
     this.setFx8(u);
+    if (env9) this.setSky9(u);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.env8Fb);
     gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.disable(gl.SCISSOR_TEST);
     gl.bindVertexArray(this.quad);
@@ -1435,6 +1488,43 @@ export class EngineRenderer implements WorldRenderer {
     }
     gl.bindVertexArray(null);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+
+  /** v9.1: bake the sky into a 128 px RGBM cube (backdrop only: one level, linear) when the look, the key light or
+   *  its colour changed. About 100 k texels of a short shader: only on change. */
+  private bakeSky9(): void {
+    const gl = this.gl;
+    const st = this.style;
+    const key = `${st.light.dir.join()}|${st.light.color.join()}|${this.skyLook}`;
+    if (key === this.sky9Key && this.sky9Tex) return;
+    if (!this.sky9Prog) this.sky9Prog = program(gl, QUAD_VS, SKY9_BAKE_FS, 'sky9-bake');
+    if (!this.sky9Tex) {
+      this.sky9Tex = gl.createTexture()!;
+      gl.bindTexture(gl.TEXTURE_CUBE_MAP, this.sky9Tex);
+      gl.texStorage2D(gl.TEXTURE_CUBE_MAP, 1, gl.RGBA8, 128, 128);
+      gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      this.sky9Fb = gl.createFramebuffer()!;
+    }
+    this.sky9Key = key;
+    const p = this.sky9Prog, u = p.u;
+    gl.useProgram(p.prog);
+    this.setSky9(u);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.sky9Fb);
+    gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.disable(gl.SCISSOR_TEST);
+    gl.bindVertexArray(this.quad);
+    gl.viewport(0, 0, 128, 128);
+    gl.uniform1f(u.u_size, 128);
+    for (let f = 0; f < 6; f++) {
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_CUBE_MAP_POSITIVE_X + f, this.sky9Tex, 0);
+      gl.uniform1i(u.u_face, f);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+    gl.bindVertexArray(null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    this.sky9Bakes++;
   }
 
   /** v8.2: bake the view-independent bounce term into a grid-resolution texture (half float where the context can

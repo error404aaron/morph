@@ -11,6 +11,8 @@ import { ClassicRenderer, replicatorRGB } from './classicRenderer';
 import { GLRenderer } from '../render/glRenderer';
 import { LivingRenderer, V3_LEVELS } from '../render/v3/livingRenderer';
 import { EngineRenderer, ENGINE_LEVELS, FX8 } from '../engine/renderer';
+import { FX9, SKY_LOOKS } from '../engine/sky9';
+import { nearestRank } from './stats';
 import { QualityController, LEVELS, type QualityMode } from '../render/quality';
 import type { WorldRenderer } from '../render/types';
 import { putSave, getSave, listSaves, deleteSave, requestPersistence, type SaveMeta } from './storage';
@@ -30,14 +32,16 @@ const AUTO_CAP_MS = 20000;
  * Light mesh). The v7-era settings (quality, graphics, dynamics) carry over from v7 exactly as they always have, and a
  * rollback to v7 reads only those. Every other address keeps the names used so far.
  */
-const PREF_NS = typeof location !== 'undefined' && /^\/morph\/(index\.html)?$/.test(location.pathname) ? 'morph.main.' : 'morph.';
+const PREF_NS = typeof location !== 'undefined' && /^\/morph\/(index\.html)?$/.test(location.pathname) ? 'morph.main.'
+  // v9.1: the /morph/v9/ preview keeps its effect settings and run logs apart from /morph/v8/ (v8 finding 66)
+  : typeof location !== 'undefined' && /^\/morph\/v9\//.test(location.pathname) ? 'morph.v9p.' : 'morph.';
 // v8.2.15: where the sustained run keeps its progress (one run, overwritten by the next)
 const SUSTAIN_KEY = PREF_NS + 'v8.sustain';
 // v8.2.15-rc.1: the last touch test
 const TOUCH_KEY = PREF_NS + 'v8.touch';
 const TOUCH_TAPS = 20;
 type TapRec = { down: number; visArmed: boolean; vis: number; matQueued: boolean; matArmed: boolean; mat: number };
-type SustainRun = { v: string; started: string; done: boolean; stopped: boolean; rounds: number; perSceneMs: number; fx: number; mesh: string; ua: string; wake: string; lost: number; saved: string; cells: { round: number; id: string; name: string; fps: number; p95: number; work: number; level: string; steps: number; hold: boolean; hidden: boolean }[] };
+type SustainRun = { v: string; started: string; done: boolean; stopped: boolean; rounds: number; perSceneMs: number; fx: number; fx9?: number; mesh: string; ua: string; wake: string; lost: number; saved: string; cells: { round: number; id: string; name: string; fps: number; p95: number; work: number; level: string; steps: number; hold: boolean; hidden: boolean }[] };
 function sustainedText(run: SustainRun, minutes?: number): string {
   const f1 = (v: number) => (v > 0 ? v.toFixed(1) : 'n/a');
   const names = [...new Set(run.cells.map((c) => c.name))];
@@ -46,7 +50,7 @@ function sustainedText(run: SustainRun, minutes?: number): string {
   const lines = [
     `MORPH v${run.v} sustained run ${run.started.slice(0, 16).replace('T', ' ')} UTC: ${state}`,
     `Device: ${run.ua.replace(/^Mozilla\/5\.0 /, '').slice(0, 110)}`,
-    `v8 effects ${run.fx}, surface mesh ${run.mesh}; Auto quality as in normal use, running the whole time; sim 1x; each scene ${Math.round(run.perSceneMs / 1000)} s per round, ${run.rounds} rounds${minutes !== undefined ? ` (${minutes.toFixed(1)} min in all)` : ''}`,
+    `v8 effects ${run.fx}${run.fx9 !== undefined ? `, v9 environment ${run.fx9}` : ''}, surface mesh ${run.mesh}; Auto quality as in normal use, running the whole time; sim 1x; each scene ${Math.round(run.perSceneMs / 1000)} s per round, ${run.rounds} rounds${minutes !== undefined ? ` (${minutes.toFixed(1)} min in all)` : ''}`,
     `Screen kept awake: ${run.wake}; graphics context lost: ${run.lost} time(s)${run.cells.some((c) => c.hidden) ? '; the page was hidden during at least one scene (marked *)' : ''}`,
     'Per cell: fps (p95 frame ms, CPU ms per frame) and the quality Auto held at the end of that minute; + marks a sustained-load hold:',
     `Scene               ${Array.from({ length: maxRound }, (_, i) => `round ${i + 1}`.padEnd(28)).join('| ')}`,
@@ -103,6 +107,17 @@ const FX8_ROWS = [
   { bit: FX8.bounce, idx: 7, name: 'Bounce light', max: 200, def: 100 },
 ];
 const FX8_ALL = FX8_ROWS.reduce((a, r) => a | r.bit, 0);
+// v9.1 sky and atmosphere: one switch and strength, a part that lets the sky light the scene, and the sky's look.
+// Off draws v8's image exactly.
+const PREF_FX9 = PREF_NS + 'v9.fx';
+const FX9_DEF = { fx: FX9.sky | FX9.skyEnv, s: 1, look: 1 }; // default look: Deep atmosphere (keeps v8's contrast)
+function readFx9(): { fx: number; s: number; look: number } {
+  try {
+    const j = JSON.parse(readPref(PREF_FX9) ?? 'null');
+    if (j && typeof j.fx === 'number') return { fx: j.fx & (FX9.sky | FX9.skyEnv), s: Math.min(1.5, Math.max(0, Number(j.s) || 0)), look: SKY_LOOKS[j.look] ? j.look : 0 };
+  } catch { /* defaults */ }
+  return { ...FX9_DEF };
+}
 function readFx8(): { fx: number; s: number[] } {
   const d = { fx: FX8_ALL, s: FX8_ROWS.map((r) => r.def / 100) };
   try {
@@ -246,6 +261,8 @@ class App {
         const f8 = readFx8();
         g.fx8 = f8.fx;
         g.s8.set(f8.s);
+        const f9 = readFx9();
+        g.fx9 = f9.fx; g.s9[0] = f9.s; g.skyLook = f9.look;
         g.forceDensity = readPref(PREF_MESH8) === 'fine' ? undefined : 1; // v8.2.5: Light is the default (owner Dec 20 23:55)
         g.onLost = () => this.onGpuLost(g, 'engine');
         g.onRestored = () => {
@@ -495,6 +512,11 @@ class App {
       <h3>v8 rendering</h3>
       ${FX8_ROWS.map((r) => `<div class="row-between"><span>${r.name} <span class="muted small" id="fx8v-${r.bit}"></span></span><button class="switch" id="fx8-${r.bit}" role="switch" aria-checked="true" aria-label="${r.name}"></button></div>
       <input class="range" id="fx8s-${r.bit}" type="range" min="0" max="${r.max}" step="5" aria-label="${r.name} strength" />`).join('')}
+      <h3>v9 environment</h3>
+      <div class="row-between"><span>Sky and atmosphere <span class="muted small" id="fx9v-sky"></span></span><button class="switch" id="fx9-sky" role="switch" aria-checked="true" aria-label="Sky and atmosphere"></button></div>
+      <input class="range" id="fx9s-sky" type="range" min="0" max="150" step="5" aria-label="Sky strength" />
+      <div class="row-between"><span>Sky lights the scene</span><button class="switch" id="fx9-env" role="switch" aria-checked="true" aria-label="Sky lights the scene"></button></div>
+      <div class="seg" id="look9">${SKY_LOOKS.map((l, i) => `<button data-l="${i}">${l.name}</button>`).join('')}</div>
       <div class="row-between"><span>Surface mesh</span><div class="seg" id="mesh8" style="min-width:150px"><button data-m="fine">Fine</button><button data-m="light">Light</button></div></div>
       <div class="row-between"><span>Heat overlay</span><button class="switch" id="heat-view" role="switch" aria-checked="false" aria-label="Heat overlay"></button></div>
       <h3>Run</h3>
@@ -555,6 +577,12 @@ class App {
       this.syncMenu();
     }));
     const saveFx8 = (r: EngineRenderer) => writePref(PREF_FX8, JSON.stringify({ fx: r.fx8, s: FX8_ROWS.map((x) => +r.s8[x.idx].toFixed(2)) }));
+    const saveFx9 = (r: EngineRenderer) => writePref(PREF_FX9, JSON.stringify({ fx: r.fx9, s: +r.s9[0].toFixed(2), look: r.skyLook }));
+    const eng = (): EngineRenderer | null => (this.renderer.kind === 'engine' ? (this.renderer as EngineRenderer) : null);
+    $('#fx9-sky', sheet).addEventListener('click', () => { const r = eng(); if (!r) return; r.fx9 ^= FX9.sky; if (!(r.fx9 & FX9.sky)) r.fx9 &= ~FX9.skyEnv; else r.fx9 |= FX9.skyEnv; saveFx9(r); this.syncMenu(); });
+    $('#fx9-env', sheet).addEventListener('click', () => { const r = eng(); if (!r || !(r.fx9 & FX9.sky)) return; r.fx9 ^= FX9.skyEnv; saveFx9(r); this.syncMenu(); });
+    $('#fx9s-sky', sheet).addEventListener('input', (e) => { const r = eng(); if (!r) return; r.s9[0] = Number((e.target as HTMLInputElement).value) / 100; saveFx9(r); this.syncMenu(); });
+    sheet.querySelectorAll<HTMLElement>('#look9 [data-l]').forEach((b) => b.addEventListener('click', () => { const r = eng(); if (!r) return; r.skyLook = Number(b.dataset.l); saveFx9(r); this.syncMenu(); }));
     for (const row of FX8_ROWS) {
       $(`#fx8-${row.bit}`, sheet).addEventListener('click', () => {
         if (this.renderer.kind !== 'engine') return;
@@ -642,6 +670,19 @@ class App {
       sl.disabled = !on;
       $(`#fx8v-${row.bit}`).textContent = on ? `${pct}%` : 'off';
     }
+    {
+      const r = kind === 'engine' ? (this.renderer as EngineRenderer) : null;
+      const on = !!r && (r.fx9 & FX9.sky) !== 0;
+      const sw = $('#fx9-sky') as HTMLButtonElement;
+      sw.setAttribute('aria-checked', String(on)); sw.disabled = !r;
+      const env = $('#fx9-env') as HTMLButtonElement;
+      env.setAttribute('aria-checked', String(on && (r!.fx9 & FX9.skyEnv) !== 0)); env.disabled = !on;
+      const sl = $('#fx9s-sky') as HTMLInputElement;
+      const pct = r ? Math.round(r.s9[0] * 100) : 100;
+      sl.value = String(pct); sl.disabled = !on;
+      $('#fx9v-sky').textContent = on ? `${pct}%` : 'off';
+      document.querySelectorAll<HTMLButtonElement>('#look9 [data-l]').forEach((b) => { b.setAttribute('aria-pressed', String(!!r && Number(b.dataset.l) === r.skyLook)); b.disabled = !on; });
+    }
     ($('#bench-btn') as HTMLButtonElement).disabled = kind !== 'engine';
     ($('#bench8-btn') as HTMLButtonElement).disabled = kind !== 'engine';
     ($('#prof8-btn') as HTMLButtonElement).disabled = kind !== 'engine';
@@ -697,7 +738,7 @@ class App {
     document.addEventListener('visibilitychange', onVis);
     r.canvas.addEventListener('webglcontextlost', onLost);
     type Cell = { round: number; id: string; name: string; fps: number; p95: number; work: number; level: string; steps: number; hold: boolean; hidden: boolean };
-    const run = { v: __APP_VERSION__, started: new Date().toISOString(), done: false, stopped: false, rounds, perSceneMs: per, fx: r.fx8, mesh: r.forceDensity === 1 ? 'Light' : 'Fine', ua: navigator.userAgent, wake, lost: 0, cells: [] as Cell[], saved: '' };
+    const run = { v: __APP_VERSION__, started: new Date().toISOString(), done: false, stopped: false, rounds, perSceneMs: per, fx: r.fx8, fx9: r.fx9, mesh: r.forceDensity === 1 ? 'Light' : 'Fine', ua: navigator.userAgent, wake, lost: 0, cells: [] as Cell[], saved: '' };
     const store = () => { run.saved = new Date().toISOString(); run.wake = wake; run.lost = lost; try { localStorage.setItem(SUSTAIN_KEY, JSON.stringify(run)); } catch { /* storage full or blocked: the run still reports at the end */ } };
     store();
     this.quality.setMode('auto', performance.now());
@@ -794,18 +835,18 @@ class App {
     const fps = t.frames / Math.max(0.001, (now - t.t0) / 1000);
     const run = { v: __APP_VERSION__, at: new Date().toISOString(), ua: navigator.userAgent, scene: getExperiment(this.engine.experimentId).name,
       quality: `${this.quality.mode === 'auto' ? 'Auto' : 'fixed'} ${ENGINE_LEVELS[this.quality.level].name}${this.quality.scale < 1 ? ` ${Math.round(this.quality.scale * 100)}%` : ''}`,
-      fx: this.renderer.kind === 'engine' ? (this.renderer as EngineRenderer).fx8 : 0, mesh: this.renderer.kind === 'engine' && (this.renderer as EngineRenderer).forceDensity === 1 ? 'Light' : 'Fine', fps, vis: t.taps.map((x) => x.vis), mat: t.taps.map((x) => x.mat) };
+      fx: this.renderer.kind === 'engine' ? (this.renderer as EngineRenderer).fx8 : 0, fx9: this.renderer.kind === 'engine' ? (this.renderer as EngineRenderer).fx9 : 0, mesh: this.renderer.kind === 'engine' && (this.renderer as EngineRenderer).forceDensity === 1 ? 'Light' : 'Fine', fps, vis: t.taps.map((x) => x.vis), mat: t.taps.map((x) => x.mat) };
     try { localStorage.setItem(TOUCH_KEY, JSON.stringify(run)); } catch { /* storage blocked: still shown */ }
     this.showTouch(run);
   }
 
-  private showTouch(run: { v: string; at: string; ua: string; scene: string; quality: string; fx: number; mesh: string; fps: number; vis: number[]; mat: number[] }): string {
-    const pct = (a: number[], q: number) => { const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(q * s.length))] ?? NaN; };
+  private showTouch(run: { v: string; at: string; ua: string; scene: string; quality: string; fx: number; fx9?: number; mesh: string; fps: number; vis: number[]; mat: number[] }): string {
+    const pct = nearestRank; // v9.1: nearest rank (v8 printed the largest tap as "p95")
     const line = (a: number[]) => `p50 ${pct(a, 0.5).toFixed(0)} ms, p95 ${pct(a, 0.95).toFixed(0)} ms, max ${Math.max(...a).toFixed(0)} ms; ${a.filter((x) => x >= 100).length} of ${a.length} at 100 ms or more`;
     const text = [
       `MORPH v${run.v} touch test ${run.at.slice(0, 16).replace('T', ' ')} UTC`,
       `Device: ${run.ua.replace(/^Mozilla\/5\.0 /, '')}`,
-      `${run.scene}, ${run.quality}, v8 effects ${run.fx}, surface mesh ${run.mesh}; ${run.vis.length} taps; ${run.fps.toFixed(1)} fps during the test`,
+      `${run.scene}, ${run.quality}, v8 effects ${run.fx}${run.fx9 !== undefined ? `, v9 environment ${run.fx9}` : ''}, surface mesh ${run.mesh}; ${run.vis.length} taps; ${run.fps.toFixed(1)} fps during the test`,
       `First visual response (the dent under the finger): ${line(run.vis)}`,
       `Matter appears (placed by the simulation):        ${line(run.mat)}`,
       'Each time runs from the touch event to the start of the display refresh that shows it; the display may add up to one more refresh (about 17 ms) that the page cannot see.',
@@ -1260,7 +1301,8 @@ class App {
     await this.autosave();
     this.closeSheets();
     const r = this.renderer as EngineRenderer;
-    const saved = { engine: this.engine, playing: this.playing, speedIdx: this.speedIdx, mode: this.quality.mode, v7: r.v7, fx8: r.fx8, mesh: r.forceDensity, ebrArmed: r.ebrArmed };
+    const saved = { engine: this.engine, playing: this.playing, speedIdx: this.speedIdx, mode: this.quality.mode, v7: r.v7, fx8: r.fx8, mesh: r.forceDensity, ebrArmed: r.ebrArmed, fx9: r.fx9 };
+    r.fx9 = 0; // v9.1: the benchmarks measure v7/v8 exactly as before; v9 environment columns come with 9.5
     const meshName = r.forceDensity === 1 ? 'Light' : 'Fine';
     // v8: the effects as set in the menu (all four if every one is off, so the comparison still means something)
     const fx8On = r.fx8 || FX8_ALL;
@@ -1421,6 +1463,7 @@ class App {
       this.engine = saved.engine;
       r.v7 = saved.v7;
       r.fx8 = saved.fx8;
+      r.fx9 = saved.fx9;
       r.forceDensity = saved.mesh;
       r.dbg8 = 0;
       r.profile = false; r.phaseSum = null;

@@ -1,0 +1,39 @@
+[
+ {
+  "name": "S1 (P21a) one sky bake at start, none over 60 running frames",
+  "pass": true,
+  "v": {
+   "atStart": 1,
+   "after60": 1
+  }
+ },
+ {
+  "name": "S2 (P21c) draw calls and triangles unchanged with the sky on",
+  "pass": true,
+  "v": {
+   "off": {
+    "draws": 3,
+    "tris": 55296
+   },
+   "on": {
+    "draws": 3,
+    "tris": 55296
+   },
+   "same": true,
+   "control": true
+  }
+ },
+ {
+  "name": "S3 (P21g) a still scene draws the same frame twice with the sky on (control: sky off)",
+  "pass": true,
+  "v": {
+   "sky": true,
+   "control": true
+  }
+ },
+ {
+  "name": "S4 no page errors",
+  "pass": true,
+  "v": []
+ }
+]

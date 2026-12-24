@@ -1,0 +1,157 @@
+{
+ "results": [
+  {
+   "name": "fresh start: all eight v8 effects on at default strengths, Surface mesh Light",
+   "ok": true,
+   "info": {
+    "fx": 1839,
+    "s": [
+     1,
+     1,
+     1,
+     0.7,
+     1,
+     1,
+     1,
+     1
+    ],
+    "env": true,
+    "mesh": 1,
+    "fine": null,
+    "light": null
+   }
+  },
+  {
+   "name": "switching all eight off gives fx8 = 0 (v7 shaders)",
+   "ok": true,
+   "info": {
+    "fx": 0,
+    "s": [
+     1,
+     1,
+     1,
+     0.7,
+     1,
+     1,
+     1,
+     1
+    ],
+    "env": true,
+    "mesh": 1,
+    "fine": "false",
+    "light": "true"
+   }
+  },
+  {
+   "name": "sliders are disabled while their effect is off",
+   "ok": true
+  },
+  {
+   "name": "studio + plate on with sliders 130% and 40%",
+   "ok": true,
+   "info": {
+    "fx": 9,
+    "s": [
+     1.3,
+     1,
+     1,
+     0.4,
+     1,
+     1,
+     1,
+     1
+    ],
+    "env": true,
+    "mesh": 1,
+    "fine": "false",
+    "light": "true"
+   }
+  },
+  {
+   "name": "labels show strength or off",
+   "ok": true,
+   "info": [
+    "130%",
+    "off",
+    "40%"
+   ]
+  },
+  {
+   "name": "Surface mesh shows Light pressed by default",
+   "ok": true,
+   "info": "false,true"
+  },
+  {
+   "name": "Surface mesh Fine: the level mesh, more triangles, button pressed, remembered",
+   "ok": true,
+   "info": {
+    "s": {
+     "fx": 9,
+     "s": [
+      1.3,
+      1,
+      1,
+      0.4,
+      1,
+      1,
+      1,
+      1
+     ],
+     "env": true,
+     "mesh": "fine",
+     "fine": "true",
+     "light": "false"
+    },
+    "triFine": 221462,
+    "triLight": 55496
+   }
+  },
+  {
+   "name": "Light: 1 vertex per cell with effects on; all eight off draws the level (v7) mesh, 2 per cell at High",
+   "ok": true,
+   "info": {
+    "perOn": 1,
+    "perOff": 2,
+    "triOff": 221438,
+    "triFine": 221462
+   }
+  },
+  {
+   "name": "settings persist across a reload (effects, strengths, Surface mesh Fine)",
+   "ok": true,
+   "info": {
+    "fx": 9,
+    "s": [
+     1.3,
+     1,
+     1,
+     0.4,
+     1,
+     1,
+     1,
+     1
+    ],
+    "env": true,
+    "mesh": "fine",
+    "fine": null,
+    "light": null
+   }
+  },
+  {
+   "name": "context loss and restore with v8 effects on: engine back, studio cube rebuilt",
+   "ok": true,
+   "info": {
+    "lost": false,
+    "env": true,
+    "fx": 9,
+    "kind": "engine"
+   }
+  },
+  {
+   "name": "no page errors",
+   "ok": true,
+   "info": []
+  }
+ ],
+ "errors": []
+}

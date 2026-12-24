@@ -2,7 +2,7 @@
 const VERSION = '__VERSION__';
 // Each MORPH build family keeps its own cache prefix: v1, the v2-v7 previews and the main address can share an origin
 // (CacheStorage is per origin, not per scope) without one deleting another's offline copy.
-const PREFIX = 'morph-v8-';
+const PREFIX = 'morph-v9-';
 const CACHE = `${PREFIX}${VERSION}`;
 const PRECACHE = __PRECACHE__;
 const SCOPE = new URL(self.registration.scope).pathname; // e.g. /morph/v7/

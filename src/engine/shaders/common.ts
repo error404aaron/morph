@@ -1,5 +1,7 @@
 /** Shared GLSL for the MORPH Engine: field reconstruction, physically based shading, studio environment, shadows. */
 
+import { SKY9_UNIFORMS, SKY9_FN } from '../sky9';
+
 export const HEADER = `#version 300 es
 precision highp float;
 precision highp int;
@@ -227,12 +229,19 @@ uniform vec4 u_fx8; // v8 effect strengths: studio, tone, bloom, plate polish
 uniform samplerCube u_env8;
 uniform mat3 u_key8;
 uniform mat3 u_rim8;
+#ifdef V9_SKYENV
+uniform vec4 u_fx9;
+uniform vec3 u_amb9[2]; // v9.1 sky-lit ambient: sky and ground irradiance
+#endif
 vec3 envStudio(vec3 r, float rough) {
   vec4 e = textureLod(u_env8, r, sqrt(clamp(rough, 0.0, 1.0)) * 5.0);
   return e.rgb * (e.a * 8.0);
 }
 vec3 envDiffuse(vec3 n) {
   vec3 c = mix(vec3(0.05, 0.04, 0.032), vec3(0.10, 0.11, 0.135), n.z * 0.5 + 0.5);
+#ifdef V9_SKYENV
+  c = mix(c, mix(u_amb9[1], u_amb9[0], n.y * 0.5 + 0.5) * max(u_fx9.x, 1.0), min(u_fx9.x, 1.0) * 0.5);
+#endif
   c += u_fx8.x * u_lightCol * 0.16 * max(dot(n, u_key8[0]), 0.0);
   c += vec3(0.36, 0.55, 1.0) * 0.03 * max(dot(n, u_rim8[0]), 0.0);
   return c;
@@ -509,6 +518,13 @@ vec3 env8A(vec3 r, float rough) {
   vec3 c = mix(vec3(0.016, 0.018, 0.024), vec3(0.05, 0.058, 0.075), smoothstep(-0.1, 0.9, z));
   c += vec3(0.07, 0.075, 0.085) * exp(-abs(z - 0.08) * 9.0);
   c += vec3(0.055, 0.036, 0.022) * smoothstep(0.0, -0.8, z);
+#ifdef V9_SKYENV
+  // v9.1 sky-lit: the sky replaces the studio's dark surroundings (rough surfaces see it softened toward its
+  // average); the key softbox and rim strip stay, the overhead panels fade as the sky takes over
+  float s9 = min(u_fx9.x, 1.0);
+  vec3 sk9 = sky9(normalize(mix(r, vec3(0.0, 1.0, 0.0), a * 0.35)));
+  c = mix(c, sk9 * max(u_fx9.x, 1.0), s9);
+#endif
   // key softbox on the light's side, with a brighter core (one edge distance serves both)
   float ek = rectE8(r, u_key8, vec2(0.42, 0.6));
   c += u_fx8.x * u_lightCol * (3.4 * (1.0 - smoothstep(-blur, blur, ek)) + 1.6 * (1.0 - smoothstep(-0.22 - blur, -0.22 + blur, ek))) * dim;
@@ -523,6 +539,9 @@ vec3 env8A(vec3 r, float rough) {
       vec2 gq = abs(fract(p / vec2(0.633, 0.62) + 0.5) - 0.5);
       panel *= mix(1.0, smoothstep(0.02, 0.065 + blur * 0.5, min(gq.x * 0.633, gq.y * 0.62)), 1.0 - smoothstep(0.1, 0.5, a)); // gaps several cube texels wide: thinner ones alias in the 128 px cube and shimmer in reflections
     }
+#ifdef V9_SKYENV
+    panel *= 1.0 - 0.6 * s9;
+#endif
     c += u_fx8.x * vec3(0.78, 0.82, 0.9) * 0.95 * panel * dim;
   }
   // cool rim strip opposite the key
@@ -540,6 +559,10 @@ uniform int u_face;
 uniform float u_rough;
 uniform float u_size;
 out vec4 o;
+#ifdef V9_SKYENV
+${SKY9_UNIFORMS}
+${SKY9_FN}
+#endif
 ${ENV8_ANALYTIC}
 void main() {
   vec2 st = gl_FragCoord.xy / u_size * 2.0 - 1.0;

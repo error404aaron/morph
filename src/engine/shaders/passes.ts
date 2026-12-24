@@ -1,5 +1,6 @@
 /** Instanced microstructures (prototype C), particles, background and the HDR post chain. */
 import { HEADER, FIELD, SHADING, TONEMAP } from './common';
+import { SKY9_UNIFORMS } from '../sky9';
 
 const SHADOW_FROM_OCC = `
 uniform sampler2D u_occ;
@@ -249,7 +250,18 @@ void main() {
 export const BG_VS = `${HEADER}
 layout(location = 0) in vec2 a_pos;
 out vec2 v_uv;
-void main() { v_uv = a_pos * 0.5 + 0.5; gl_Position = vec4(a_pos, 1.0, 1.0); }`;
+#ifdef V9_SKY
+// v9.1: the far-plane point behind this corner in homogeneous world coordinates (linear across the quad; divided
+// per pixel), so the backdrop knows each pixel's view direction
+uniform mat4 u_inv9;
+out vec4 v_far9;
+#endif
+void main() {
+  v_uv = a_pos * 0.5 + 0.5; gl_Position = vec4(a_pos, 1.0, 1.0);
+#ifdef V9_SKY
+  v_far9 = u_inv9 * vec4(a_pos, 1.0, 1.0);
+#endif
+}`;
 
 export const QUAD_VS = `${HEADER}
 layout(location = 0) in vec2 a_pos;
@@ -260,6 +272,12 @@ export const BG_FS = `${HEADER}
 uniform int u_style;
 uniform int u_direct;
 in vec2 v_uv;
+#ifdef V9_SKY
+${SKY9_UNIFORMS}
+uniform samplerCube u_sky9;
+uniform vec3 u_eye9;
+in vec4 v_far9;
+#endif
 out vec4 o;
 ${TONEMAP}
 void main() {
@@ -274,6 +292,14 @@ void main() {
   pool *= 1.8;
 #endif
   c = c * 1.2 + pool * (u_style == 1 ? vec3(0.45, 0.9, 1.0) : vec3(1.0)) + vec3(0.012, 0.011, 0.01) * smoothstep(0.35, 0.0, v_uv.y);
+#endif
+#ifdef V9_SKY
+  // v9.1 sky: one fetch from the baked sky cube along this pixel's view direction, plus the sun disc
+  vec3 d9 = normalize(v_far9.xyz / v_far9.w - u_eye9);
+  vec4 e9 = texture(u_sky9, d9);
+  vec3 s9 = e9.rgb * (e9.a * 8.0);
+  s9 += u_sunA9.rgb * u_fx9.y * smoothstep(0.99986, 0.99993, dot(d9, u_sun9));
+  c = mix(c, s9 * max(u_fx9.x, 1.0), min(u_fx9.x, 1.0));
 #endif
   if (u_direct == 1) c = DISPLAY(c);
   o = vec4(c, 1.0);

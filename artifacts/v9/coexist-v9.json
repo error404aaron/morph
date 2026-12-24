@@ -1,0 +1,142 @@
+[
+ {
+  "name": "before: three addresses installed",
+  "pass": true,
+  "v": [
+   "morph-main-0a8d045eb18a",
+   "morph-v8-0a8d045eb18a",
+   "morph-v7-a8a3eb627fc6"
+  ]
+ },
+ {
+  "name": "W1 /morph/v9/ opens v9.1.0-exp.1 under its own worker; v8 effects at defaults, sky on",
+  "pass": true,
+  "v": {
+   "path": "/morph/v9/",
+   "engine": "v7",
+   "overlay": false,
+   "ver": "v9.1.0-exp.1",
+   "ctl": "/morph/v9/sw.js",
+   "fx": 1839,
+   "fx9": 3,
+   "look": 1
+  }
+ },
+ {
+  "name": "W2 a separate cache family and registration; the other caches untouched",
+  "pass": true,
+  "v": {
+   "k": [
+    "morph-main-0a8d045eb18a",
+    "morph-v8-0a8d045eb18a",
+    "morph-v7-a8a3eb627fc6",
+    "morph-v9-9bd4970958f2"
+   ],
+   "r": [
+    "/morph/",
+    "/morph/v7/",
+    "/morph/v8/",
+    "/morph/v9/"
+   ]
+  }
+ },
+ {
+  "name": "W3 v9 settings saved under morph.v9p.* only",
+  "pass": true,
+  "v": [
+   "morph.v9p.v9.fx"
+  ]
+ },
+ {
+  "name": "W4 /morph/ still v8.2.15-rc.2, no v9 code",
+  "pass": true,
+  "v": {
+   "path": "/morph/",
+   "engine": "v7",
+   "overlay": false,
+   "ver": "v8.2.15-rc.2",
+   "ctl": "/morph/sw.js"
+  }
+ },
+ {
+  "name": "W5 /morph/v8/ still v8.2.15-rc.2, no v9 code",
+  "pass": true,
+  "v": {
+   "path": "/morph/v8/",
+   "engine": "v7",
+   "overlay": false,
+   "ver": "v8.2.15-rc.2",
+   "ctl": "/morph/v8/sw.js"
+  }
+ },
+ {
+  "name": "W6 /morph/v7/ still v7.0.0-rc.1, no v9 code",
+  "pass": true,
+  "v": {
+   "path": "/morph/v7/",
+   "engine": "v7",
+   "overlay": false,
+   "ver": "v7.0.0-rc.1",
+   "ctl": "/morph/v7/sw.js"
+  }
+ },
+ {
+  "name": "W7 /morph/v8/ kept its own strength (0.3)",
+  "pass": true,
+  "v": 0.30000001192092896
+ },
+ {
+  "name": "W8 /morph/v9/ opens offline",
+  "pass": true,
+  "v": {
+   "path": "/morph/v9/",
+   "engine": "v7",
+   "overlay": false,
+   "ver": "v9.1.0-exp.1",
+   "ctl": "/morph/v9/sw.js"
+  }
+ },
+ {
+  "name": "W9 /morph/ opens offline",
+  "pass": true,
+  "v": {
+   "path": "/morph/",
+   "engine": "v7",
+   "overlay": false,
+   "ver": "v8.2.15-rc.2",
+   "ctl": "/morph/sw.js"
+  }
+ },
+ {
+  "name": "W10 /morph/v8/ opens offline",
+  "pass": true,
+  "v": {
+   "path": "/morph/v8/",
+   "engine": "v7",
+   "overlay": false,
+   "ver": "v8.2.15-rc.2",
+   "ctl": "/morph/v8/sw.js"
+  }
+ },
+ {
+  "name": "W11 /morph/v7/ opens offline",
+  "pass": true,
+  "v": {
+   "path": "/morph/v7/",
+   "engine": "v7",
+   "overlay": false,
+   "ver": "v7.0.0-rc.1",
+   "ctl": "/morph/v7/sw.js"
+  }
+ },
+ {
+  "name": "W12 /morph/v9/ offline still draws the sky",
+  "pass": true,
+  "v": 3
+ },
+ {
+  "name": "W13 no page errors",
+  "pass": true,
+  "v": 0
+ }
+]

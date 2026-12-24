@@ -1,0 +1,137 @@
+{
+ "note": "SwiftShader, frozen High frame (seed 1, 300 ticks, paused), particles off, EBR off; 7 interleaved rounds; median draw+readback ms; relative only, never device numbers",
+ "rows": [
+  {
+   "exp": "crystal-garden",
+   "name": "v8",
+   "fx": 1839,
+   "fx9": 0,
+   "look": 0,
+   "ms": 1435.7,
+   "min": 1368.4,
+   "max": 1767.2,
+   "vsFirst": 0
+  },
+  {
+   "exp": "crystal-garden",
+   "name": "A",
+   "fx": 1839,
+   "fx9": 1,
+   "look": 0,
+   "ms": 1439.8,
+   "min": 1414.5,
+   "max": 1491.3,
+   "vsFirst": 0.3
+  },
+  {
+   "exp": "crystal-garden",
+   "name": "B",
+   "fx": 1839,
+   "fx9": 3,
+   "look": 0,
+   "ms": 1452.3,
+   "min": 1421.7,
+   "max": 1512.6,
+   "vsFirst": 1.2
+  },
+  {
+   "exp": "crystal-garden",
+   "name": "C",
+   "fx": 1839,
+   "fx9": 3,
+   "look": 1,
+   "ms": 1446.6,
+   "min": 1421.8,
+   "max": 1513.6,
+   "vsFirst": 0.8
+  },
+  {
+   "exp": "healing-bridge",
+   "name": "v8",
+   "fx": 1839,
+   "fx9": 0,
+   "look": 0,
+   "ms": 2624.1,
+   "min": 2046.7,
+   "max": 2748.4,
+   "vsFirst": 0
+  },
+  {
+   "exp": "healing-bridge",
+   "name": "A",
+   "fx": 1839,
+   "fx9": 1,
+   "look": 0,
+   "ms": 2691,
+   "min": 2457.3,
+   "max": 2849.6,
+   "vsFirst": 2.5
+  },
+  {
+   "exp": "healing-bridge",
+   "name": "B",
+   "fx": 1839,
+   "fx9": 3,
+   "look": 0,
+   "ms": 2667.8,
+   "min": 2530.8,
+   "max": 2729.8,
+   "vsFirst": 1.7
+  },
+  {
+   "exp": "healing-bridge",
+   "name": "C",
+   "fx": 1839,
+   "fx9": 3,
+   "look": 1,
+   "ms": 2659.9,
+   "min": 2600.3,
+   "max": 2707.6,
+   "vsFirst": 1.4
+  },
+  {
+   "exp": "selection-pressure",
+   "name": "v8",
+   "fx": 1839,
+   "fx9": 0,
+   "look": 0,
+   "ms": 3312.7,
+   "min": 3051.6,
+   "max": 4930.3,
+   "vsFirst": 0
+  },
+  {
+   "exp": "selection-pressure",
+   "name": "A",
+   "fx": 1839,
+   "fx9": 1,
+   "look": 0,
+   "ms": 3333.6,
+   "min": 3190.4,
+   "max": 4503.3,
+   "vsFirst": 0.6
+  },
+  {
+   "exp": "selection-pressure",
+   "name": "B",
+   "fx": 1839,
+   "fx9": 3,
+   "look": 0,
+   "ms": 3412.2,
+   "min": 3150.2,
+   "max": 4916.1,
+   "vsFirst": 3
+  },
+  {
+   "exp": "selection-pressure",
+   "name": "C",
+   "fx": 1839,
+   "fx9": 3,
+   "look": 1,
+   "ms": 3500.1,
+   "min": 3058.5,
+   "max": 4335.6,
+   "vsFirst": 5.7
+  }
+ ]
+}
