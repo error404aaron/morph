@@ -138,3 +138,9 @@ default, valley floor switchable.
 ### Phone session (next, owner's step)
 Menu > Run > Benchmark v9 environment (new): v8 High, v9 High, v9 no terrain, v8 Auto, v9 Auto, mirrored repeats, one
 warm-up per scene. Sheet: docs/v9/IPHONE-SESSION-9.2.md (copy MORPH/v9/IPHONE-SESSION-9.2.md). Decides P20c, P20d, P21e.
+
+### Published (Dec 24 17:50 UTC)
+- Owner: "Publish it" (17:49 UTC). gh-pages b9dac89 replaces v9/ only (archived build of a5d153b, identical to
+  archives/morph-v9.2.0-exp.1-web.zip; sw morph-v9-85d9e1ac4945). Deployment success. Live check in the cloud browser:
+  /morph/v9/sw.js = 85d9e1ac4945; /morph/v9/ opens with Terrain, Valley floor and Benchmark v9 environment in the Menu;
+  /morph/sw.js still morph-main-0a8d045eb18a. Preview rollback: revert b9dac89 (back to v9.1.0-exp.1).
