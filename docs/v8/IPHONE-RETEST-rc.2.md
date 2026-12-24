@@ -22,3 +22,7 @@ The touch test text and whether any pinch left a dab.
 - P19b: first visual response unchanged: p95 under 100 ms.
 - P19c: no pinch in five leaves a dab. A second finger landing more than 30 ms after the first can leave a small dab;
   if that happens in normal use, that is a finding and the trade-off goes back to the owner.
+
+## Outcome (Dec 24)
+Touch (owner, 11:27): matter p50 72 ms, 19 of 20 under 100 ms, corrected p95 99 ms; visual p95 66 ms. Pinch: no dabs.
+P19a-c held. Promoted to /morph/ at 11:35 UTC on the owner's "Promote v8" (gh-pages 6b0de32).
