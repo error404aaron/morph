@@ -1,0 +1,9 @@
+MORPH v8.2.15-rc.1 touch test 2026-12-24 11:26 UTC
+(Owner's pasted text, relayed Dec 24 11:26 UTC. Second rc.1 run: the phone had not yet picked up rc.2, published 11:21.)
+Device: (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1
+Fire Lattice, Auto Low 80%, v8 effects 1839, surface mesh Light; 20 taps; 57.4 fps during the test
+First visual response (the dent under the finger): p50 40 ms, p95 84 ms, max 84 ms; 0 of 20 at 100 ms or more
+Matter appears (placed by the simulation):        p50 114 ms, p95 135 ms, max 135 ms; 17 of 20 at 100 ms or more
+Each time runs from the touch event to the start of the display refresh that shows it; the display may add up to one more refresh (about 17 ms) that the page cannot see.
+Matter waits up to 70 ms after a finger lands so that a two-finger pinch never leaves a dab; lifting the finger sooner places it at once.
+Per tap, visual / matter ms: 84/135 39/122 31/114 32/116 31/114 41/123 40/108 32/100 40/121 40/121 32/100 41/108 41/107 31/116 41/123 40/123 47/106 31/99 31/99 32/99
