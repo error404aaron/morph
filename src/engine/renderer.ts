@@ -246,7 +246,7 @@ export class EngineRenderer implements WorldRenderer {
   private fx9Built = 0;
   /** v9 effect strengths: sky, terrain, (reserved) */
   readonly s9 = new Float32Array([1, 1, 0, 0]);
-  /** v9.2 terrain textures (ridge profile 2048 x 1, ground 512 x 512 mipmapped), baked once per context */
+  /** v9.2 terrain textures (ridge profile 4096 x 2 (heights, slopes), ground 512 x 512 mipmapped), baked once per context */
   private ridge9Tex: WebGLTexture | null = null;
   private ground9Tex: WebGLTexture | null = null;
   private sky9Progs = new Map<string, Program>();
@@ -282,8 +282,9 @@ export class EngineRenderer implements WorldRenderer {
       gl.uniform4fv(u.u_ter9, this.ter9u);
       const L = LANDSCAPES[this.landscape] ?? LANDSCAPES[0];
       gl.uniform4f(u.u_terA9, L.low[0], L.low[1], L.low[2], L.slope);
-      gl.uniform4f(u.u_terB9, L.rock[0], L.rock[1], L.rock[2], L.snowLine);
-      gl.uniform4f(u.u_terC9, L.ridgeTint[0], L.ridgeTint[1], L.ridgeTint[2], L.snowCap);
+      gl.uniform4f(u.u_terB9, L.mid[0], L.mid[1], L.mid[2], L.snowLine);
+      gl.uniform4f(u.u_terC9, L.high[0], L.high[1], L.high[2], L.strata);
+      gl.uniform4f(u.u_terD9, L.height, L.snowCap, L.fracture, L.haze);
       if (this.ridge9Tex && this.ground9Tex) {
         gl.activeTexture(gl.TEXTURE13); gl.bindTexture(gl.TEXTURE_2D, this.ridge9Tex); gl.uniform1i(u.u_ridge9, 13);
         gl.activeTexture(gl.TEXTURE14); gl.bindTexture(gl.TEXTURE_2D, this.ground9Tex); gl.uniform1i(u.u_ground9, 14);
@@ -1616,13 +1617,13 @@ export class EngineRenderer implements WorldRenderer {
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrapT);
       return t;
     };
-    this.ridge9Tex = make(2048, 1, 1, gl.REPEAT, gl.CLAMP_TO_EDGE);
+    this.ridge9Tex = make(4096, 2, 1, gl.REPEAT, gl.CLAMP_TO_EDGE);
     this.ground9Tex = make(512, 512, 10, gl.REPEAT, gl.REPEAT);
     gl.useProgram(prog.prog);
     gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
     gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.disable(gl.SCISSOR_TEST);
     gl.bindVertexArray(this.quad);
-    for (const [mode, tex, w, h] of [[0, this.ridge9Tex, 2048, 1], [1, this.ground9Tex, 512, 512]] as const) {
+    for (const [mode, tex, w, h] of [[0, this.ridge9Tex, 4096, 2], [1, this.ground9Tex, 512, 512]] as const) {
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
       gl.viewport(0, 0, w, h);
       gl.uniform1i(prog.u.u_mode, mode);

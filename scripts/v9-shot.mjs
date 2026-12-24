@@ -36,7 +36,7 @@ for (const exp of (process.env.EXPS || 'crystal-garden,healing-bridge,fire-latti
   }, [exp, Number(process.env.Q || 2), TICKS]);
   await frames(30);
   for (const view of VIEWS) {
-  await page.evaluate((view) => { const r = window.__morph.renderer, c = r.view.camera; c.reset(true); if (view === 'zoom') c.zoomAt(3, c.gw * 0.5, c.gh * 0.3, true); }, view);
+  await page.evaluate((view) => { const r = window.__morph.renderer, c = r.view.camera; c.reset(true); r.view.vista = view === 'vista' ? 1 : 0; if (view === 'zoom') c.zoomAt(3, c.gw * 0.5, c.gh * 0.3, true); }, view);
   for (const { n: name, fx, fx9, look, sky, land, wx, s: st } of LOOKS) {
     const d = await page.evaluate(async ([fx, st, fx9, look, sky, land, wx]) => {
       const m = window.__morph, r = m.renderer, w = m.engine.world, now = 1000;

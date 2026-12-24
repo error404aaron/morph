@@ -28,6 +28,9 @@ export class Viewport3D extends Viewport {
   /** Extra tilt added as you zoom in, for macro viewing. */
   macroPitch = 0.58;
   orbit: OrbitState = { yaw: 0, pitch: 0 };
+  /** v9.3 prototype "vista" framing (0 = the v8 framing exactly): the plate drawn smaller and lower, so the horizon,
+   *  ridgelines and sky show above it. The pitch is unchanged; picking follows the same projection. */
+  vista = 0;
   near = 1;
   far = 2000;
 
@@ -35,7 +38,7 @@ export class Viewport3D extends Viewport {
   update(): void {
     const fit = this.fit;
     const cam = this.camera;
-    const s = fit.scale * cam.zoom; // CSS px per cell on the pick plane
+    const s = fit.scale * cam.zoom * (1 - 0.28 * this.vista); // CSS px per cell on the pick plane
     const t = Math.tan(this.fovy / 2);
     const D = this.cssH / (s * 2 * t);
     const pitch = clamp(this.basePitch + this.macroPitch * smoothstep(1, 6, cam.zoom) + this.orbit.pitch, -0.2, 1.2);
@@ -47,7 +50,7 @@ export class Viewport3D extends Viewport {
     this.eye = [ex, ey, ez];
     const fcx = fit.x + fit.w / 2, fcy = fit.y + fit.h / 2;
     const sx = (fcx / this.cssW) * 2 - 1;
-    const sy = 1 - (fcy / this.cssH) * 2;
+    const sy = 1 - (fcy / this.cssH) * 2 - 0.18 * this.vista;
     this.near = Math.max(0.5, D * 0.05);
     this.far = D * 4 + 400;
     perspective(this.proj, this.fovy, this.cssW / this.cssH, this.near, this.far, sx, sy);

@@ -121,7 +121,7 @@ void main() {
  * v9.2 terrain backdrop. Distant land seen from the plate: three ridgeline layers that rise a few degrees above the
  * horizon (the strip above the plate) and a valley floor far below (the area under the plate), both procedural and
  * baked once per context into small textures:
- * - ridge profile, 2048 x 1: heights of the far, middle and near ridgelines by compass direction;
+ * - ridge profile, 4096 x 2 (repeated 8 times round the horizon): heights and slopes of the far, middle and near ridgelines by compass direction;
  * - ground, 512 x 512 tiling, mipmapped: height and slope of a ridged landscape plus a colour variation.
  * Per frame the backdrop reads one texel of each on the pixels nothing covers. The sky cube and the v8 reflection cube
  * also take the terrain in (at their resolution), so reflections show it, and under load the backdrop can fall back to
@@ -131,9 +131,12 @@ export const TERRAIN9_UNIFORMS = `
 uniform sampler2D u_ridge9;
 uniform sampler2D u_ground9;
 uniform vec4 u_ter9; // x ground plane height (world Y), y ground tile size (world units), z haze distance, w strength
-uniform vec4 u_terA9; // v9.3 landscape: lowland albedo (x the look's ground colour), slope relief
-uniform vec4 u_terB9; // rock albedo (x ground colour), snow line (ground height; above 1 = none)
-uniform vec4 u_terC9; // ridge tint (x ridge colour), snow cap on the near ridges (share of their height; 0 = none)
+// v9.3 landscapes (owner's terrain specification, Dec 24): palette albedos are real surface colours, scaled by the sky
+// look's brightness, so a landscape keeps its colours under any look
+uniform vec4 u_terA9; // low palette colour (valleys, sand, soil), slope relief of the valley floor
+uniform vec4 u_terB9; // mid palette colour (rock, cliff faces), snow line on the valley floor (ground height; > 1 none)
+uniform vec4 u_terC9; // high palette colour (grass, accent band, ice), strata bands per unit height (0 none)
+uniform vec4 u_terD9; // ridge height scale, snow cap from this share of a ridge's height (0 none), fracture detail, haze depth
 `;
 
 /** GLSL: terrain over the sky (needs SKY9_UNIFORMS, TERRAIN9_UNIFORMS). Returns the colour seen along d from eye;
@@ -141,9 +144,19 @@ uniform vec4 u_terC9; // ridge tint (x ridge colour), snow cap on the near ridge
  *  uniform control flow). */
 export const TERRAIN9_FN = `
 const float TAU9 = 6.2831853;
+const float RIDGE9_REPEAT = 8.0;
+float hash9(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float vn9(vec2 p) {
+  vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash9(i), hash9(i + vec2(1, 0)), u.x), mix(hash9(i + vec2(0, 1)), hash9(i + vec2(1, 1)), u.x), u.y);
+}
 vec3 terrain9(vec3 d, vec3 eye, vec3 sky, float lod, out float cover) {
   vec3 hz = u_skyB9.rgb;
   float e = d.y;
+  // the look's brightness: palettes are surface colours, lit as bright as this look's land
+  float lb = dot(u_skyC9.rgb, vec3(0.3, 0.6, 0.1)) / 0.077;
+  vec3 pLow = u_terA9.rgb * lb, pMid = u_terB9.rgb * lb, pHigh = u_terC9.rgb * lb;
+  vec3 amb = mix(u_skyC9.rgb, hz, 0.5) * 0.9;
   // ground-plane coordinates and their screen derivatives are taken here, in uniform control flow, so the branches
   // below can skip work per pixel without leaving the mip choice undefined (v8 cycle 8 lesson on derivatives)
   float dy = min(e, -1e-4);
@@ -154,34 +167,54 @@ vec3 terrain9(vec3 d, vec3 eye, vec3 sky, float lod, out float cover) {
   vec3 c = sky;
 #ifdef V9_GROUND
   if (e < 0.0) {
-    // valley floor: the ground plane below, lit by the sun, fading into haze with distance
+    // valley floor: height and slope from the baked ground, coloured by height (low, mid, high) with strata bands and
+    // snow by elevation, lit by the sun, fading into the horizon haze with distance (atmospheric perspective)
     vec4 g = lod < 0.0 ? textureGrad(u_ground9, uv, gx, gy) : textureLod(u_ground9, uv, lod);
     vec3 n = normalize(vec3((g.g - 0.5) * u_terA9.w, 1.0, (g.b - 0.5) * u_terA9.w));
     float lam = max(dot(n, u_sun9), 0.0);
-    vec3 alb = mix(u_skyC9.rgb * u_terA9.rgb, u_skyC9.rgb * u_terB9.rgb, smoothstep(0.45, 0.8, g.r)) * (0.75 + 0.5 * g.a);
-    vec3 amb = mix(u_skyC9.rgb, hz, 0.5) * 0.9;
-    vec3 land = alb * (u_sunA9.rgb * lam * 1.3 + amb * 0.55);
-    // snow above the landscape's snow line, on slopes that face up
-    vec3 snow = vec3(0.95, 0.97, 1.0) * (u_sunA9.rgb * lam * 0.32 + hz * 0.22);
-    land = mix(land, snow, smoothstep(u_terB9.w, u_terB9.w + 0.06, g.r) * smoothstep(0.55, 0.85, n.y));
-    c = mix(land, hz * 0.5, 1.0 - exp(-t / u_ter9.z));
+    vec3 alb = mix(pLow, pMid, smoothstep(0.35, 0.7, g.r));
+    alb = mix(alb, pHigh, smoothstep(0.55, 0.85, n.y) * (1.0 - smoothstep(0.55, 0.8, g.r)) * 0.6);
+    if (u_terC9.w > 0.0) alb *= 0.8 + 0.35 * smoothstep(0.35, 0.65, fract(g.r * u_terC9.w));
+    alb = mix(alb, pMid * 0.6, smoothstep(0.75, 0.45, n.y)); // steep faces show bare rock
+    alb *= 0.8 + 0.4 * g.a;
+    vec3 land = alb * (u_sunA9.rgb * lam * 1.25 + amb * 0.6);
+    vec3 snow = vec3(0.92, 0.96, 1.0) * lb * 0.55 * (u_sunA9.rgb * lam + amb * 0.8);
+    land = mix(land, snow, smoothstep(u_terB9.w, u_terB9.w + 0.06, g.r) * smoothstep(0.5, 0.8, n.y));
+    c = mix(land, hz * 0.55, 1.0 - exp(-t * u_terD9.w / u_ter9.z));
     cover = 1.0;
   }
 #endif
-  if (e >= -0.02 && e < 0.09) {
-    // ridgelines, far to near: each a silhouette above the horizon, hazier with distance, mist at the foot, a lit rim
-    float phi = atan(d.x, -d.z) / TAU9 + 0.5;
-    vec3 rh = textureLod(u_ridge9, vec2(phi, 0.5), 0.0).rgb * 0.085;
-    const vec3 hzK = vec3(0.62, 0.4, 0.2);
-    for (int k = 0; k < 3; k++) {
+  float hmax = 0.085 * u_terD9.x;
+  if (e >= -0.02 && e < hmax) {
+    // ridgelines, four layers far to near: silhouettes of the landscape's shape, lit faces (slope against the sun's
+    // side), rock fracture detail, strata on cliffs, snow on high near ridges, mist at the foot and more haze with
+    // distance, so depth and scale read from the strip above the plate
+    float phi = (atan(d.x, -d.z) / TAU9 + 0.5) * RIDGE9_REPEAT; // repeats around the horizon
+    vec4 rh = textureLod(u_ridge9, vec2(phi, 0.25), 0.0) * hmax;
+    vec4 rs = (textureLod(u_ridge9, vec2(phi, 0.75), 0.0) - 0.5) * 64.0 * hmax / (TAU9 / RIDGE9_REPEAT); // screen slope
+    vec2 fq = vec2(phi * TAU9 / RIDGE9_REPEAT, e) * 300.0; // fracture noise in angle units, cells of about 10 px
+    const vec4 hzK = vec4(0.7, 0.5, 0.28, 0.08);
+    float side = -sign(u_sun9.x + 1e-4); // faces turned toward the sun's side are lit
+    for (int k = 0; k < 4; k++) {
       float h = rh[k];
       if (e < h) {
-        vec3 dark = u_skyC9.rgb * (1.2 + 0.4 * float(k)) * u_terC9.rgb;
-        vec3 rc = mix(dark, hz, hzK[k]);
-        // snow caps on the upper part of a ridge (near layers show it most; the haze below still applies)
-        rc = mix(rc, mix(hz * 1.25, hz, hzK[k]), step(h * (1.0 - u_terC9.w), e) * step(0.001, u_terC9.w));
-        rc = mix(rc, hz * 0.9, exp(-max(e, 0.0) / 0.012) * 0.45);
-        rc += u_sunA9.rgb * 0.05 * (1.0 - hzK[k]) * smoothstep(h - 0.004, h, e);
+        float slope = rs[k]; // rise over run on screen
+        float lit = clamp(0.6 + 0.4 * tanh(slope * side * 1.6), 0.2, 1.0);
+        float fy = clamp(max(e, 0.0) / max(h, 1e-4), 0.0, 1.0);
+        float frac = (vn9(fq + float(k) * 17.0) * 0.65 + vn9(fq * 2.7 + float(k) * 5.0) * 0.35) * u_terD9.z;
+        vec3 alb = mix(pMid, pLow, 0.35) * (1.0 - frac * 0.5);
+        if (u_terC9.w > 0.0) alb = mix(alb, pHigh, 0.45 * step(0.5, fract(e / hmax * u_terC9.w * 2.2 + float(k) * 0.3)));
+        alb = mix(alb, pMid * 0.55, smoothstep(1.5, 4.0, abs(slope)) * 0.7); // cliff faces darker
+        vec3 rc = alb * (u_sunA9.rgb * lit * (0.55 + 0.45 * fy) + amb * 0.5);
+        if (u_terD9.y > 0.0) {
+          // permanent snow above a fixed elevation (a share of the landscape's height), thinning on steep faces and
+          // broken by the rock fracture, so it sits on ledges and summits rather than outlining every crest
+          float sl = hmax * (1.0 - u_terD9.y) + frac * hmax * 0.12 - float(3 - k) * hmax * 0.04;
+          float sn = smoothstep(sl, sl + hmax * 0.03, e) * (1.0 - smoothstep(1.0, 2.2, abs(slope)) * 0.8);
+          rc = mix(rc, vec3(0.9, 0.95, 1.0) * lb * 0.6 * (u_sunA9.rgb * lit + amb), sn);
+        }
+        rc = mix(rc, hz * 0.95, hzK[k] * mix(1.0, 0.7, fy)); // atmospheric perspective: further and lower is hazier
+        rc = mix(rc, hz, exp(-max(e, 0.0) / 0.008) * 0.35); // mist in the valleys at the horizon
         c = rc;
         cover = 1.0;
       }
@@ -191,7 +224,7 @@ vec3 terrain9(vec3 d, vec3 eye, vec3 sky, float lod, out float cover) {
 }
 `;
 
-/** Ridge and ground bake (once per context). u_mode 0 = ridge profile (2048 x 1), 1 = ground (512 x 512). */
+/** Ridge and ground bake (once per context). u_mode 0 = ridge profile (4096 x 2), 1 = ground (512 x 512). */
 export const TERRAIN9_BAKE_FS = `#version 300 es
 precision highp float;
 uniform int u_mode;
@@ -199,8 +232,11 @@ uniform int u_kind; // v9.3 landscape: 0 highlands (9.2), 1 alpine, 2 dunes, 3 m
 uniform vec2 u_size;
 out vec4 o;
 // periodic value noise (lattice wraps at p), so both textures tile seamlessly
-float h1(float x) { return fract(sin(x * 127.1) * 43758.5453); }
-float h2(vec2 q) { return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }
+// integer hash (PCG): the same bits on every GPU, so a landscape bakes identically on the phone and in tests (a sin()
+// hash differs between GPUs at these magnitudes); arguments are whole numbers
+uint pcg9(uint v) { uint t = v * 747796405u + 2891336453u; uint w = ((t >> ((t >> 28u) + 4u)) ^ t) * 277803737u; return (w >> 22u) ^ w; }
+float h1(float x) { return float(pcg9(uint(int(x) + 65536)) >> 8u) / 16777216.0; }
+float h2(vec2 q) { return float(pcg9(uint(int(q.x) + 65536) + pcg9(uint(int(q.y) + 65536))) >> 8u) / 16777216.0; }
 float n1(float x, float p) { float i = floor(x), f = fract(x); float u = f * f * (3.0 - 2.0 * f); return mix(h1(mod(i, p)), h1(mod(i + 1.0, p)), u); }
 float n2(vec2 x, float p) {
   vec2 i = floor(x), f = fract(x), u = f * f * (3.0 - 2.0 * f);
@@ -236,19 +272,67 @@ float groundH3(vec2 q) {
   float t = h * 5.0;
   return (floor(t) + smoothstep(0.78, 1.0, fract(t))) / 5.0;
 }
-float groundH(vec2 q) { return u_kind == 1 ? groundH1(q) : u_kind == 2 ? groundH2(q) : u_kind == 3 ? groundH3(q) : groundH0(q); }
-float ridgeK(float x, float base, float seed) {
-  float r = ridgeH(x, base, seed);
-  if (u_kind == 1) { float s = 0.0, a = 0.5, f = 1.0; for (int i = 0; i < 6; i++) { s += a * (1.0 - abs(n1(x * f * 30.0 + seed, 30.0 * f) * 2.0 - 1.0)); a *= 0.5; f *= 2.0; } return base * 0.5 + (1.0 - base * 0.5) * pow(s, 1.8) * 1.15; }
-  if (u_kind == 2) return base * 0.4 + (r - base) * 0.3;
-  if (u_kind == 3) { float t = r * 3.0; return (floor(t) + smoothstep(0.85, 1.0, fract(t))) / 3.0; }
-  return r;
+float groundH(vec2 q) {
+  if (u_kind == 2) return groundH2(q) + 0.012 * sin(q.y * 1800.0 + n2(q * 64.0, 64.0) * 6.0); // wind ripples on the sand
+  return u_kind == 1 ? groundH1(q) : u_kind == 3 ? groundH3(q) : groundH0(q);
+}
+// v9.3 rework: the profile repeats RIDGE9_REPEAT times around the horizon, so the narrow portrait view (about 16
+// degrees across) sees about a third of one repeat, and each layer has whole-number feature counts per repeat (so it
+// tiles). f = features per repeat for this layer; far layers carry more, smaller features than near ones.
+// phase of each layer per landscape, chosen so the fixed view (about 0.18 of a repeat either side of straight ahead)
+// frames a full feature on the near layer with a dip that shows the layers behind (scored offline, rk.py in the
+// cycle notes)
+const float RIDGE9_OFF[16] = float[16](0.52, 0.16, 0.22, 0.8,  0.01, 0.29, 0.66, 0.06,  0.73, 0.58, 0.24, 0.69,  0.74, 0.12, 0.14, 0.44);
+float ridgeK(float x, int k) {
+  float seed = float(k) * 23.0 + 3.0;
+  x = fract(x + RIDGE9_OFF[u_kind * 4 + k]);
+  if (u_kind == 0) {
+    // highlands: rounded, uneven hills, broad valleys between them
+    float f0 = float(10 - k - (k > 1 ? 1 : 0));
+    float s = 0.0, a = 0.56, f = 1.0;
+    for (int i = 0; i < 5; i++) { s += a * n1(x * f * f0 + seed, f0 * f); a *= 0.42; f *= 2.0; }
+    float hill = smoothstep(0.18, 0.9, s);
+    return 0.12 + 0.88 * hill * hill * (3.0 - 2.0 * hill) * 0.9 + 0.1 * hill;
+  }
+  if (u_kind == 1) {
+    // alpine: big peak shapes from two ridged octaves (sharp crests, deep notches), small jagged detail on top that
+    // grows with height, so faces stay readable instead of breaking into spikes
+    float f0 = k < 3 ? float(7 - k) : 4.0;
+    float s = 0.0, a = 0.62, f = 1.0;
+    for (int i = 0; i < 2; i++) { s += a * (1.0 - abs(n1(x * f * f0 + seed, f0 * f) * 2.0 - 1.0)); a *= 0.45; f *= 2.0; }
+    float dt = 0.0; a = 0.5; f = 4.0;
+    for (int i = 0; i < 4; i++) { dt += a * (1.0 - abs(n1(x * f * f0 + seed + 7.0, f0 * f) * 2.0 - 1.0)); a *= 0.5; f *= 2.0; }
+    float pk = clamp(s / 0.9, 0.0, 1.0);
+    return clamp(0.05 + pow(pk, 1.8) * 1.05 + (dt - 0.45) * 0.12 * (0.4 + pk), 0.0, 1.0);
+  }
+  if (u_kind == 2) {
+    // dunes: sweeping asymmetric crests, a long windward rise and a short slip face, each crest its own height
+    float f0 = float(10 - k - (k > 1 ? 1 : 0));
+    float w = x * f0 + (n1(x * 3.0 + seed, 3.0) - 0.5) * 0.8;
+    float c = fract(w);
+    float crest = pow(smoothstep(0.0, 0.8, c), 1.4) * (1.0 - smoothstep(0.8, 1.0, c));
+    return 0.08 + (0.4 + 0.6 * h1(mod(floor(w), f0) + seed)) * crest * 0.85;
+  }
+  // mesas: flat plateaus with abrupt vertical faces and a scree slope at their feet, open plain between buttes
+  float f0 = float(6 - (k > 0 ? 1 : 0) - (k > 1 ? 1 : 0));
+  float s = 0.0, a = 0.6, f = 1.0;
+  for (int i = 0; i < 4; i++) { s += a * n1(x * f * f0 + seed, f0 * f); a *= 0.45; f *= 2.0; }
+  float cliff = smoothstep(0.52, 0.535, s);
+  float scree = smoothstep(0.42, 0.52, s);
+  float top = 0.62 + 0.3 * smoothstep(0.66, 0.68, s); // some buttes stand a tier higher
+  return 0.05 + scree * 0.18 + cliff * (top - 0.18);
 }
 void main() {
   vec2 st = gl_FragCoord.xy / u_size;
   if (u_mode == 0) {
-    // heights as a share of the layer's maximum (x 0.07 in the shader): far ridges low and smooth, near ridges taller
-    o = vec4(clamp(ridgeK(st.x, 0.18, 3.0) * 0.55, 0.0, 1.0), clamp(ridgeK(st.x, 0.08, 17.0) * 0.8, 0.0, 1.0), clamp(ridgeK(st.x, 0.0, 41.0), 0.0, 1.0), 1.0);
+    // row 0: four layers far to near, heights as a share of the landscape's maximum (far ridges sit lower);
+    // row 1: each layer's slope (rise in layer heights per repeat, / 64 around 0.5), found here in float so the
+    // lighting has no 8-bit steps
+    const vec4 sc = vec4(0.42, 0.6, 0.8, 1.0);
+    float dx = 0.5 / u_size.x;
+    vec4 hA, hB, hC;
+    for (int k = 0; k < 4; k++) { hA[k] = ridgeK(st.x, k); hB[k] = ridgeK(fract(st.x + dx * 24.0), k); hC[k] = ridgeK(fract(st.x - dx * 24.0 + 1.0), k); }
+    o = st.y < 0.5 ? clamp(hA * sc, 0.0, 1.0) : clamp(0.5 + (hB - hC) * sc / (dx * 48.0) / 64.0, 0.0, 1.0);
   } else {
     float e = 1.0 / u_size.x;
     float h = groundH(st);
@@ -265,11 +349,20 @@ export const SKY9_BAKE_FS = SKY9_BAKE_SRC.replace('__TERRAIN__', TERRAIN9_UNIFOR
 /** terrain constants: ground plane height (world Y), ground tile size and haze distance (world units) */
 export const TERRAIN9 = { groundY: -1000, tile: 2400, haze: 5200 } as const;
 
-/** v9.3 landscapes. Colours multiply the sky look's ground colour (so each look tints them); index 0 is 9.2's land. */
-export interface Landscape { id: string; name: string; low: [number, number, number]; rock: [number, number, number]; slope: number; snowLine: number; ridgeTint: [number, number, number]; snowCap: number }
+/** v9.3 landscapes (owner's terrain specification, Dec 24 19:07 UTC). Palette colours are linear surface albedos for a
+ *  clear afternoon; the shader scales them by the sky look's brightness. */
+export interface Landscape {
+  id: string; name: string;
+  low: [number, number, number]; mid: [number, number, number]; high: [number, number, number];
+  slope: number; snowLine: number; strata: number; height: number; snowCap: number; fracture: number; haze: number;
+}
 export const LANDSCAPES: Landscape[] = [
-  { id: 'highlands', name: 'Highlands', low: [0.8, 0.8, 0.8], rock: [1.5, 1.4, 1.25], slope: 3, snowLine: 9, ridgeTint: [1, 1, 1], snowCap: 0 },
-  { id: 'alpine', name: 'Alpine', low: [0.7, 0.82, 0.74], rock: [1.3, 1.3, 1.38], slope: 3.4, snowLine: 0.62, ridgeTint: [0.9, 0.95, 1.08], snowCap: 0.3 },
-  { id: 'dunes', name: 'Dunes', low: [2.3, 1.75, 1.1], rock: [2.7, 2.05, 1.3], slope: 2.2, snowLine: 9, ridgeTint: [1.9, 1.45, 1.0], snowCap: 0 },
-  { id: 'mesas', name: 'Mesas', low: [2.0, 1.15, 0.78], rock: [2.5, 1.35, 0.9], slope: 3, snowLine: 9, ridgeTint: [1.8, 1.05, 0.72], snowCap: 0 },
+  // rolling hills, exposed rock, broad valleys; earthy brown, muted green, grey
+  { id: 'highlands', name: 'Highlands', low: [0.10, 0.085, 0.06], mid: [0.13, 0.125, 0.12], high: [0.07, 0.09, 0.05], slope: 3, snowLine: 9, strata: 0, height: 1.3, snowCap: 0, fracture: 0.35, haze: 1 },
+  // steep slopes, sharp ridges, permanent snow high up; slate grey, white, cool blue
+  { id: 'alpine', name: 'Alpine', low: [0.07, 0.08, 0.085], mid: [0.11, 0.12, 0.135], high: [0.08, 0.1, 0.13], slope: 3.6, snowLine: 0.58, strata: 0, height: 1.45, snowCap: 0.42, fracture: 0.6, haze: 0.8 },
+  // wind-shaped sand, sweeping asymmetric crests, ripples; gold, ochre, warm brown
+  { id: 'dunes', name: 'Dunes', low: [0.3, 0.2, 0.09], mid: [0.36, 0.25, 0.11], high: [0.4, 0.3, 0.14], slope: 2.4, snowLine: 9, strata: 0, height: 0.7, snowCap: 0, fracture: 0.05, haze: 1.1 },
+  // flat plateaus, abrupt faces, layered sandstone; terracotta, rust, burnt orange
+  { id: 'mesas', name: 'Mesas', low: [0.26, 0.11, 0.055], mid: [0.2, 0.085, 0.045], high: [0.32, 0.16, 0.07], slope: 3, snowLine: 9, strata: 6, height: 1.1, snowCap: 0, fracture: 0.3, haze: 1 },
 ];
