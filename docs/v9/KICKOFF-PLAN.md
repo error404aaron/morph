@@ -1,6 +1,8 @@
 # MORPH v9 kickoff plan (docs only, Dec 24 2026)
 
-Status: PLANNING-ONLY. No v9 code, branch or preview exists. Nothing here starts until the owner approves the plan, and v9
+Status: PLANNING-ONLY. Owner directive Dec 24 11:24 UTC: phase 1 conditionally approved, to start only once v8 closes and
+the owner authorizes; phase 2 HOLD; v8.2.16-exp.1 deferred as an experimental candidate (not in the v8 release).
+Original status: No v9 code, branch or preview exists. Nothing here starts until the owner approves the plan, and v9
 development does not start until v8 is closed (section 1). Roadmap basis: /roadmap.md (Dec 19), where v9 "Environment
 engine: procedural terrain, vegetation, water, weather, atmosphere" is proposed, not approved.
 Labels: OWNER device · EMU emulation · MODEL · THEORY.
@@ -50,11 +52,16 @@ phase 1 is measured.
 - P20d (device, same-run benchmark): v9 Auto average with all parts on is within 2 FPS of v8 Auto.
 - P20e (device, 30-minute run): rounds at least 55 FPS; touch test matter p95 under 100 ms.
 
-## 5. First prototype order (efficiency before features)
-1. Atmosphere (one full-screen pass from a baked lookup; smallest risk, largest change to the look).
-2. Terrain backdrop (textured parallax quads).
-3. Weather particles (instanced, capped count, shed first).
-4. Vegetation decoration (phase 1 form).
+## 5. Milestones (owner's sequence, Dec 24)
+9.1 Sky and atmosphere: gradients, sunlight, horizon, environmental colour (one full-screen pass from a baked lookup).
+9.2 Terrain: procedural landscape backdrop with depth (textured parallax layers).
+9.3 Weather: rain, snow, visual wind (instanced, capped, shed first).
+9.4 Vegetation: decorative procedural plants and their animation (drawn from matter state, no new cells).
+9.5 Environmental integration: lighting consistency, combined effects, adaptive performance.
+9.6 Engineering qualification: regression, performance, offline, physical acceptance (consolidated device session).
+Owner requirements: exact v8 output with all new effects off; WebGL 2 and offline; 60 FPS target, 30 minimum on iPhone 16e;
+independent controls and adaptive quality per effect; environment separate from simulation state; GPU efficiency,
+procedural generation, minimal memory allocation; fidelity and efficiency weighted equally; build first, publish second.
 Each: EMU cost gate, exactness gate, motion gate, then one device session per milestone, as in v8.
 
 ## 6. Decisions for the owner
