@@ -76,3 +76,10 @@ preview.
 - P21j HELD by construction: benchmarks force fx9 = 0 and restore it.
 - Other suites: unit 69/69, menu 11/11, Chromium 31/31, WebKit 15/15 (a first WebKit run beside an exactness run went
   12/15 on timeouts; alone it passed 15/15).
+
+### Published (Dec 24 15:16 UTC)
+- Owner: "Publish with Deep" (15:14 UTC). gh-pages 10204ce adds v9/ only (build of 63f662b, sw morph-v9-9bd4970958f2,
+  Deep atmosphere default). Deployment success. Live check in the cloud browser: /morph/v9/sw.js = 9bd4970958f2,
+  /morph/v9/ opens the app with the v9 environment section in the Menu (the cloud browser draws with Classic, so the
+  sky itself was not seen live); /morph/sw.js still morph-main-0a8d045eb18a (v8.2.15-rc.2). Rollback of the preview:
+  revert 10204ce.
