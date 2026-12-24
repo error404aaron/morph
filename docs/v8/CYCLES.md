@@ -401,3 +401,11 @@ Target: Replicator Soup and Selection Pressure, ~17 FPS on Light; device surface
 - One iPhone session prepared: docs/v8/IPHONE-SESSION-rc.1.md on the release branch (offline, touch test, 30 minutes on
   battery; P18a-d written before the session). Publishing rc.1 to /morph/v8/ waits for the owner's yes.
 - Archives: MORPH/archives/morph-v8.2.15-rc.1-web.zip and -root-web.zip, each with .sha256.
+
+## v8 closed (Dec 24 2026)
+- 11:35 UTC v8.2.15-rc.2 promoted to /morph/ on the owner's "Promote v8" (gh-pages 6b0de32, sw morph-main-0a8d045eb18a;
+  code frozen on release/v8.2.15-rc.2 = b27af7a). 11:39 OWNER: "Menu shows rc.2" on /morph/.
+- Acceptance on the phone: 30-minute battery run (59.0-59.8 FPS per round, ~3% battery, 0 context losses), offline on both
+  addresses, touch matter p50 72 ms / corrected p95 99 ms (19 of 20 under 100), visual p95 66 ms, no pinch dabs.
+- Rollback: revert 6b0de32 (v7.0.4-exp.2), then da351fa (v6). Deferred: v8.2.16-exp.1 (experimental). Known: touch-test
+  p95 label prints the largest tap (report text only; fix in the next build). v9 phase 1 waits for the owner's go-ahead.
