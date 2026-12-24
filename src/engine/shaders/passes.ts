@@ -1,6 +1,6 @@
 /** Instanced microstructures (prototype C), particles, background and the HDR post chain. */
 import { HEADER, FIELD, SHADING, TONEMAP } from './common';
-import { SKY9_UNIFORMS, TERRAIN9_UNIFORMS, TERRAIN9_FN } from '../sky9';
+import { SKY9_UNIFORMS, SKY9_FN, TERRAIN9_UNIFORMS, TERRAIN9_FN } from '../sky9';
 
 const SHADOW_FROM_OCC = `
 uniform sampler2D u_occ;
@@ -280,6 +280,7 @@ in vec4 v_far9;
 #endif
 #if defined(V9_TERRAIN) && defined(V9_SKY)
 ${TERRAIN9_UNIFORMS}
+${SKY9_FN}
 ${TERRAIN9_FN}
 #endif
 out vec4 o;
@@ -306,7 +307,9 @@ void main() {
 #ifdef V9_TERRAIN
   // v9.2 terrain detail (one ridge texel and one ground texel); off under load, where the sky cube (which holds the
   // terrain at its own resolution) stands in for it
-  if (u_fx9.z > 0.5) s9 = terrain9(d9, u_eye9, s9, -1.0, cv9);
+  // with detail on, the sky above the land comes from the sky function itself: the cube holds the land at its own
+  // (128 px) resolution, which showed as a dark halo above sharp silhouettes (v9.3 rework)
+  if (u_fx9.z > 0.5) s9 = terrain9(d9, u_eye9, d9.y > -0.03 ? sky9(d9) : s9, -1.0, cv9);
   else cv9 = d9.y < 0.0 ? 1.0 : 0.0;
 #endif
   s9 += u_sunA9.rgb * u_fx9.y * smoothstep(0.99986, 0.99993, dot(d9, u_sun9)) * (1.0 - cv9);

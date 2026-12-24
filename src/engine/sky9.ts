@@ -195,29 +195,39 @@ vec3 terrain9(vec3 d, vec3 eye, vec3 sky, float lod, out float cover) {
     vec2 fq = vec2(phi * TAU9 / RIDGE9_REPEAT, e) * 300.0; // fracture noise in angle units, cells of about 10 px
     const vec4 hzK = vec4(0.7, 0.5, 0.28, 0.08);
     float side = -sign(u_sun9.x + 1e-4); // faces turned toward the sun's side are lit
-    for (int k = 0; k < 4; k++) {
-      float h = rh[k];
-      if (e < h) {
-        float slope = rs[k]; // rise over run on screen
-        float lit = clamp(0.6 + 0.4 * tanh(slope * side * 1.6), 0.2, 1.0);
-        float fy = clamp(max(e, 0.0) / max(h, 1e-4), 0.0, 1.0);
-        float frac = (vn9(fq + float(k) * 17.0) * 0.65 + vn9(fq * 2.7 + float(k) * 5.0) * 0.35) * u_terD9.z;
-        vec3 alb = mix(pMid, pLow, 0.35) * (1.0 - frac * 0.5);
-        if (u_terC9.w > 0.0) alb = mix(alb, pHigh, 0.45 * step(0.5, fract(e / hmax * u_terC9.w * 2.2 + float(k) * 0.3)));
-        alb = mix(alb, pMid * 0.55, smoothstep(1.5, 4.0, abs(slope)) * 0.7); // cliff faces darker
-        vec3 rc = alb * (u_sunA9.rgb * lit * (0.55 + 0.45 * fy) + amb * 0.5);
-        if (u_terD9.y > 0.0) {
-          // permanent snow above a fixed elevation (a share of the landscape's height), thinning on steep faces and
-          // broken by the rock fracture, so it sits on ledges and summits rather than outlining every crest
-          float sl = hmax * (1.0 - u_terD9.y) + frac * hmax * 0.12 - float(3 - k) * hmax * 0.04;
-          float sn = smoothstep(sl, sl + hmax * 0.03, e) * (1.0 - smoothstep(1.0, 2.2, abs(slope)) * 0.8);
-          rc = mix(rc, vec3(0.9, 0.95, 1.0) * lb * 0.6 * (u_sunA9.rgb * lit + amb), sn);
-        }
-        rc = mix(rc, hz * 0.95, hzK[k] * mix(1.0, 0.7, fy)); // atmospheric perspective: further and lower is hazier
-        rc = mix(rc, hz, exp(-max(e, 0.0) / 0.008) * 0.35); // mist in the valleys at the horizon
-        c = rc;
-        cover = 1.0;
+    // only the nearest layer that covers this pixel is shaded (one set of noise, not four)
+    int k = e < rh.w ? 3 : e < rh.z ? 2 : e < rh.y ? 1 : e < rh.x ? 0 : -1;
+    if (k >= 0) {
+      float h = rh[k], slope = rs[k], fk = float(k);
+      float fy = clamp(max(e, 0.0) / max(h, 1e-4), 0.0, 1.0);
+      // rock relief in two dimensions: fracture noise gives albedo, its sideways gradient tilts the faces, so a face
+      // is not one brightness top to bottom
+      vec2 q = fq + fk * 17.0;
+      // noise on rotated axes (no grid look), plus erosion runnels: noise stretched down the face
+      vec2 qr = mat2(0.8, -0.6, 0.6, 0.8) * q;
+      float n0 = vn9(qr), n2 = vn9(qr * 2.3 + fk * 5.0), run = vn9(vec2(q.x * 0.9, q.y * 0.18));
+      float frac = (n0 * 0.6 + n2 * 0.4) * u_terD9.z;
+      float tilt = slope * 1.4 + (run - 0.5) * 1.6 * u_terD9.z;
+      float lit = clamp(0.58 + 0.42 * tanh(tilt * side), 0.25, 1.0);
+      vec3 alb = mix(pMid, pLow, 0.35) * (1.0 - frac * 0.45);
+      if (u_terC9.w > 0.0) alb = mix(alb, pHigh, 0.45 * step(0.5, fract(e / hmax * u_terC9.w * 2.2 + fk * 0.3)));
+      // gentle upper slopes carry the landscape's high colour (grass on Highlands, ice on Alpine, bright sand on Dunes)
+      if (u_terC9.w <= 0.0) alb = mix(alb, pHigh * 1.15, (1.0 - smoothstep(0.4, 1.6, abs(slope))) * fy * 0.55);
+      alb = mix(alb, pMid * 0.6, smoothstep(1.5, 4.0, abs(slope)) * 0.6); // cliff faces darker
+      vec3 rc = alb * (u_sunA9.rgb * lit * (0.6 + 0.4 * fy) + amb * 0.65);
+      if (u_terD9.y > 0.0) {
+        // permanent snow above an elevation (a share of the landscape's height) that wanders along the range, runs
+        // down in gullies (noise stretched vertically) and thins on steep faces
+        float gully = run - 0.5;
+        float sl = hmax * (1.0 - u_terD9.y) + (vn9(vec2(q.x * 0.08, fk)) - 0.5) * hmax * 0.25 - gully * hmax * 0.16
+                   + frac * hmax * 0.06 - (3.0 - fk) * hmax * 0.05;
+        float sn = smoothstep(sl, sl + hmax * 0.05, e) * (1.0 - smoothstep(1.2, 2.6, abs(slope)) * 0.75);
+        rc = mix(rc, vec3(0.9, 0.95, 1.0) * lb * 0.6 * (u_sunA9.rgb * lit + amb * 0.9), sn);
       }
+      rc = mix(rc, hz * 0.95, hzK[k] * mix(1.0, 0.7, fy)); // atmospheric perspective: further and lower is hazier
+      rc = mix(rc, hz, exp(-max(e, 0.0) / 0.008) * 0.35); // mist in the valleys at the horizon
+      c = rc;
+      cover = 1.0;
     }
   }
   return mix(sky, c, u_ter9.w * cover);
@@ -269,8 +279,8 @@ float groundH2(vec2 q) {
 // mesas: terraced uplands with steep risers
 float groundH3(vec2 q) {
   float h = groundH0(q) * 0.9;
-  float t = h * 5.0;
-  return (floor(t) + smoothstep(0.78, 1.0, fract(t))) / 5.0;
+  float t = h * 3.0; // three broad tiers with soft risers: an eroded plain of benches, not contour rings
+  return (floor(t) + smoothstep(0.55, 1.0, fract(t))) / 3.0 * 0.85 + 0.1 * n2(q * 24.0, 24.0);
 }
 float groundH(vec2 q) {
   if (u_kind == 2) return groundH2(q) + 0.012 * sin(q.y * 1800.0 + n2(q * 64.0, 64.0) * 6.0); // wind ripples on the sand
@@ -331,8 +341,8 @@ void main() {
     const vec4 sc = vec4(0.42, 0.6, 0.8, 1.0);
     float dx = 0.5 / u_size.x;
     vec4 hA, hB, hC;
-    for (int k = 0; k < 4; k++) { hA[k] = ridgeK(st.x, k); hB[k] = ridgeK(fract(st.x + dx * 24.0), k); hC[k] = ridgeK(fract(st.x - dx * 24.0 + 1.0), k); }
-    o = st.y < 0.5 ? clamp(hA * sc, 0.0, 1.0) : clamp(0.5 + (hB - hC) * sc / (dx * 48.0) / 64.0, 0.0, 1.0);
+    for (int k = 0; k < 4; k++) { hA[k] = ridgeK(st.x, k); hB[k] = ridgeK(fract(st.x + dx * 96.0), k); hC[k] = ridgeK(fract(st.x - dx * 96.0 + 1.0), k); }
+    o = st.y < 0.5 ? clamp(hA * sc, 0.0, 1.0) : clamp(0.5 + (hB - hC) * sc / (dx * 192.0) / 64.0, 0.0, 1.0);
   } else {
     float e = 1.0 / u_size.x;
     float h = groundH(st);
@@ -360,7 +370,7 @@ export const LANDSCAPES: Landscape[] = [
   // rolling hills, exposed rock, broad valleys; earthy brown, muted green, grey
   { id: 'highlands', name: 'Highlands', low: [0.10, 0.085, 0.06], mid: [0.13, 0.125, 0.12], high: [0.07, 0.09, 0.05], slope: 3, snowLine: 9, strata: 0, height: 1.3, snowCap: 0, fracture: 0.35, haze: 1 },
   // steep slopes, sharp ridges, permanent snow high up; slate grey, white, cool blue
-  { id: 'alpine', name: 'Alpine', low: [0.07, 0.08, 0.085], mid: [0.11, 0.12, 0.135], high: [0.08, 0.1, 0.13], slope: 3.6, snowLine: 0.58, strata: 0, height: 1.45, snowCap: 0.42, fracture: 0.6, haze: 0.8 },
+  { id: 'alpine', name: 'Alpine', low: [0.09, 0.1, 0.11], mid: [0.15, 0.16, 0.18], high: [0.1, 0.12, 0.15], slope: 3.6, snowLine: 0.74, strata: 0, height: 1.45, snowCap: 0.42, fracture: 0.6, haze: 0.8 },
   // wind-shaped sand, sweeping asymmetric crests, ripples; gold, ochre, warm brown
   { id: 'dunes', name: 'Dunes', low: [0.3, 0.2, 0.09], mid: [0.36, 0.25, 0.11], high: [0.4, 0.3, 0.14], slope: 2.4, snowLine: 9, strata: 0, height: 0.7, snowCap: 0, fracture: 0.05, haze: 1.1 },
   // flat plateaus, abrupt faces, layered sandstone; terracotta, rust, burnt orange
