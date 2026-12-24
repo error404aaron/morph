@@ -205,8 +205,8 @@ vec3 terrain9(vec3 d, vec3 eye, vec3 sky, float lod, out float cover) {
       vec2 q = fq + fk * 17.0;
       // noise on rotated axes (no grid look), plus erosion runnels: noise stretched down the face
       vec2 qr = mat2(0.8, -0.6, 0.6, 0.8) * q;
-      float n0 = vn9(qr), n2 = vn9(qr * 2.3 + fk * 5.0), run = vn9(vec2(q.x * 0.9, q.y * 0.18));
-      float frac = (n0 * 0.6 + n2 * 0.4) * u_terD9.z;
+      float n0 = vn9(qr), run = vn9(vec2(q.x * 0.9, q.y * 0.18)); // two noise reads per pixel (cost)
+      float frac = (n0 * 0.75 + run * 0.25) * u_terD9.z;
       float tilt = slope * 1.4 + (run - 0.5) * 1.6 * u_terD9.z;
       float lit = clamp(0.58 + 0.42 * tanh(tilt * side), 0.25, 1.0);
       vec3 alb = mix(pMid, pLow, 0.35) * (1.0 - frac * 0.45);

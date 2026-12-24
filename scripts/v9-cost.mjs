@@ -1,13 +1,13 @@
 // v9 cost matrix (from v8-cost.mjs; configs name=fx8:fx9:look) (SwiftShader, relative only): frozen High frame per scene, every configuration compiled first, then
 // rounds that cycle through all configurations (interleaved, so slow drift and other load hit them equally);
-// median of the per-round draw+readback times. Usage: node scripts/v8-cost.mjs <dist> <out.json> name=fx,... ; env EXPS, ROUNDS
+// median of the per-round draw+readback times. Usage: node scripts/v9-cost.mjs <dist> <out.json> name=fx8:fx9:look:land:vista,... ; env EXPS, ROUNDS
 import { chromium } from '@playwright/test';
 import sc from '@sparticuz/chromium';
 import { createServer } from 'node:http';
 import { readFileSync, existsSync, statSync, writeFileSync } from 'node:fs';
 import { join, extname, resolve } from 'node:path';
 const DIR = resolve(process.argv[2]); const OUT = resolve(process.argv[3]);
-const CFG = process.argv[4].split(',').map((x) => { const [n, rest] = x.split('='); const [fx, fx9, look, land] = rest.split(':'); return { n, fx: Number(fx), fx9: Number(fx9 || 0), look: Number(look || 0), land: Number(land || 0), s: [1, 1, 1, 0.7, 1, 1, 1, 1] }; });
+const CFG = process.argv[4].split(',').map((x) => { const [n, rest] = x.split('='); const [fx, fx9, look, land, vista] = rest.split(':'); return { n, fx: Number(fx), fx9: Number(fx9 || 0), look: Number(look || 0), land: Number(land || 0), vista: Number(vista || 0), s: [1, 1, 1, 0.7, 1, 1, 1, 1] }; });
 const ROUNDS = Number(process.env.ROUNDS || 7), PORT = 4431;
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
 const srv = createServer((req, res) => {
@@ -34,7 +34,7 @@ for (const exp of (process.env.EXPS || 'crystal-garden,healing-bridge,selection-
     const vsU = r.vs.update, phU = r.dyn6?.update;
     r.draw(w, now, 0);
     r.vs.update = () => false; if (r.dyn6) r.dyn6.update = () => {};
-    const draw = (c) => { r.fx8 = c.fx; r.s8?.set(c.s); r.fx9 = c.fx9; r.skyLook = c.look; r.s9[2] = 0.8; r.s9[3] = 0.3; r.landscape = c.land || 0; r.time = 12.5; r.invalidate7?.(); const t0 = performance.now(); r.draw(w, now, 0); r.readFrame(); return performance.now() - t0; };
+    const draw = (c) => { r.fx8 = c.fx; r.s8?.set(c.s); r.fx9 = c.fx9; r.skyLook = c.look; r.s9[2] = 0.8; r.s9[3] = 0.3; r.landscape = c.land || 0; r.view.vista = c.vista || 0; r.time = 12.5; r.invalidate7?.(); const t0 = performance.now(); r.draw(w, now, 0); r.readFrame(); return performance.now() - t0; };
     for (const c of cfg) { draw(c); draw(c); } // compile and warm every configuration first
     const t = cfg.map(() => []);
     for (let k = 0; k < ROUNDS; k++) for (let i = 0; i < cfg.length; i++) { const j = (i + k) % cfg.length; draw(cfg[j]); t[j].push(draw(cfg[j])); }

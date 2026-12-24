@@ -1,0 +1,236 @@
+{
+ "note": "SwiftShader, frozen High frame (seed 1, 300 ticks, paused), particles off, EBR off; 7 interleaved rounds; median draw+readback ms; relative only, never device numbers",
+ "rows": [
+  {
+   "exp": "crystal-garden",
+   "name": "v8",
+   "fx": 1839,
+   "fx9": 0,
+   "look": 1,
+   "ms": 1449.5,
+   "min": 1412.1,
+   "max": 1922.6,
+   "vsFirst": 0
+  },
+  {
+   "exp": "crystal-garden",
+   "name": "Highlands",
+   "fx": 1839,
+   "fx9": 27,
+   "look": 1,
+   "ms": 1533.3,
+   "min": 1449.6,
+   "max": 1797.9,
+   "vsFirst": 5.8
+  },
+  {
+   "exp": "crystal-garden",
+   "name": "Alpine",
+   "fx": 1839,
+   "fx9": 27,
+   "look": 1,
+   "ms": 1518.9,
+   "min": 1386,
+   "max": 1803.6,
+   "vsFirst": 4.8
+  },
+  {
+   "exp": "crystal-garden",
+   "name": "Dunes",
+   "fx": 1839,
+   "fx9": 27,
+   "look": 1,
+   "ms": 1608.7,
+   "min": 1415.3,
+   "max": 1887.4,
+   "vsFirst": 11
+  },
+  {
+   "exp": "crystal-garden",
+   "name": "Mesas",
+   "fx": 1839,
+   "fx9": 27,
+   "look": 1,
+   "ms": 1532.9,
+   "min": 1476.2,
+   "max": 2023.5,
+   "vsFirst": 5.8
+  },
+  {
+   "exp": "crystal-garden",
+   "name": "AlpineVista",
+   "fx": 1839,
+   "fx9": 27,
+   "look": 1,
+   "ms": 1235.1,
+   "min": 1156.8,
+   "max": 1497.3,
+   "vsFirst": -14.8
+  },
+  {
+   "exp": "crystal-garden",
+   "name": "v8vista",
+   "fx": 1839,
+   "fx9": 0,
+   "look": 1,
+   "ms": 1075.9,
+   "min": 1026.1,
+   "max": 1357.9,
+   "vsFirst": -25.8
+  },
+  {
+   "exp": "healing-bridge",
+   "name": "v8",
+   "fx": 1839,
+   "fx9": 0,
+   "look": 1,
+   "ms": 1360.8,
+   "min": 1320,
+   "max": 1398.7,
+   "vsFirst": 0
+  },
+  {
+   "exp": "healing-bridge",
+   "name": "Highlands",
+   "fx": 1839,
+   "fx9": 27,
+   "look": 1,
+   "ms": 1502.7,
+   "min": 1418.6,
+   "max": 1666.9,
+   "vsFirst": 10.4
+  },
+  {
+   "exp": "healing-bridge",
+   "name": "Alpine",
+   "fx": 1839,
+   "fx9": 27,
+   "look": 1,
+   "ms": 1475.1,
+   "min": 1450.4,
+   "max": 1628.3,
+   "vsFirst": 8.4
+  },
+  {
+   "exp": "healing-bridge",
+   "name": "Dunes",
+   "fx": 1839,
+   "fx9": 27,
+   "look": 1,
+   "ms": 1490.4,
+   "min": 1361,
+   "max": 1557,
+   "vsFirst": 9.5
+  },
+  {
+   "exp": "healing-bridge",
+   "name": "Mesas",
+   "fx": 1839,
+   "fx9": 27,
+   "look": 1,
+   "ms": 1540.8,
+   "min": 1426.2,
+   "max": 1590.8,
+   "vsFirst": 13.2
+  },
+  {
+   "exp": "healing-bridge",
+   "name": "AlpineVista",
+   "fx": 1839,
+   "fx9": 27,
+   "look": 1,
+   "ms": 1284.1,
+   "min": 1144.4,
+   "max": 1369.4,
+   "vsFirst": -5.6
+  },
+  {
+   "exp": "healing-bridge",
+   "name": "v8vista",
+   "fx": 1839,
+   "fx9": 0,
+   "look": 1,
+   "ms": 1103.7,
+   "min": 1084.1,
+   "max": 1175.3,
+   "vsFirst": -18.9
+  },
+  {
+   "exp": "selection-pressure",
+   "name": "v8",
+   "fx": 1839,
+   "fx9": 0,
+   "look": 1,
+   "ms": 1764,
+   "min": 1503.7,
+   "max": 1863.7,
+   "vsFirst": 0
+  },
+  {
+   "exp": "selection-pressure",
+   "name": "Highlands",
+   "fx": 1839,
+   "fx9": 27,
+   "look": 1,
+   "ms": 1929.1,
+   "min": 1724.5,
+   "max": 2097,
+   "vsFirst": 9.4
+  },
+  {
+   "exp": "selection-pressure",
+   "name": "Alpine",
+   "fx": 1839,
+   "fx9": 27,
+   "look": 1,
+   "ms": 1819.2,
+   "min": 1780.2,
+   "max": 2055.9,
+   "vsFirst": 3.1
+  },
+  {
+   "exp": "selection-pressure",
+   "name": "Dunes",
+   "fx": 1839,
+   "fx9": 27,
+   "look": 1,
+   "ms": 1818.2,
+   "min": 1703.7,
+   "max": 1927.8,
+   "vsFirst": 3.1
+  },
+  {
+   "exp": "selection-pressure",
+   "name": "Mesas",
+   "fx": 1839,
+   "fx9": 27,
+   "look": 1,
+   "ms": 1852,
+   "min": 1658.6,
+   "max": 2105.6,
+   "vsFirst": 5
+  },
+  {
+   "exp": "selection-pressure",
+   "name": "AlpineVista",
+   "fx": 1839,
+   "fx9": 27,
+   "look": 1,
+   "ms": 1522.8,
+   "min": 1384,
+   "max": 1757.2,
+   "vsFirst": -13.7
+  },
+  {
+   "exp": "selection-pressure",
+   "name": "v8vista",
+   "fx": 1839,
+   "fx9": 0,
+   "look": 1,
+   "ms": 1448.1,
+   "min": 1284.9,
+   "max": 1631.2,
+   "vsFirst": -17.9
+  }
+ ]
+}

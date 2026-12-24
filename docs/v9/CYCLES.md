@@ -190,3 +190,56 @@ Frames: artifacts/v9/landscapes-weather-9.3.jpg (copy MORPH/v9/proto-9.3/).
   has its own program and switches without a rebuild.
 - Final build suites: unit 69/69, menu 11/11, touch 7/7, sky 5/5, weather 4/4, coexistence 14/14, upgrade 9.2 -> 9.3
   4/4 (settings kept; landscape Highlands, weather Off), benchmark 4/4, Chromium 31/31, WebKit 15/15.
+
+## 9.3 terrain rework (cycle 3b, Dec 24, owner's terrain specification 19:07 UTC)
+
+v9.3.0-exp.1 was held (not published). The owner's assessment: distinguishable textures, but no pronounced geological
+silhouettes, depth or scale. This rework targets geometry first, then procedural materials, atmospheric perspective and
+lighting consistency. Weather stays an independent layer. Visual only; phase 2 stays on HOLD.
+
+### Causes found (EMU, frames)
+- The portrait view sees about 16 degrees of horizon. The 9.2 ridge profile (2048 texels, about 14 hills per full turn)
+  put under one hill in view, at about 9 px per texel, so silhouettes were flat or striped.
+- The sky cube (128 px) holds the land too, so the backdrop showed a dark halo above sharp silhouettes.
+- The terrain bake used a sin() hash, which gives different values on different GPUs (the landscape on the phone would
+  not match the frames).
+
+### What changed
+- Ridge profile 4096 x 2 (row 0 four layer heights, row 1 their slopes found in float), repeated 8 times round the horizon;
+  whole-number feature counts per layer; each layer's phase chosen offline so the fixed view frames a full feature on the
+  near layer with a dip that shows the ranges behind.
+- Per-type geometry: Highlands rounded uneven hills; Alpine two ridged octaves for peaks plus small jagged detail; Dunes
+  long windward rise and short slip face; Mesas flat tops, abrupt faces, scree at the foot, a higher tier on some buttes.
+- Materials: only the nearest covering layer is shaded; rock noise on rotated axes plus erosion runnels; strata on mesa
+  faces; gentle upper slopes take the high palette colour (grass, ice, bright sand); Alpine snow above an elevation that
+  wanders and runs down gullies.
+- Atmospheric perspective: haze by layer (0.7, 0.5, 0.28, 0.08 far to near) and valley mist.
+- With terrain detail on, the sky just above the land comes from the sky function (no halo); the cube still serves
+  reflections and the shed path.
+- Integer (PCG) hash in the terrain bake: the same landscape on every GPU. Valley floors therefore differ from 9.2.
+- Vista framing option (camera, default off = unchanged view): plate drawn at 72% and lowered, same pitch, so picking
+  maps the same way; shows the horizon and the land on both sides.
+
+### Predictions (written before the trimmed cost run; the untrimmed first run measured +6 to +16%)
+- P23r-a: all v9 off = v8 exactly (24/24 exactness).
+- P23r-b: vista 0 = the current view exactly.
+- P23r-c: EMU cost of any landscape within +8% of v8 all-on on all three scenes.
+- P23r-d: vista costs less than the current view on EMU (fewer plate pixels).
+
+### Cost (EMU, frozen High frames, 7 rounds, % over v8 all-on; noise about +-7%; build r7, trimmed to two noise reads)
+| scene | Highlands | Alpine | Dunes | Mesas | Alpine vista vs v8 current view | v8 vista vs v8 current view |
+|---|---|---|---|---|---|---|
+| crystal garden | +6 | +5 | +11 | +6 | -15 | -26 |
+| healing bridge | +10 | +8 | +10 | +13 | -6 | -19 |
+| selection pressure | +9 | +3 | +3 | +5 | -14 | -18 |
+Untrimmed first run (r6): +6 to +16%. 9.3 first try for comparison: -4 to +8%. artifacts/v9/cost-9.3-rework*.json.
+
+### Results against predictions (EMU)
+- P23r-a held: all v9 off = v8, 24/24 (artifacts/v9/xbuild-rework-fx0.json). With all eight v8 effects on, three scenes
+  identical, Replicator Soup pixel-identical (0 channels differ), Crystal Garden (22 channels, max 1) and Avalanche
+  (5 channels, max 2) within the same-build control noise (xbuild-control.json: up to 27 channels, max 10).
+- P23r-b held: vista 0 is part of the exact comparison above (default view unchanged).
+- P23r-c missed: 6 of 12 cells over +8% (worst +13%, Mesas on Healing Bridge). Theory: the ridge band's noise and the
+  analytic sky run on every backdrop pixel, including those behind the plate. Device cost unknown until the 9.2 phone
+  session; EMU is CPU-bound and is not device evidence.
+- P23r-d held: vista is 6 to 15% cheaper than v8's current view with Alpine on (smaller plate, fewer plate pixels).

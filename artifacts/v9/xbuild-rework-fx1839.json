@@ -1,0 +1,62 @@
+{
+ "fx8": 1839,
+ "note": "SwiftShader. Same frozen frame (seed 1, 300 ticks, paused, time fixed, particles off, v7 path) rendered by the reference and candidate builds; FNV-1a hashes of the 8-bit presented frame and of both surface-cache targets.",
+ "reference": "/tmp/dist-base",
+ "candidate": "/tmp/dist-r7",
+ "rows": [
+  {
+   "exp": "crystal-garden",
+   "quality": "High",
+   "buffer": "780x1688",
+   "imageSame": false,
+   "cacheSame": true,
+   "channels": 5266560,
+   "channelsDiffer": 22,
+   "maxDiff": 1
+  },
+  {
+   "exp": "healing-bridge",
+   "quality": "High",
+   "buffer": "780x1688",
+   "imageSame": true,
+   "cacheSame": true,
+   "channels": 5266560
+  },
+  {
+   "exp": "fire-lattice",
+   "quality": "High",
+   "buffer": "780x1688",
+   "imageSame": true,
+   "cacheSame": true,
+   "channels": 5266560
+  },
+  {
+   "exp": "replicator-soup",
+   "quality": "High",
+   "buffer": "780x1688",
+   "imageSame": false,
+   "cacheSame": true,
+   "channels": 5266560,
+   "channelsDiffer": 0,
+   "maxDiff": 0
+  },
+  {
+   "exp": "avalanche",
+   "quality": "High",
+   "buffer": "780x1688",
+   "imageSame": false,
+   "cacheSame": true,
+   "channels": 5266560,
+   "channelsDiffer": 5,
+   "maxDiff": 2
+  },
+  {
+   "exp": "selection-pressure",
+   "quality": "High",
+   "buffer": "780x1688",
+   "imageSame": true,
+   "cacheSame": true,
+   "channels": 5266560
+  }
+ ]
+}
