@@ -230,7 +230,10 @@ vec3 terrain9(vec3 d, vec3 eye, vec3 sky, float lod, out float cover) {
         rc = mix(rc, vec3(0.9, 0.95, 1.0) * lb * 0.6 * (u_sunA9.rgb * lit + amb * 0.9), sn);
       }
       rc = mix(rc, hz * 0.95, hzK[k] * mix(1.0, 0.7, fy)); // atmospheric perspective: further and lower is hazier
-      rc = mix(rc, hz * 0.8, exp(-e / 0.006)); // mist at the ridges' feet, the same colour as the far ground
+      // mist at the ridges' feet, the same colour as the far ground; its depth wanders along the range and differs per
+      // layer, so the feet fade unevenly instead of along one level line
+      float mh = hmax * (0.06 + 0.22 * vn9(vec2(q.x * 0.04 + fk * 7.0, fk * 3.0)));
+      rc = mix(rc, hz * 0.8, exp(-e / mh)); // fully the far-ground colour at the horizon itself: no line where they meet
       c = rc;
       cover = 1.0;
     }

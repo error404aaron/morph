@@ -36,6 +36,8 @@ for (const exp of (process.env.EXPS || 'crystal-garden,healing-bridge,fire-latti
   }, [exp, Number(process.env.Q || 2), TICKS]);
   await frames(30);
   for (const view of VIEWS) {
+    if (process.env.PROBE) { await page.evaluate((view) => { const r = window.__morph.renderer; r.view.camera.reset(true); r.view.vista = view === 'vista' ? 1 : 0; }, view); await frames(4);
+      console.log('probe', exp, view, JSON.stringify(await page.evaluate(() => { const v = window.__morph.renderer.view, I = v.inv, H = 1688; const el = (row) => { const ny = 1 - 2 * row / H; const u = (z) => { const X = I[0] * 0 + I[4] * ny + I[8] * z + I[12], Y = I[1] * 0 + I[5] * ny + I[9] * z + I[13], Z = I[2] * 0 + I[6] * ny + I[10] * z + I[14], W = I[3] * 0 + I[7] * ny + I[11] * z + I[15]; return [X / W, Y / W, Z / W]; }; const a = u(-1), b = u(1); const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], L = Math.hypot(...d); return +(Math.asin(d[1] / L) * 180 / Math.PI).toFixed(2); }; return { r0: el(0), r100: el(100), r170: el(170), r250: el(250), r400: el(400) }; }))); }
   await page.evaluate((view) => { const r = window.__morph.renderer, c = r.view.camera; c.reset(true); r.view.vista = view === 'vista' ? 1 : 0; if (view === 'zoom') c.zoomAt(3, c.gw * 0.5, c.gh * 0.3, true); }, view);
   for (const { n: name, fx, fx9, look, sky, land, wx, s: st } of LOOKS) {
     const d = await page.evaluate(async ([fx, st, fx9, look, sky, land, wx]) => {

@@ -284,7 +284,9 @@ export class EngineRenderer implements WorldRenderer {
       gl.uniform4f(u.u_terA9, L.low[0], L.low[1], L.low[2], L.slope);
       gl.uniform4f(u.u_terB9, L.mid[0], L.mid[1], L.mid[2], L.snowLine);
       gl.uniform4f(u.u_terC9, L.high[0], L.high[1], L.high[2], L.strata);
-      gl.uniform4f(u.u_terD9, L.height, L.snowCap, L.fracture, L.haze);
+      // v9.3: today's view shows only about -0.4 to +2.9 degrees above the plate, so ridges are drawn at 48% height there
+      // (summits and plateau tops with sky above them); the wider view shows up to about +5.9 degrees and full height
+      gl.uniform4f(u.u_terD9, L.height * (0.48 + 0.52 * this.view.vista), L.snowCap, L.fracture, L.haze);
       gl.uniform4f(u.u_terE9, L.air[0], L.air[1], L.air[2], L.airAmt);
       if (this.ridge9Tex && this.ground9Tex) {
         gl.activeTexture(gl.TEXTURE13); gl.bindTexture(gl.TEXTURE_2D, this.ridge9Tex); gl.uniform1i(u.u_ridge9, 13);
@@ -1512,7 +1514,7 @@ export class EngineRenderer implements WorldRenderer {
     const st = this.style;
     const env9 = (this.fx9 & FX9.skyEnv) !== 0;
     const ter9 = env9 && (this.fx9 & FX9.terrain) !== 0;
-    const key = `${st.light.dir.join()}|${st.light.color.join()}|${this.s8[0]}` + (env9 ? `|sky${this.skyLook}|${this.s9[0]}` : '') + (ter9 ? `|ter${this.s9[1]}|${this.fx9 & FX9.ground}|L${this.landscape}` : '');
+    const key = `${st.light.dir.join()}|${st.light.color.join()}|${this.s8[0]}` + (env9 ? `|sky${this.skyLook}|${this.s9[0]}` : '') + (ter9 ? `|ter${this.s9[1]}|${this.fx9 & FX9.ground}|L${this.landscape}|V${this.view.vista}` : '');
     if (key === this.env8Key && this.env8Tex) return;
     // v9.1: a sky-lit variant of the bake program (the v8 program stays exactly as it was)
     const pd = env9 ? fx9Defines(FX9.sky | FX9.skyEnv | (ter9 ? FX9.terrain | (this.fx9 & FX9.ground) : 0)) : '';
@@ -1561,7 +1563,7 @@ export class EngineRenderer implements WorldRenderer {
     const gl = this.gl;
     const st = this.style;
     const ter9 = (this.fx9 & FX9.terrain) !== 0;
-    const key = `${st.light.dir.join()}|${st.light.color.join()}|${this.skyLook}` + (ter9 ? `|ter${this.s9[1]}|${this.fx9 & FX9.ground}|L${this.landscape}` : '');
+    const key = `${st.light.dir.join()}|${st.light.color.join()}|${this.skyLook}` + (ter9 ? `|ter${this.s9[1]}|${this.fx9 & FX9.ground}|L${this.landscape}|V${this.view.vista}` : '');
     if (key === this.sky9Key && this.sky9Tex) return;
     // v9.2: a terrain variant of the bake program (the 9.1 program stays exactly as it was)
     const pd = ter9 ? '#define V9_TERRAIN 1\n' + (this.fx9 & FX9.ground ? '#define V9_GROUND 1\n' : '') : '';
