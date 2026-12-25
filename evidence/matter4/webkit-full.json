@@ -1,0 +1,297 @@
+{
+  "engine": "webkit",
+  "browserVersion": "27.2",
+  "workload": "actual MORPH engine app, fixed seed=1, 90 ticks, materials style, Low, 390x650 CSS and DPR1, frozen world, draw+GPU readback; software/emulated relative only",
+  "rows": [
+    {
+      "land": 0,
+      "width": 390,
+      "height": 650,
+      "worldHash": "165468a8",
+      "parity": {
+        "bytes": 1014000,
+        "different": 0,
+        "meanAbsolute": 0,
+        "maxAbsolute": 0,
+        "shaA": "78914fff396f8dafd951d03af32f9e2d69f03e1f28f32f3ce7abdd433cc58ccf",
+        "shaB": "78914fff396f8dafd951d03af32f9e2d69f03e1f28f32f3ce7abdd433cc58ccf"
+      },
+      "change": {
+        "bytes": 1014000,
+        "different": 472841,
+        "meanAbsolute": 2.535466469428008,
+        "maxAbsolute": 29,
+        "shaA": "78914fff396f8dafd951d03af32f9e2d69f03e1f28f32f3ce7abdd433cc58ccf",
+        "shaB": "948bada3a758028afd5819b70881cda02aa3a8951e4616e03f7e09e7843c2237"
+      },
+      "restored": {
+        "bytes": 1014000,
+        "different": 0,
+        "meanAbsolute": 0,
+        "maxAbsolute": 0,
+        "shaA": "78914fff396f8dafd951d03af32f9e2d69f03e1f28f32f3ce7abdd433cc58ccf",
+        "shaB": "78914fff396f8dafd951d03af32f9e2d69f03e1f28f32f3ce7abdd433cc58ccf"
+      },
+      "offMs": [
+        36,
+        36,
+        39,
+        34,
+        35
+      ],
+      "onMs": [
+        41,
+        42,
+        35,
+        35,
+        36
+      ],
+      "returnMs": [
+        38,
+        49,
+        83,
+        192,
+        34
+      ],
+      "offMedian": 36,
+      "onMedian": 36,
+      "switchOnMs": 2245,
+      "draws": 3,
+      "skyBakes": 2
+    },
+    {
+      "land": 1,
+      "width": 390,
+      "height": 650,
+      "worldHash": "165468a8",
+      "parity": {
+        "bytes": 1014000,
+        "different": 0,
+        "meanAbsolute": 0,
+        "maxAbsolute": 0,
+        "shaA": "ce9051f8f9071d830d164ddb0cf6bd7c21d895606131bf794da28f295ede8cf3",
+        "shaB": "ce9051f8f9071d830d164ddb0cf6bd7c21d895606131bf794da28f295ede8cf3"
+      },
+      "change": {
+        "bytes": 1014000,
+        "different": 488274,
+        "meanAbsolute": 2.5348994082840237,
+        "maxAbsolute": 29,
+        "shaA": "ce9051f8f9071d830d164ddb0cf6bd7c21d895606131bf794da28f295ede8cf3",
+        "shaB": "885902541d1b0916cbe3abd8ffbbde168d7f36567f9e5dcbe9dc067c2a74ca13"
+      },
+      "restored": {
+        "bytes": 1014000,
+        "different": 0,
+        "meanAbsolute": 0,
+        "maxAbsolute": 0,
+        "shaA": "ce9051f8f9071d830d164ddb0cf6bd7c21d895606131bf794da28f295ede8cf3",
+        "shaB": "ce9051f8f9071d830d164ddb0cf6bd7c21d895606131bf794da28f295ede8cf3"
+      },
+      "offMs": [
+        46,
+        42,
+        41,
+        41,
+        46
+      ],
+      "onMs": [
+        39,
+        38,
+        65,
+        37,
+        38
+      ],
+      "returnMs": [
+        42,
+        68,
+        52,
+        33,
+        32
+      ],
+      "offMedian": 42,
+      "onMedian": 38,
+      "switchOnMs": 57,
+      "draws": 3,
+      "skyBakes": 5
+    },
+    {
+      "land": 2,
+      "width": 390,
+      "height": 650,
+      "worldHash": "165468a8",
+      "parity": {
+        "bytes": 1014000,
+        "different": 0,
+        "meanAbsolute": 0,
+        "maxAbsolute": 0,
+        "shaA": "51c906314a3921ecf5f9556dbb3cf6baad7abc28bdbe9bda3903d921c18bbae5",
+        "shaB": "51c906314a3921ecf5f9556dbb3cf6baad7abc28bdbe9bda3903d921c18bbae5"
+      },
+      "change": {
+        "bytes": 1014000,
+        "different": 422948,
+        "meanAbsolute": 5.775757396449704,
+        "maxAbsolute": 68,
+        "shaA": "51c906314a3921ecf5f9556dbb3cf6baad7abc28bdbe9bda3903d921c18bbae5",
+        "shaB": "0451f9dc77c254bb7795a76422dfb9a5e03590a04f4e9b8a80d39605b7e38a7d"
+      },
+      "restored": {
+        "bytes": 1014000,
+        "different": 0,
+        "meanAbsolute": 0,
+        "maxAbsolute": 0,
+        "shaA": "51c906314a3921ecf5f9556dbb3cf6baad7abc28bdbe9bda3903d921c18bbae5",
+        "shaB": "51c906314a3921ecf5f9556dbb3cf6baad7abc28bdbe9bda3903d921c18bbae5"
+      },
+      "offMs": [
+        33,
+        36,
+        34,
+        34,
+        32
+      ],
+      "onMs": [
+        33,
+        31,
+        33,
+        36,
+        40
+      ],
+      "returnMs": [
+        38,
+        33,
+        33,
+        31,
+        31
+      ],
+      "offMedian": 34,
+      "onMedian": 33,
+      "switchOnMs": 59,
+      "draws": 3,
+      "skyBakes": 8
+    },
+    {
+      "land": 3,
+      "width": 390,
+      "height": 650,
+      "worldHash": "165468a8",
+      "parity": {
+        "bytes": 1014000,
+        "different": 0,
+        "meanAbsolute": 0,
+        "maxAbsolute": 0,
+        "shaA": "06fcf525d2b701644b8c1280c4c0081223a4687a8ba92a2bfca2bc7db1b4b1cd",
+        "shaB": "06fcf525d2b701644b8c1280c4c0081223a4687a8ba92a2bfca2bc7db1b4b1cd"
+      },
+      "change": {
+        "bytes": 1014000,
+        "different": 472651,
+        "meanAbsolute": 2.329285996055227,
+        "maxAbsolute": 28,
+        "shaA": "06fcf525d2b701644b8c1280c4c0081223a4687a8ba92a2bfca2bc7db1b4b1cd",
+        "shaB": "4b56cc4de79988d8cbca46523724afdcd2abea69ddcdde3e9983bed8de68cdd9"
+      },
+      "restored": {
+        "bytes": 1014000,
+        "different": 0,
+        "meanAbsolute": 0,
+        "maxAbsolute": 0,
+        "shaA": "06fcf525d2b701644b8c1280c4c0081223a4687a8ba92a2bfca2bc7db1b4b1cd",
+        "shaB": "06fcf525d2b701644b8c1280c4c0081223a4687a8ba92a2bfca2bc7db1b4b1cd"
+      },
+      "offMs": [
+        34,
+        38,
+        36,
+        39,
+        34
+      ],
+      "onMs": [
+        45,
+        38,
+        38,
+        37,
+        32
+      ],
+      "returnMs": [
+        33,
+        33,
+        35,
+        35,
+        37
+      ],
+      "offMedian": 36,
+      "onMedian": 38,
+      "switchOnMs": 65,
+      "draws": 3,
+      "skyBakes": 11
+    }
+  ],
+  "assertions": [
+    {
+      "label": "actual optional GLSL compile-fault fallback near-equivalent",
+      "PASS": true,
+      "injected": 1,
+      "comparison": {
+        "bytes": 1014000,
+        "different": 0,
+        "meanAbsolute": 0,
+        "maxAbsolute": 0,
+        "shaA": "78914fff396f8dafd951d03af32f9e2d69f03e1f28f32f3ce7abdd433cc58ccf",
+        "shaB": "78914fff396f8dafd951d03af32f9e2d69f03e1f28f32f3ce7abdd433cc58ccf"
+      }
+    },
+    {
+      "label": "landscape 0 legacy baseline parity within tolerance + visible MATTER + fallback + simulation parity",
+      "PASS": true,
+      "changed": 472841,
+      "offMedian": 36,
+      "onMedian": 36,
+      "draws": 3
+    },
+    {
+      "label": "landscape 1 legacy baseline parity within tolerance + visible MATTER + fallback + simulation parity",
+      "PASS": true,
+      "changed": 488274,
+      "offMedian": 42,
+      "onMedian": 38,
+      "draws": 3
+    },
+    {
+      "label": "landscape 2 legacy baseline parity within tolerance + visible MATTER + fallback + simulation parity",
+      "PASS": true,
+      "changed": 422948,
+      "offMedian": 34,
+      "onMedian": 33,
+      "draws": 3
+    },
+    {
+      "label": "landscape 3 legacy baseline parity within tolerance + visible MATTER + fallback + simulation parity",
+      "PASS": true,
+      "changed": 472651,
+      "offMedian": 36,
+      "onMedian": 38,
+      "draws": 3
+    },
+    {
+      "label": "actual menu switch and scalar native file import",
+      "PASS": true
+    },
+    {
+      "label": "unsupported transparent import leaves current material unchanged",
+      "PASS": true
+    },
+    {
+      "label": "actual material export envelope digest verified",
+      "PASS": true
+    },
+    {
+      "label": "actual graphics context restoration retains imported material",
+      "PASS": true
+    }
+  ],
+  "status": "FAIL",
+  "error": "page.reload: WebKit encountered an internal error\nCall log:\n\u001b[2m  - waiting for navigation until \"load\"\u001b[22m\n\n    at /workspace/scratch/f41515b738d2/matter-morph-adoption/candidate/scripts/matter9-qualification.mjs:80:131",
+  "pageErrors": []
+}
