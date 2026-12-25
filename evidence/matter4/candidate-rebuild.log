@@ -1,0 +1,18 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> morph@9.3.0-matter.1 build
+> vite build
+
+vite v6.4.6 building for production...
+transforming...
+✓ 56 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   1.09 kB │ gzip:   0.48 kB
+dist/assets/index-nmjz8q50.js     2.66 kB
+dist/sw.js                        2.87 kB
+dist/assets/index-XIUyGrt5.css    0.04 kB │ gzip:   0.06 kB
+dist/assets/index-BAtJz5el.css    8.65 kB │ gzip:   2.59 kB
+dist/assets/debug-OLc-A4nF.js    19.03 kB │ gzip:   7.98 kB
+dist/assets/index-CZ--tNCI.js   364.18 kB │ gzip: 121.08 kB
+✓ built in 1.12s

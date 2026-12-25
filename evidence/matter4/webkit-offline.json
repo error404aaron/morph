@@ -1,0 +1,18 @@
+{
+  "engine": "27.2",
+  "network": "stopped localhost origin; actual service worker cache, fresh page in same browser context",
+  "assertions": [
+    "material imported and service worker active",
+    "local origin unavailable",
+    "fresh offline page reopened actual renderer and persisted imported MATTER material",
+    "zero browser page errors"
+  ],
+  "status": "PASS",
+  "info": {
+    "sw": true,
+    "name": "Gold offline",
+    "mode": 128,
+    "renderer": "engine"
+  },
+  "pageErrors": []
+}

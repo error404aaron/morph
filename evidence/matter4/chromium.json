@@ -1,0 +1,304 @@
+{
+  "engine": "chromium",
+  "browserVersion": "158.0.8127.0",
+  "workload": "actual MORPH engine app, fixed seed=1, 90 ticks, materials style, Low, 390x650 CSS and DPR1, frozen world, draw+GPU readback; software/emulated relative only",
+  "rows": [
+    {
+      "land": 0,
+      "width": 390,
+      "height": 650,
+      "worldHash": "165468a8",
+      "parity": {
+        "bytes": 1014000,
+        "different": 34,
+        "meanAbsolute": 0.00010848126232741617,
+        "maxAbsolute": 16,
+        "shaA": "9f93dfe4166d62653619087a417e92423a0aebc1716e04b666304d8773d697a3",
+        "shaB": "1287cbeddd032c8171a2015c76fed78798be33db6d0fed84fb2787d680a244b7"
+      },
+      "change": {
+        "bytes": 1014000,
+        "different": 504384,
+        "meanAbsolute": 3.998670611439842,
+        "maxAbsolute": 44,
+        "shaA": "1287cbeddd032c8171a2015c76fed78798be33db6d0fed84fb2787d680a244b7",
+        "shaB": "faaa9ad49215cf8492d3ee58368e4a70b83b543cedb0d2701dc7a788e67af131"
+      },
+      "restored": {
+        "bytes": 1014000,
+        "different": 34,
+        "meanAbsolute": 0.00006706114398422091,
+        "maxAbsolute": 8,
+        "shaA": "1287cbeddd032c8171a2015c76fed78798be33db6d0fed84fb2787d680a244b7",
+        "shaB": "3eb8f14ae254c39e6b4ef5dc0e5f7e5184bf9a69b2a8bee1e21fe31d667afc74"
+      },
+      "offMs": [
+        290.79999999981374,
+        204.79999999981374,
+        248.39999999990687,
+        226.8000000002794,
+        148
+      ],
+      "onMs": [
+        212.20000000018626,
+        302,
+        338.1999999997206,
+        306,
+        215.89999999990687
+      ],
+      "returnMs": [
+        258.60000000009313,
+        224.20000000018626,
+        207.29999999981374,
+        252.10000000009313,
+        190.70000000018626
+      ],
+      "offMedian": 226.8000000002794,
+      "onMedian": 302,
+      "switchOnMs": 1418,
+      "draws": 3,
+      "skyBakes": 2
+    },
+    {
+      "land": 1,
+      "width": 390,
+      "height": 650,
+      "worldHash": "165468a8",
+      "parity": {
+        "bytes": 1014000,
+        "different": 25,
+        "meanAbsolute": 0.00008481262327416173,
+        "maxAbsolute": 13,
+        "shaA": "68a4455177003ba3d73b35b9537a78444d7118b7f0b9c0716cb777f04f5af2c0",
+        "shaB": "e600fe50facf0e2b039d97d6914148c23f737c56e153e4585e102329b0c8c5a6"
+      },
+      "change": {
+        "bytes": 1014000,
+        "different": 499839,
+        "meanAbsolute": 5.234307692307692,
+        "maxAbsolute": 55,
+        "shaA": "e600fe50facf0e2b039d97d6914148c23f737c56e153e4585e102329b0c8c5a6",
+        "shaB": "04aa08bb894ad7809b617d665334c72f46e0eeaf4c2ce801d2e60daa621c4c70"
+      },
+      "restored": {
+        "bytes": 1014000,
+        "different": 33,
+        "meanAbsolute": 0.0001203155818540434,
+        "maxAbsolute": 15,
+        "shaA": "e600fe50facf0e2b039d97d6914148c23f737c56e153e4585e102329b0c8c5a6",
+        "shaB": "69707f4edb6463215d8852f6c82a3f1316f94e513cf53e8250582594683b6169"
+      },
+      "offMs": [
+        232.20000000018626,
+        220.29999999981374,
+        240.60000000009313,
+        335,
+        371.10000000009313
+      ],
+      "onMs": [
+        300.60000000009313,
+        293.5,
+        337,
+        264.8000000002794,
+        240.60000000009313
+      ],
+      "returnMs": [
+        244.5,
+        269.6999999997206,
+        340.8000000002794,
+        497.79999999981374,
+        236.79999999981374
+      ],
+      "offMedian": 240.60000000009313,
+      "onMedian": 293.5,
+      "switchOnMs": 395.60000000009313,
+      "draws": 3,
+      "skyBakes": 5
+    },
+    {
+      "land": 2,
+      "width": 390,
+      "height": 650,
+      "worldHash": "165468a8",
+      "parity": {
+        "bytes": 1014000,
+        "different": 34,
+        "meanAbsolute": 0.00008284023668639054,
+        "maxAbsolute": 11,
+        "shaA": "2c4354e8401af2d07c05e8e94c6106607fa5b7d42ad24f90b5ab4bd37861818a",
+        "shaB": "7a320714141bb2ceae1cb27db67961cbc3449438e59e6320cd31777706c77758"
+      },
+      "change": {
+        "bytes": 1014000,
+        "different": 440819,
+        "meanAbsolute": 5.7737376725838265,
+        "maxAbsolute": 65,
+        "shaA": "7a320714141bb2ceae1cb27db67961cbc3449438e59e6320cd31777706c77758",
+        "shaB": "4b78227d71b95f4e723a5ddbec64e0f31877aaecb176f3bf54a57410ab749efd"
+      },
+      "restored": {
+        "bytes": 1014000,
+        "different": 22,
+        "meanAbsolute": 0.00004930966469428008,
+        "maxAbsolute": 7,
+        "shaA": "7a320714141bb2ceae1cb27db67961cbc3449438e59e6320cd31777706c77758",
+        "shaB": "556b172168373ffe914e76c04331827f6ffb144d2a40e0b079b77cdd592a84ab"
+      },
+      "offMs": [
+        284.39999999990687,
+        440,
+        485.3000000002794,
+        380.60000000009313,
+        325.79999999981374
+      ],
+      "onMs": [
+        438.1999999997206,
+        326.89999999990687,
+        472.90000000037253,
+        557.6999999997206,
+        456.3000000002794
+      ],
+      "returnMs": [
+        235.10000000009313,
+        296.29999999981374,
+        265.5,
+        283.10000000009313,
+        247.8000000002794
+      ],
+      "offMedian": 380.60000000009313,
+      "onMedian": 456.3000000002794,
+      "switchOnMs": 734.3000000002794,
+      "draws": 3,
+      "skyBakes": 8
+    },
+    {
+      "land": 3,
+      "width": 390,
+      "height": 650,
+      "worldHash": "165468a8",
+      "parity": {
+        "bytes": 1014000,
+        "different": 30,
+        "meanAbsolute": 0.00009467455621301775,
+        "maxAbsolute": 11,
+        "shaA": "45f16b14918685335dc392fe8de96874ac48ba46c00a08ef450e9ca8e0d81f08",
+        "shaB": "9d9148228f1c84b7980259816280ae720c7094e5a5d87a9927c74c0b221f1458"
+      },
+      "change": {
+        "bytes": 1014000,
+        "different": 503892,
+        "meanAbsolute": 3.5407465483234715,
+        "maxAbsolute": 56,
+        "shaA": "9d9148228f1c84b7980259816280ae720c7094e5a5d87a9927c74c0b221f1458",
+        "shaB": "16c1c3c25cd1ab468c37f0505275b24d16d7bc26538a543e77eb698d1c7a4361"
+      },
+      "restored": {
+        "bytes": 1014000,
+        "different": 22,
+        "meanAbsolute": 0.00006607495069033531,
+        "maxAbsolute": 11,
+        "shaA": "9d9148228f1c84b7980259816280ae720c7094e5a5d87a9927c74c0b221f1458",
+        "shaB": "6fe90fe177f40f4636d1e506ea789287267309af674c134958a1dc70d05034c1"
+      },
+      "offMs": [
+        248.29999999981374,
+        392.60000000009313,
+        294.6999999997206,
+        240.90000000037253,
+        265.6999999997206
+      ],
+      "onMs": [
+        267,
+        299.20000000018626,
+        233,
+        255.70000000018626,
+        290.09999999962747
+      ],
+      "returnMs": [
+        266.5,
+        262.20000000018626,
+        266.29999999981374,
+        258.60000000009313,
+        271.70000000018626
+      ],
+      "offMedian": 265.6999999997206,
+      "onMedian": 267,
+      "switchOnMs": 358.79999999981374,
+      "draws": 3,
+      "skyBakes": 11
+    }
+  ],
+  "assertions": [
+    {
+      "label": "actual optional GLSL compile-fault fallback near-equivalent",
+      "PASS": true,
+      "injected": 1,
+      "comparison": {
+        "bytes": 1014000,
+        "different": 43,
+        "meanAbsolute": 0.00011637080867850098,
+        "maxAbsolute": 16,
+        "shaA": "a385571f072f235c89a0a3e60f31a437020e15901177abb5bde6c6d3b3a1de54",
+        "shaB": "77ebcbaad5608360ea459999b4c6220b5703674240274b35883e153535190eda"
+      }
+    },
+    {
+      "label": "landscape 0 legacy baseline parity within tolerance + visible MATTER + fallback + simulation parity",
+      "PASS": true,
+      "changed": 504384,
+      "offMedian": 226.8000000002794,
+      "onMedian": 302,
+      "draws": 3
+    },
+    {
+      "label": "landscape 1 legacy baseline parity within tolerance + visible MATTER + fallback + simulation parity",
+      "PASS": true,
+      "changed": 499839,
+      "offMedian": 240.60000000009313,
+      "onMedian": 293.5,
+      "draws": 3
+    },
+    {
+      "label": "landscape 2 legacy baseline parity within tolerance + visible MATTER + fallback + simulation parity",
+      "PASS": true,
+      "changed": 440819,
+      "offMedian": 380.60000000009313,
+      "onMedian": 456.3000000002794,
+      "draws": 3
+    },
+    {
+      "label": "landscape 3 legacy baseline parity within tolerance + visible MATTER + fallback + simulation parity",
+      "PASS": true,
+      "changed": 503892,
+      "offMedian": 265.6999999997206,
+      "onMedian": 267,
+      "draws": 3
+    },
+    {
+      "label": "actual menu switch and scalar native file import",
+      "PASS": true
+    },
+    {
+      "label": "unsupported transparent import leaves current material unchanged",
+      "PASS": true
+    },
+    {
+      "label": "actual material export envelope digest verified",
+      "PASS": true
+    },
+    {
+      "label": "actual graphics context restoration retains imported material",
+      "PASS": true
+    },
+    {
+      "label": "actual offline reopen restores candidate and imported material",
+      "PASS": true
+    },
+    {
+      "label": "no browser page errors",
+      "PASS": true
+    }
+  ],
+  "status": "PASS",
+  "pageErrors": []
+}

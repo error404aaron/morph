@@ -1,0 +1,22 @@
+# MORPH + MATTER v4.2 (9.3.0-matter.1)
+
+Isolated development candidate based on exact MORPH v9 commit `65f188dc9c314a19f21a3246da7344f9e53b9143` (tree `f616eb1a3a7907a3ec277e42eea0c3450fb6afdf`), not the older 2D main branch. No modification of main, v9, gh-pages, production or active previews.
+
+## Actual runtime integration
+
+- Menu → v9 environment → **MATTER terrain PBR** is off by default. MORPH's existing terrain path, geometry, shadows, weather and simulation are retained. Selecting MATTER adds an optional V9_MATTER variant to the actual background shader, sky-cube bake and studio environment reflection-cube bake; no extra full-screen draw, render target or texture lookup is needed.
+- The frozen MATTER 4.0.0 Material SDK and portable GLSL library 1.0.0 are vendored byte-identically from `error404aaron/matter@1ad4134ee2301205fe056c2cffc6a19f6696f9a9`. Exact SHA-256 and Git blob identity of all 11 JS modules are recorded in `src/vendor/matter4/SOURCE.json`; declaration files and the MORPH-specific adapter are clearly separate.
+- Four actual landscape-specific scalar matte materials use SDK schema validation and gamma-2.2 byte RGB conversion. Original linear palette is reproduced within 8-bit precision. New native material import accepts verified `matter.interchange.v1` envelopes or supported native documents up to 16 KiB. Rejects maps, graph, transparency, optical effects, legacy procedural patterns, nondefault IOR/texture scale, nonzero anisotropy/perturbation and unsupported data. An imported opaque scalar material replaces terrain hue while preserving the landscape's geometric and procedural variation; exact native identity can be exported as a new verified envelope. No material import mutates the world simulation or any scene save.
+- `matter9.ts` uses the frozen GLSL sat/Fresnel/masking function lines with symbols renamed, plus an explicitly adapter-specific isotropic GGX direct-light expression and bounded sky radiance approximation. This is not MATTER's sphere renderer, reference tracing, arbitrary shader import, or physical spectral reflection. Direct light is the existing MORPH sun; the actual existing reflection cube contains the new terrain shading when enabled. Sky, snow and atmosphere remain MORPH's own. Under busy-frame terrain-detail shedding, the cube continues to carry the selected material.
+- Candidate shader construction is transactional. Optional compile/link rejection disables MATTER, deletes partial shader/program allocations, and restores the original renderer. Normal program cache remains bounded to four sets. Context-loss uses existing MORPH context reinitialization, with no new GPU allocation class. On/off and imported material revision are included in both bake cache keys; SDK coefficients are cached per landscape/revision. 
+- Candidate-only cache family `morph-matter4-candidate-`, pref prefix `morph.matter4.`, and IndexedDB `morph-matter4-candidate`. Existing saved data is not written. Preview, if later authorized, must be on a new isolated HTTPS origin. Candidate imports existing compatible data only through explicit import interfaces; no automatic overwrite/migration of production data.
+
+## Rollback and lifecycle
+
+Uncheck the MATTER switch to recover the exact established shader path, or discard this branch and candidate origin. No published asset has been changed. Do not merge into a deployed branch without separate authorization. The stable dependency is MATTER SDK/GLSL 1.0.0 at exact v4.0 commit; upgrades must update all vendor hashes, validate exported identities, rerun the original image parity, shader fault/recovery and actual browser tests. This code only supports scalar opaque material subset; downstream import of all MATTER features is not claimed.
+
+## Qualification
+
+Run `npm ci --ignore-scripts --no-audit --no-fund` (local cache as appropriate), `npm run typecheck`, `npm test`, `npm run build`. Baseline built and tested from the pinned v9 source, identical dependency lock. Actual entry-point browser script: `node scripts/matter9-qualification.mjs <baseline-dist> <candidate-dist> <receipt-dir>`, with `MORPH_BROWSER`, `PLAYWRIGHT_MODULE`, `CHROMIUM_EXECUTABLE`, or `WEBKIT_EXECUTABLE` appropriate to existing local runtime; no new services.
+
+All measurements are local browser/software workload evidence, not physical iPhone performance or production qualification. iPhone 16e 30-minute stability and touch latency require separate device evidence. No deployments or paid services are authorized.

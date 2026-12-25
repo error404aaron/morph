@@ -1,0 +1,30 @@
+{
+  "schema": "matter.interchange.v1",
+  "release": "4.0.0",
+  "document": {
+    "schema": "matter.author.v3",
+    "title": "Gold field",
+    "material": {
+      "name": "Gold field",
+      "color": "#efbf52",
+      "metallic": 1,
+      "roughness": 0.18,
+      "opacity": 1,
+      "ior": 1.5,
+      "dispersion": 0,
+      "normalStrength": 0,
+      "textureScale": 1,
+      "anisotropy": 0,
+      "pattern": 0
+    }
+  },
+  "documentSHA256": "072f367d869932757a9afd4daee104b9f33cd25554f4fd5ec7802c664412c1cf",
+  "assets": [],
+  "colorContract": {
+    "baseColor": "gamma-2.2 RGB (MATTER legacy approximation, not IEC sRGB)",
+    "dataMaps": "linear scalar/normal data",
+    "projection": "normalized local-position spherical UV",
+    "alpha": "opaque PRISM subset only"
+  },
+  "envelopeSHA256": "cd0fb836377b92a7dc98130586b36d2e273c956c9cb9fd355cda4a80f685b6d4"
+}

@@ -1,0 +1,56 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> morph@9.3.0-exp.1 test
+> vitest run
+
+
+ RUN  v3.2.7 /workspace/scratch/f41515b738d2/matter-morph-adoption/base
+
+ ✓ tests/v9-sky.test.ts (4 tests) 8ms
+ ✓ tests/v7.test.ts (5 tests) 41ms
+ ✓ tests/v8-fx.test.ts (2 tests) 3ms
+ ✓ tests/v3.test.ts (6 tests) 3158ms
+   ✓ v3 matter tracker > tracking a long run never changes the simulation  3142ms
+ ✓ tests/v2.test.ts (9 tests) 4258ms
+   ✓ v1 save compatibility > loads the v1.0.0 save of healing-bridge and continues bit-exactly  1098ms
+   ✓ v1 save compatibility > loads the v1.0.0 save of replicator-soup and continues bit-exactly  1925ms
+   ✓ v1 save compatibility > loads the v1.0.0 save of fire-lattice and continues bit-exactly  1228ms
+ ✓ tests/persist.test.ts (7 tests) 6860ms
+   ✓ save / restore > snapshot round-trips bit-exactly  420ms
+   ✓ save / restore > save -> gzip -> load -> continue equals an uninterrupted run  2139ms
+   ✓ save / restore > replay of base + input log reproduces the live hash  2726ms
+   ✓ save / restore > replay also works from a restored save (base kept in the file)  870ms
+   ✓ save / restore > a different input log does not reproduce the hash  602ms
+ ✓ tests/v4.test.ts (9 tests) 9354ms
+   ✓ v4 visual state adapter > reads the world without ever changing it, across every experiment  9341ms
+ ✓ tests/v6.test.ts (5 tests) 28515ms
+   ✓ v6 matter dynamics > never changes the simulation (hashes match with and without dynamics)  8574ms
+   ✓ v6 matter dynamics > packs rest state as neutral texels and stays bounded under touch  5225ms
+   ✓ v6 matter dynamics > cuts through crystal leave cracks that heal back to zero  9373ms
+   ✓ v6 matter dynamics > heat drives a thermal front and melt in the fire lattice  5330ms
+ ✓ tests/sim.test.ts (22 tests) 47691ms
+   ✓ determinism > crystal-garden: same seed => same hash after 300 ticks  1122ms
+   ✓ determinism > healing-bridge: same seed => same hash after 300 ticks  947ms
+   ✓ determinism > fire-lattice: same seed => same hash after 300 ticks  1326ms
+   ✓ determinism > replicator-soup: same seed => same hash after 300 ticks  844ms
+   ✓ determinism > avalanche: same seed => same hash after 300 ticks  835ms
+   ✓ determinism > selection-pressure: same seed => same hash after 300 ticks  893ms
+   ✓ determinism > identical input logs give identical state  548ms
+   ✓ materials > crystal grows from a seed in a cold feed bath  1269ms
+   ✓ materials > self-healing bridge regrows after a cut  2396ms
+   ✓ materials > heat burns mesh to debris and the lattice rebuilds after cooling  6412ms
+   ✓ materials > replicators replicate, conserve matter and mutate  5034ms
+   ✓ materials > mutation rate 0 preserves genomes exactly  1834ms
+   ✓ materials > selection pressure favours heat tolerance on the hot side  18119ms
+   ✓ materials > every experiment runs 600 ticks with matter staying in range  5937ms
+
+ Test Files  9 passed (9)
+      Tests  69 passed (69)
+   Start at  21:40:34
+   Duration  48.20s (transform 997ms, setup 0ms, collect 2.13s, tests 99.89s, environment 1ms, prepare 679ms)
+
+npm notice
+npm notice New major version of npm available! 11.21.3 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice

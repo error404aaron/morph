@@ -1,0 +1,10 @@
+{
+  "engine": "chromium",
+  "browserVersion": "158.0.8127.0",
+  "workload": "actual MORPH engine app, fixed seed=1, 90 ticks, materials style, Low, 390x650 CSS and DPR1, frozen world, draw+GPU readback; software/emulated relative only",
+  "rows": [],
+  "assertions": [],
+  "status": "FAIL",
+  "error": "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n\n26 !== 0\n\n    at file:///workspace/scratch/f41515b738d2/matter-morph-adoption/candidate/scripts/matter9-qualification.mjs:51:106",
+  "pageErrors": []
+}

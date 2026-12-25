@@ -9,7 +9,7 @@ export interface SaveRecord {
 }
 export type SaveMeta = Omit<SaveRecord, 'bytes'> & { size: number };
 
-const DB = 'morph';
+const DB = 'morph-matter4-candidate'; // keep the isolated candidate's autosaves out of established previews
 const STORE = 'saves';
 
 function open(): Promise<IDBDatabase> {

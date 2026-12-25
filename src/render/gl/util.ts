@@ -22,17 +22,18 @@ export interface Program {
 export function program(gl: GL, vs: string, fs: string, name: string, attribs: string[] = []): Program {
   const p = gl.createProgram();
   if (!p) throw new Error('createProgram failed');
-  const v = compile(gl, gl.VERTEX_SHADER, vs, name + '.vs');
-  const f = compile(gl, gl.FRAGMENT_SHADER, fs, name + '.fs');
-  gl.attachShader(p, v);
-  gl.attachShader(p, f);
-  attribs.forEach((a, i) => gl.bindAttribLocation(p, i, a));
-  gl.linkProgram(p);
-  if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) {
-    throw new Error(`${name} link: ${gl.getProgramInfoLog(p)}`);
-  }
-  gl.deleteShader(v);
-  gl.deleteShader(f);
+  let v: WebGLShader | null = null, f: WebGLShader | null = null;
+  try {
+    v = compile(gl, gl.VERTEX_SHADER, vs, name + '.vs');
+    f = compile(gl, gl.FRAGMENT_SHADER, fs, name + '.fs');
+    gl.attachShader(p, v); gl.attachShader(p, f);
+    attribs.forEach((a, i) => gl.bindAttribLocation(p, i, a));
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) {
+      throw new Error(`${name} link: ${gl.getProgramInfoLog(p)}`);
+    }
+  } catch (err) { gl.deleteProgram(p); throw err; }
+  finally { if (v) gl.deleteShader(v); if (f) gl.deleteShader(f); }
   const u: Record<string, WebGLUniformLocation | null> = {};
   const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) as number;
   for (let i = 0; i < n; i++) {

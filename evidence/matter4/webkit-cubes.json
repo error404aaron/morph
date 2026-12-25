@@ -1,0 +1,25 @@
+{
+  "engine": "27.2",
+  "classification": "actual MORPH PBR background/sky and studio environment-reflection cube local WebKit readPixels; not device timing",
+  "states": [
+    {
+      "sky": "5f0bec097d52a2fe0a6547c319fe12532997c16750a764eb19f63b967366e506",
+      "reflection": "12510ff174cff87b008c2116a17583d11eb30d80e71d59508749ae10e8e1758b",
+      "error": 0,
+      "hash": "9da47747"
+    },
+    {
+      "sky": "7c3510f8daf22c60ec20974661b74a71045a052f9f5855bfc46eac709adc7eed",
+      "reflection": "644a2930f1ddd6acca75814eb172eb431130d2ef3669771436abaa3fe72a4374",
+      "error": 0,
+      "hash": "9da47747"
+    },
+    {
+      "sky": "5f0bec097d52a2fe0a6547c319fe12532997c16750a764eb19f63b967366e506",
+      "reflection": "12510ff174cff87b008c2116a17583d11eb30d80e71d59508749ae10e8e1758b",
+      "error": 0,
+      "hash": "9da47747"
+    }
+  ],
+  "status": "PASS"
+}
