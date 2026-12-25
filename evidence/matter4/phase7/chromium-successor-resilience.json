@@ -1,0 +1,169 @@
+{
+  "browser": "chromium",
+  "version": "158.0.8127.0",
+  "assertions": [
+    {
+      "label": "valid import through actual menu",
+      "result": "PASS"
+    },
+    {
+      "label": "11 vendored SHA256 and Git blob pins",
+      "result": "PASS",
+      "sdk": "1.0.0",
+      "glsl": "1.0.0"
+    },
+    {
+      "label": "7 incompatible/invalid files preserve current material",
+      "result": "PASS"
+    },
+    {
+      "label": "five actual Engine→Classic→Engine init/disposal cycles",
+      "result": "PASS",
+      "h": "bddea7dc",
+      "report": [
+        {
+          "disposed": true,
+          "classic": "classic",
+          "kind": "engine",
+          "material": "Phase7 field",
+          "hash": "bddea7dc",
+          "glError": 0
+        },
+        {
+          "disposed": true,
+          "classic": "classic",
+          "kind": "engine",
+          "material": "Phase7 field",
+          "hash": "bddea7dc",
+          "glError": 0
+        },
+        {
+          "disposed": true,
+          "classic": "classic",
+          "kind": "engine",
+          "material": "Phase7 field",
+          "hash": "bddea7dc",
+          "glError": 0
+        },
+        {
+          "disposed": true,
+          "classic": "classic",
+          "kind": "engine",
+          "material": "Phase7 field",
+          "hash": "bddea7dc",
+          "glError": 0
+        },
+        {
+          "disposed": true,
+          "classic": "classic",
+          "kind": "engine",
+          "material": "Phase7 field",
+          "hash": "bddea7dc",
+          "glError": 0
+        }
+      ]
+    },
+    {
+      "label": "bounded sustained actual draw/readback soak, software local only",
+      "result": "PASS",
+      "elapsed": 30301,
+      "frames": 68,
+      "median": 276.30000000074506,
+      "p95": 1784,
+      "first": [
+        2485.2999999998137,
+        242.79999999981374,
+        209,
+        229.20000000018626,
+        315.59999999962747
+      ],
+      "last": [
+        266.3999999994412,
+        338.90000000037253,
+        300.69999999925494,
+        312.29999999981374,
+        321.29999999981374
+      ],
+      "counts": [
+        {
+          "draws": 3,
+          "hash": "bddea7dc",
+          "frame": 0,
+          "lost": false,
+          "enabled": true
+        },
+        {
+          "draws": 3,
+          "hash": "bddea7dc",
+          "frame": 10,
+          "lost": false,
+          "enabled": true
+        },
+        {
+          "draws": 3,
+          "hash": "bddea7dc",
+          "frame": 20,
+          "lost": false,
+          "enabled": true
+        },
+        {
+          "draws": 3,
+          "hash": "bddea7dc",
+          "frame": 30,
+          "lost": false,
+          "enabled": true
+        },
+        {
+          "draws": 3,
+          "hash": "bddea7dc",
+          "frame": 40,
+          "lost": false,
+          "enabled": true
+        },
+        {
+          "draws": 3,
+          "hash": "bddea7dc",
+          "frame": 50,
+          "lost": false,
+          "enabled": true
+        },
+        {
+          "draws": 3,
+          "hash": "bddea7dc",
+          "frame": 60,
+          "lost": false,
+          "enabled": true
+        }
+      ],
+      "errors": [],
+      "h": "bddea7dc",
+      "end": "bddea7dc",
+      "material": "Phase7 field"
+    },
+    {
+      "label": "optional GLSL failure returns original renderer",
+      "result": "PASS",
+      "prior": "bddea7dc",
+      "after": "bddea7dc",
+      "injected": 1,
+      "enabled": false,
+      "error": "surface.vs shader: ERROR: 0:2: '' :  resilience_fault\nERROR: 1:1: '' : syntax error\n",
+      "glError": 0
+    },
+    {
+      "label": "fresh cached application when origin unavailable",
+      "result": "PASS"
+    }
+  ],
+  "durationTargetMs": 30000,
+  "source": "corrective 9.3.0-matter.2 actual entrypoint",
+  "status": "FAIL",
+  "error": "AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:\n\n  assert(legacyState.keys.some(k=>k.startsWith('morph-v9-')))\n\n    at file:///workspace/scratch/f41515b738d2/matter-morph-adoption/phase7/resilience.mjs:40:484",
+  "pageErrors": [],
+  "consoleWarnings": [
+    "[.WebGL-0x1c03b66a00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+    "[.WebGL-0x1c03b66a00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+    "[.WebGL-0x1c03b66a00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+    "[.WebGL-0x1c03b66a00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)"
+  ]
+}

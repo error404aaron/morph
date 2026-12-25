@@ -1,0 +1,260 @@
+{
+  "browser": "chromium",
+  "version": "158.0.8127.0",
+  "assertions": [
+    {
+      "label": "valid import through actual menu",
+      "result": "PASS"
+    },
+    {
+      "label": "11 vendored SHA256 and Git blob pins",
+      "result": "PASS",
+      "sdk": "1.0.0",
+      "glsl": "1.0.0"
+    },
+    {
+      "label": "7 incompatible/invalid files preserve current material",
+      "result": "PASS"
+    },
+    {
+      "label": "five actual Engine→Classic→Engine init/disposal cycles",
+      "result": "PASS",
+      "h": "bddea7dc",
+      "report": [
+        {
+          "disposed": true,
+          "classic": "classic",
+          "kind": "engine",
+          "material": "Phase7 field",
+          "hash": "bddea7dc",
+          "glError": 0
+        },
+        {
+          "disposed": true,
+          "classic": "classic",
+          "kind": "engine",
+          "material": "Phase7 field",
+          "hash": "bddea7dc",
+          "glError": 0
+        },
+        {
+          "disposed": true,
+          "classic": "classic",
+          "kind": "engine",
+          "material": "Phase7 field",
+          "hash": "bddea7dc",
+          "glError": 0
+        },
+        {
+          "disposed": true,
+          "classic": "classic",
+          "kind": "engine",
+          "material": "Phase7 field",
+          "hash": "bddea7dc",
+          "glError": 0
+        },
+        {
+          "disposed": true,
+          "classic": "classic",
+          "kind": "engine",
+          "material": "Phase7 field",
+          "hash": "bddea7dc",
+          "glError": 0
+        }
+      ]
+    },
+    {
+      "label": "bounded sustained actual draw/readback soak, software local only",
+      "result": "PASS",
+      "elapsed": 60976.700000000186,
+      "frames": 211,
+      "median": 153.30000000074506,
+      "p95": 1227.7000000001863,
+      "first": [
+        2530.699999999255,
+        309.8999999994412,
+        262.20000000018626,
+        217.90000000037253,
+        325.20000000018626
+      ],
+      "last": [
+        135.29999999981374,
+        126.80000000074506,
+        129,
+        138,
+        1202.4000000003725
+      ],
+      "counts": [
+        {
+          "draws": 3,
+          "hash": "bddea7dc",
+          "frame": 0,
+          "lost": false,
+          "enabled": true
+        },
+        {
+          "draws": 3,
+          "hash": "bddea7dc",
+          "frame": 10,
+          "lost": false,
+          "enabled": true
+        },
+        {
+          "draws": 3,
+          "hash": "bddea7dc",
+          "frame": 20,
+          "lost": false,
+          "enabled": true
+        },
+        {
+          "draws": 3,
+          "hash": "bddea7dc",
+          "frame": 30,
+          "lost": false,
+          "enabled": true
+        },
+        {
+          "draws": 3,
+          "hash": "bddea7dc",
+          "frame": 40,
+          "lost": false,
+          "enabled": true
+        },
+        {
+          "draws": 3,
+          "hash": "bddea7dc",
+          "frame": 50,
+          "lost": false,
+          "enabled": true
+        },
+        {
+          "draws": 3,
+          "hash": "bddea7dc",
+          "frame": 60,
+          "lost": false,
+          "enabled": true
+        },
+        {
+          "draws": 3,
+          "hash": "bddea7dc",
+          "frame": 70,
+          "lost": false,
+          "enabled": true
+        },
+        {
+          "draws": 3,
+          "hash": "bddea7dc",
+          "frame": 80,
+          "lost": false,
+          "enabled": true
+        },
+        {
+          "draws": 3,
+          "hash": "bddea7dc",
+          "frame": 90,
+          "lost": false,
+          "enabled": true
+        },
+        {
+          "draws": 3,
+          "hash": "bddea7dc",
+          "frame": 100,
+          "lost": false,
+          "enabled": true
+        },
+        {
+          "draws": 3,
+          "hash": "bddea7dc",
+          "frame": 110,
+          "lost": false,
+          "enabled": true
+        },
+        {
+          "draws": 3,
+          "hash": "bddea7dc",
+          "frame": 120,
+          "lost": false,
+          "enabled": true
+        },
+        {
+          "draws": 3,
+          "hash": "bddea7dc",
+          "frame": 130,
+          "lost": false,
+          "enabled": true
+        },
+        {
+          "draws": 3,
+          "hash": "bddea7dc",
+          "frame": 140,
+          "lost": false,
+          "enabled": true
+        },
+        {
+          "draws": 3,
+          "hash": "bddea7dc",
+          "frame": 150,
+          "lost": false,
+          "enabled": true
+        },
+        {
+          "draws": 3,
+          "hash": "bddea7dc",
+          "frame": 160,
+          "lost": false,
+          "enabled": true
+        },
+        {
+          "draws": 3,
+          "hash": "bddea7dc",
+          "frame": 170,
+          "lost": false,
+          "enabled": true
+        },
+        {
+          "draws": 3,
+          "hash": "bddea7dc",
+          "frame": 180,
+          "lost": false,
+          "enabled": true
+        },
+        {
+          "draws": 3,
+          "hash": "bddea7dc",
+          "frame": 190,
+          "lost": false,
+          "enabled": true
+        },
+        {
+          "draws": 3,
+          "hash": "bddea7dc",
+          "frame": 200,
+          "lost": false,
+          "enabled": true
+        },
+        {
+          "draws": 3,
+          "hash": "bddea7dc",
+          "frame": 210,
+          "lost": false,
+          "enabled": true
+        }
+      ],
+      "errors": [],
+      "h": "bddea7dc",
+      "end": "bddea7dc",
+      "material": "Phase7 field"
+    }
+  ],
+  "durationTargetMs": 60000,
+  "source": "frozen v4.2 candidate built dist; actual app entrypoint",
+  "status": "FAIL",
+  "error": "AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:\n\n  assert(fall.injected)\n\n    at file:///workspace/scratch/f41515b738d2/matter-morph-adoption/phase7/resilience.mjs:37:665",
+  "pageErrors": [],
+  "consoleWarnings": [
+    "[.WebGL-0x21a402ceae00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+    "[.WebGL-0x21a402ceae00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+    "[.WebGL-0x21a402ceae00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+    "[.WebGL-0x21a402ceae00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)"
+  ]
+}

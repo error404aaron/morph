@@ -1,0 +1,9 @@
+[
+  {
+    "check": "SDK content mismatch rejected by pinned hash",
+    "validSource": true,
+    "negativeControlRejected": true,
+    "expected": "6031f73615161fe88f14456fbe55fba595ebaf1737208e0243d07c1673694cfb",
+    "modified": "12232dc7bb707445c29dc05ba8185887a70adf54314cfe9b25895d294f65a7c6"
+  }
+]
