@@ -276,3 +276,35 @@ Results, round 2 (v9.3.0-exp.2, sw morph-v9-fab433146abe, EMU):
 - WebKit not verified: its page process crashed on load in this container on Dec 25, also with the 9.3.0-exp.1 build that
   passed 15/15 on Dec 24, so the crash is in the test environment, not in the build (inference from that control).
 - Archive MORPH/archives/morph-v9.3.0-exp.2-web.zip (+ .sha256, verified).
+
+### Round 3 (Dec 25, coordinator's frame check before any publish ask)
+- Two exp.2 sheets were blank: the sheet tool built cells only from the last run's shots.json, and per-scene runs had
+  overwritten it. The captures were fine; no result used the sheets (exactness and cost use their own scripts). Tool
+  fixed (reads earlier runs' files, fails on a missing frame) and kept in the repo as scripts/v9-sheet.py.
+- Measured today's view (elevation probe in v9-shot.mjs, same in all six scenes): top row +2.94 degrees, plate top row
+  about -0.42 degrees. So ridges are drawn at 48% height in today's view (tallest near summit about 2.2 degrees, sky
+  above) and full height in the wider view (top row +5.85 degrees).
+- Wider view is now a menu switch (v9 environment > Wider view), off by default, saved with the v9 settings; benchmarks
+  run with today's view so their columns stay comparable.
+- Vista: ridge-foot mist depth varies along the range and per layer, and is exactly the far-ground colour at the horizon.
+
+Predictions (written before the round 3 cost run and checks):
+- P23r-g: cost no higher than round 2 in any cell beyond noise: every cell at or below +12% over v8.
+- P23r-h: all v9 off = v8 (24/24, allowing the known first-frame run-to-run case).
+
+Results, round 3 (v9.3.0-exp.3, sw morph-v9-941e13c0dd0e, EMU):
+- P23r-h held: all v9 off = v8, 24/24 identical (artifacts/v9/xbuild-exp3-fx0.json).
+- Unit 69/69, menu 11/11, touch 7/7, sky 5/5, weather 4/4, benchmark 4/4, coexist 14/14, Chromium 31/31, upgrade from
+  9.2 4/4 (first run lost the quotes of its settings string in the shell, rerun 4/4), WebKit 15/15.
+- WebKit: with a fresh browser profile the page process no longer crashed (the exp.1 control then ran 12/15 under a
+  leftover test server). A leftover preview server from the crashed runs kept port 4173 open, which failed the
+  offline check; stopped, then 15/15.
+- Today's view checked in all six scenes (Alpine and Mesas): summits and plateau tops below the top edge with sky above.
+- Archive MORPH/archives/morph-v9.3.0-exp.3-web.zip (+ .sha256 verified); exp.2 archive kept and re-verified.
+- Cost first run (7 rounds): -10% to +29% over v8, with per-config min-max spreads of about +-30% on a machine running
+  about twice as slow as round 1; not usable for the prediction. artifacts/v9/cost-9.3-exp3.json.
+- Cost repeat (11 rounds): crystal garden -4/+6/+4/+4, healing bridge +12/+5/+21/-2, selection pressure +8/-7/-5/+14
+  (Highlands/Alpine/Dunes/Mesas). The same configs changed sign between the two runs (e.g. Mesas on selection pressure
+  -10 then +14), so EMU noise today is about +-15%. P23r-g inconclusive: no reliable EMU cost reading on Dec 25; the
+  owner's device benchmark decides. The wider view stayed cheaper than v8's current view in the first run (-9 to -24%
+  in 2 of 3 scenes, +1% in selection pressure). artifacts/v9/cost-9.3-exp3-repeat.json.
