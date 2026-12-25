@@ -1,0 +1,6 @@
+# MORPH MATTER Phase 7 narrow corrective candidate
+Source baseline: frozen 9.3.0-matter.1 evidence HEAD b51a30192906ff54ee389a1d976be48eff852769. Version 9.3.0-matter.2 only corrects latest material intent and carries prior frozen vendor pins. No simulation, shader algorithm, data schema, preview, production, or runtime dependency changes.
+
+Independent review identified a deferred import race: the existing same-renderer guard allowed an older file read to replace the latest selected material or resurrect a discarded effect. The actual Chromium 158 entry point with delayed ordinary File.text reproduced all three cases in matter.1. Successor uses a monotonically increasing local intent counter for material-affecting actions; both result and error handlers must still own the intent and the renderer. New import, explicit reset, MATTER mode, sky/terrain toggles and landscape selection invalidate older pending imports. All three cases passed in matter.2; no page errors. See raw before/after JSON and scripts/matter9-import-race.mjs. The test mocks file read timing, not the render, SDK, UI, or application. This is local browser evidence only.
+
+No merge or deployment; current SHA-pinned preview remains unchanged. Physical hardware qualification remains pending.

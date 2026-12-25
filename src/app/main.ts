@@ -606,32 +606,35 @@ class App {
     const saveFx9 = (r: EngineRenderer) => writePref(PREF_FX9, JSON.stringify({ fx: r.fx9, s: +r.s9[0].toFixed(2), t: +r.s9[1].toFixed(2), look: r.skyLook, land: r.landscape, wi: +r.s9[2].toFixed(2), ww: +r.s9[3].toFixed(2) }));
     const eng = (): EngineRenderer | null => (this.renderer.kind === 'engine' ? (this.renderer as EngineRenderer) : null);
     // the sky switch turns its parts on and off together; terrain and its valley floor need the sky
-    $('#fx9-sky', sheet).addEventListener('click', () => { const r = eng(); if (!r) return; r.fx9 = r.fx9 & FX9.sky ? r.fx9 & FX9_WX : FX9_MASK | (r.fx9 & FX9_WX); saveFx9(r); this.syncMenu(); });
+    // The latest material-affecting user action owns any deferred file read.
+    let matterIntent = 0;
+    $('#fx9-sky', sheet).addEventListener('click', () => { const r = eng(); if (!r) return; ++matterIntent; r.fx9 = r.fx9 & FX9.sky ? r.fx9 & FX9_WX : FX9_MASK | (r.fx9 & FX9_WX); saveFx9(r); this.syncMenu(); });
     // v9.3: landscape, weather (independent of the sky switch), intensity and wind
-    sheet.querySelectorAll<HTMLElement>('#land9 [data-n]').forEach((b) => b.addEventListener('click', () => { const r = eng(); if (!r) return; r.landscape = Number(b.dataset.n); saveFx9(r); this.syncMenu(); }));
+    sheet.querySelectorAll<HTMLElement>('#land9 [data-n]').forEach((b) => b.addEventListener('click', () => { const r = eng(); if (!r) return; ++matterIntent; r.landscape = Number(b.dataset.n); saveFx9(r); this.syncMenu(); }));
     sheet.querySelectorAll<HTMLElement>('#wx9 [data-w]').forEach((b) => b.addEventListener('click', () => { const r = eng(); if (!r) return; const w = Number(b.dataset.w); r.fx9 = (r.fx9 & ~FX9_WX) | (w === 1 ? FX9.rain : w === 2 ? FX9.snow : 0); saveFx9(r); this.syncMenu(); }));
     $('#wx9-amt', sheet).addEventListener('input', (e) => { const r = eng(); if (!r) return; r.s9[2] = Number((e.target as HTMLInputElement).value) / 100; saveFx9(r); this.syncMenu(); });
     $('#wx9-wind', sheet).addEventListener('input', (e) => { const r = eng(); if (!r) return; r.s9[3] = Number((e.target as HTMLInputElement).value) / 100; saveFx9(r); this.syncMenu(); });
-    $('#fx9-ter', sheet).addEventListener('click', () => { const r = eng(); if (!r || !(r.fx9 & FX9.sky)) return; r.fx9 = r.fx9 & FX9.terrain ? r.fx9 & ~(FX9.terrain | FX9.ground | FX9.matter) : r.fx9 | FX9.terrain | FX9.ground; saveFx9(r); this.syncMenu(); });
+    $('#fx9-ter', sheet).addEventListener('click', () => { const r = eng(); if (!r || !(r.fx9 & FX9.sky)) return; ++matterIntent; r.fx9 = r.fx9 & FX9.terrain ? r.fx9 & ~(FX9.terrain | FX9.ground | FX9.matter) : r.fx9 | FX9.terrain | FX9.ground; saveFx9(r); this.syncMenu(); });
     $('#fx9-gnd', sheet).addEventListener('click', () => { const r = eng(); if (!r || !(r.fx9 & FX9.terrain)) return; r.fx9 ^= FX9.ground; saveFx9(r); this.syncMenu(); });
     $('#fx9-matter', sheet).addEventListener('click', () => {
       const r=eng(); if (!r) return;
-      r.setMatterMode(!(r.fx9 & FX9.matter)); saveFx9(r); this.syncMenu();
+      ++matterIntent; r.setMatterMode(!(r.fx9 & FX9.matter)); saveFx9(r); this.syncMenu();
     });
     $('#mat9-file', sheet).addEventListener('change', async (event) => {
       const input=event.target as HTMLInputElement, file=input.files?.[0], r=eng(); input.value='';
       if (!r || !file) return;
+      const intent = ++matterIntent;
       try {
         if (file.size>16384) throw Error('Terrain material file exceeds 16 KiB');
         const doc=await importTerrainMaterial(await file.text());
-        if (eng()!==r) throw Error('Renderer changed during import');
+        if (intent !== matterIntent || eng() !== r) return;
         r.setMatterTerrain(doc); writePref(PREF_MATTER9, JSON.stringify(doc)); r.setMatterMode(true); saveFx9(r);
         this.toast('MATTER terrain material imported', 'ok');
-      } catch(err) { this.toast('Material rejected: '+(err as Error).message,'err',4000); }
+      } catch(err) { if (intent !== matterIntent || eng() !== r) return; this.toast('Material rejected: '+(err as Error).message,'err',4000); }
       this.syncMenu();
     });
     $('#mat9-reset', sheet).addEventListener('click', () => {
-      const r=eng(); if (!r) return; r.setMatterTerrain(null); writePref(PREF_MATTER9,''); this.syncMenu();
+      const r=eng(); if (!r) return; ++matterIntent; r.setMatterTerrain(null); writePref(PREF_MATTER9,''); this.syncMenu();
     });
     $('#mat9-export', sheet).addEventListener('click', async () => {
       const r=eng(); if (!r) return;
