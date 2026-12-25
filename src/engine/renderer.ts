@@ -285,6 +285,7 @@ export class EngineRenderer implements WorldRenderer {
       gl.uniform4f(u.u_terB9, L.mid[0], L.mid[1], L.mid[2], L.snowLine);
       gl.uniform4f(u.u_terC9, L.high[0], L.high[1], L.high[2], L.strata);
       gl.uniform4f(u.u_terD9, L.height, L.snowCap, L.fracture, L.haze);
+      gl.uniform4f(u.u_terE9, L.air[0], L.air[1], L.air[2], L.airAmt);
       if (this.ridge9Tex && this.ground9Tex) {
         gl.activeTexture(gl.TEXTURE13); gl.bindTexture(gl.TEXTURE_2D, this.ridge9Tex); gl.uniform1i(u.u_ridge9, 13);
         gl.activeTexture(gl.TEXTURE14); gl.bindTexture(gl.TEXTURE_2D, this.ground9Tex); gl.uniform1i(u.u_ground9, 14);

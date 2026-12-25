@@ -137,6 +137,7 @@ uniform vec4 u_terA9; // low palette colour (valleys, sand, soil), slope relief 
 uniform vec4 u_terB9; // mid palette colour (rock, cliff faces), snow line on the valley floor (ground height; > 1 none)
 uniform vec4 u_terC9; // high palette colour (grass, accent band, ice), strata bands per unit height (0 none)
 uniform vec4 u_terD9; // ridge height scale, snow cap from this share of a ridge's height (0 none), fracture detail, haze depth
+uniform vec4 u_terE9; // the landscape's air: haze tint (rgb, its hue only; brightness follows the look's horizon), how much it tints
 `;
 
 /** GLSL: terrain over the sky (needs SKY9_UNIFORMS, TERRAIN9_UNIFORMS). Returns the colour seen along d from eye;
@@ -151,12 +152,15 @@ float vn9(vec2 p) {
   return mix(mix(hash9(i), hash9(i + vec2(1, 0)), u.x), mix(hash9(i + vec2(0, 1)), hash9(i + vec2(1, 1)), u.x), u.y);
 }
 vec3 terrain9(vec3 d, vec3 eye, vec3 sky, float lod, out float cover) {
-  vec3 hz = u_skyB9.rgb;
+  // each landscape has its own air (owner's spec: atmospheric character per type): the look's horizon colour takes
+  // the landscape's haze hue at the same brightness (blue-grey mist, thin cool air, golden dust, rust dust)
+  const vec3 LW9 = vec3(0.3, 0.6, 0.1);
+  vec3 hz = mix(u_skyB9.rgb, u_terE9.rgb / max(dot(u_terE9.rgb, LW9), 1e-3) * dot(u_skyB9.rgb, LW9), u_terE9.w);
   float e = d.y;
   // the look's brightness: palettes are surface colours, lit as bright as this look's land
   float lb = dot(u_skyC9.rgb, vec3(0.3, 0.6, 0.1)) / 0.077;
   vec3 pLow = u_terA9.rgb * lb, pMid = u_terB9.rgb * lb, pHigh = u_terC9.rgb * lb;
-  vec3 amb = mix(u_skyC9.rgb, hz, 0.5) * 0.9;
+  vec3 amb = mix(vec3(dot(u_skyC9.rgb, LW9)), hz, 0.5) * 0.9; // grey land bounce, so palettes keep their colours
   // ground-plane coordinates and their screen derivatives are taken here, in uniform control flow, so the branches
   // below can skip work per pixel without leaving the mip choice undefined (v8 cycle 8 lesson on derivatives)
   float dy = min(e, -1e-4);
@@ -164,7 +168,8 @@ vec3 terrain9(vec3 d, vec3 eye, vec3 sky, float lod, out float cover) {
   vec2 uv = (eye.xz + d.xz * t) / u_ter9.y;
   vec2 gx = lod < 0.0 ? dFdx(uv) : vec2(0.0), gy = lod < 0.0 ? dFdy(uv) : vec2(0.0);
   cover = 0.0;
-  vec3 c = sky;
+  // the landscape's haze also colours the low sky
+  vec3 c = mix(sky, hz, exp(-max(e, 0.0) / 0.035) * 0.6 * u_terE9.w);
 #ifdef V9_GROUND
   if (e < 0.0) {
     // valley floor: height and slope from the baked ground, coloured by height (low, mid, high) with strata bands and
@@ -180,12 +185,12 @@ vec3 terrain9(vec3 d, vec3 eye, vec3 sky, float lod, out float cover) {
     vec3 land = alb * (u_sunA9.rgb * lam * 1.25 + amb * 0.6);
     vec3 snow = vec3(0.92, 0.96, 1.0) * lb * 0.55 * (u_sunA9.rgb * lam + amb * 0.8);
     land = mix(land, snow, smoothstep(u_terB9.w, u_terB9.w + 0.06, g.r) * smoothstep(0.5, 0.8, n.y));
-    c = mix(land, hz * 0.55, 1.0 - exp(-t * u_terD9.w / u_ter9.z));
+    c = mix(land, hz * 0.8, 1.0 - exp(-t * u_terD9.w / (u_ter9.z * 3.0))); // far ground meets the ridges' misty feet
     cover = 1.0;
   }
 #endif
   float hmax = 0.085 * u_terD9.x;
-  if (e >= -0.02 && e < hmax) {
+  if (e >= 0.0 && e < hmax) { // ridges stand on the horizon (no band drawn over the ground: that left a hard line)
     // ridgelines, four layers far to near: silhouettes of the landscape's shape, lit faces (slope against the sun's
     // side), rock fracture detail, strata on cliffs, snow on high near ridges, mist at the foot and more haze with
     // distance, so depth and scale read from the strip above the plate
@@ -207,7 +212,7 @@ vec3 terrain9(vec3 d, vec3 eye, vec3 sky, float lod, out float cover) {
       vec2 qr = mat2(0.8, -0.6, 0.6, 0.8) * q;
       float n0 = vn9(qr), run = vn9(vec2(q.x * 0.9, q.y * 0.18)); // two noise reads per pixel (cost)
       float frac = (n0 * 0.75 + run * 0.25) * u_terD9.z;
-      float tilt = slope * 1.4 + (run - 0.5) * 1.6 * u_terD9.z;
+      float tilt = slope * 1.4 + (run - 0.5) * 0.9 * u_terD9.z;
       float lit = clamp(0.58 + 0.42 * tanh(tilt * side), 0.25, 1.0);
       vec3 alb = mix(pMid, pLow, 0.35) * (1.0 - frac * 0.45);
       if (u_terC9.w > 0.0) alb = mix(alb, pHigh, 0.45 * step(0.5, fract(e / hmax * u_terC9.w * 2.2 + fk * 0.3)));
@@ -219,18 +224,18 @@ vec3 terrain9(vec3 d, vec3 eye, vec3 sky, float lod, out float cover) {
         // permanent snow above an elevation (a share of the landscape's height) that wanders along the range, runs
         // down in gullies (noise stretched vertically) and thins on steep faces
         float gully = run - 0.5;
-        float sl = hmax * (1.0 - u_terD9.y) + (vn9(vec2(q.x * 0.08, fk)) - 0.5) * hmax * 0.25 - gully * hmax * 0.16
+        float sl = hmax * (1.0 - u_terD9.y) + (vn9(vec2(q.x * 0.08, fk)) - 0.5) * hmax * 0.25 - gully * hmax * 0.08
                    + frac * hmax * 0.06 - (3.0 - fk) * hmax * 0.05;
         float sn = smoothstep(sl, sl + hmax * 0.05, e) * (1.0 - smoothstep(1.2, 2.6, abs(slope)) * 0.75);
         rc = mix(rc, vec3(0.9, 0.95, 1.0) * lb * 0.6 * (u_sunA9.rgb * lit + amb * 0.9), sn);
       }
       rc = mix(rc, hz * 0.95, hzK[k] * mix(1.0, 0.7, fy)); // atmospheric perspective: further and lower is hazier
-      rc = mix(rc, hz, exp(-max(e, 0.0) / 0.008) * 0.35); // mist in the valleys at the horizon
+      rc = mix(rc, hz * 0.8, exp(-e / 0.006)); // mist at the ridges' feet, the same colour as the far ground
       c = rc;
       cover = 1.0;
     }
   }
-  return mix(sky, c, u_ter9.w * cover);
+  return mix(sky, c, u_ter9.w);
 }
 `;
 
@@ -360,19 +365,22 @@ export const SKY9_BAKE_FS = SKY9_BAKE_SRC.replace('__TERRAIN__', TERRAIN9_UNIFOR
 export const TERRAIN9 = { groundY: -1000, tile: 2400, haze: 5200 } as const;
 
 /** v9.3 landscapes (owner's terrain specification, Dec 24 19:07 UTC). Palette colours are linear surface albedos for a
- *  clear afternoon; the shader scales them by the sky look's brightness. */
+ *  clear afternoon; the shader scales them by the sky look's brightness. air = the landscape's haze hue and how much it
+ *  tints the horizon (atmospheric character per type). Heights keep the near peaks inside today's view (the strip above
+ *  the plate shows up to about +5.5 degrees; ridge height = 0.085 x height rad). */
 export interface Landscape {
   id: string; name: string;
   low: [number, number, number]; mid: [number, number, number]; high: [number, number, number];
   slope: number; snowLine: number; strata: number; height: number; snowCap: number; fracture: number; haze: number;
+  air: [number, number, number]; airAmt: number;
 }
 export const LANDSCAPES: Landscape[] = [
-  // rolling hills, exposed rock, broad valleys; earthy brown, muted green, grey
-  { id: 'highlands', name: 'Highlands', low: [0.10, 0.085, 0.06], mid: [0.13, 0.125, 0.12], high: [0.07, 0.09, 0.05], slope: 3, snowLine: 9, strata: 0, height: 1.3, snowCap: 0, fracture: 0.35, haze: 1 },
-  // steep slopes, sharp ridges, permanent snow high up; slate grey, white, cool blue
-  { id: 'alpine', name: 'Alpine', low: [0.09, 0.1, 0.11], mid: [0.15, 0.16, 0.18], high: [0.1, 0.12, 0.15], slope: 3.6, snowLine: 0.74, strata: 0, height: 1.45, snowCap: 0.42, fracture: 0.6, haze: 0.8 },
-  // wind-shaped sand, sweeping asymmetric crests, ripples; gold, ochre, warm brown
-  { id: 'dunes', name: 'Dunes', low: [0.3, 0.2, 0.09], mid: [0.36, 0.25, 0.11], high: [0.4, 0.3, 0.14], slope: 2.4, snowLine: 9, strata: 0, height: 0.7, snowCap: 0, fracture: 0.05, haze: 1.1 },
-  // flat plateaus, abrupt faces, layered sandstone; terracotta, rust, burnt orange
-  { id: 'mesas', name: 'Mesas', low: [0.26, 0.11, 0.055], mid: [0.2, 0.085, 0.045], high: [0.32, 0.16, 0.07], slope: 3, snowLine: 9, strata: 6, height: 1.1, snowCap: 0, fracture: 0.3, haze: 1 },
+  // rolling hills, exposed rock, broad valleys; earthy brown, muted green, grey; soft blue-grey mist
+  { id: 'highlands', name: 'Highlands', low: [0.10, 0.085, 0.06], mid: [0.13, 0.125, 0.12], high: [0.07, 0.09, 0.05], slope: 3, snowLine: 9, strata: 0, height: 1.0, snowCap: 0, fracture: 0.35, haze: 1.1, air: [0.62, 0.68, 0.75], airAmt: 0.55 },
+  // steep slopes, sharp ridges, permanent snow high up; slate grey, white, cool blue; thin clear cold air
+  { id: 'alpine', name: 'Alpine', low: [0.085, 0.1, 0.125], mid: [0.14, 0.155, 0.18], high: [0.12, 0.15, 0.2], slope: 3.6, snowLine: 0.7, strata: 0, height: 0.95, snowCap: 0.42, fracture: 0.6, haze: 0.6, air: [0.6, 0.72, 0.92], airAmt: 0.65 },
+  // wind-shaped sand, sweeping asymmetric crests, ripples; gold, ochre, warm brown; golden dust haze
+  { id: 'dunes', name: 'Dunes', low: [0.3, 0.2, 0.09], mid: [0.36, 0.25, 0.11], high: [0.4, 0.3, 0.14], slope: 2.4, snowLine: 9, strata: 0, height: 0.7, snowCap: 0, fracture: 0.05, haze: 1.3, air: [0.95, 0.76, 0.45], airAmt: 0.6 },
+  // flat plateaus, abrupt faces, layered sandstone; terracotta, rust, burnt orange; rust-coloured dust
+  { id: 'mesas', name: 'Mesas', low: [0.26, 0.11, 0.055], mid: [0.2, 0.085, 0.045], high: [0.32, 0.16, 0.07], slope: 3, snowLine: 9, strata: 6, height: 1.0, snowCap: 0, fracture: 0.3, haze: 1.0, air: [0.95, 0.6, 0.4], airAmt: 0.5 },
 ];
