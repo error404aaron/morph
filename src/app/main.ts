@@ -12,6 +12,7 @@ import { GLRenderer } from '../render/glRenderer';
 import { LivingRenderer, V3_LEVELS } from '../render/v3/livingRenderer';
 import { EngineRenderer, ENGINE_LEVELS, FX8 } from '../engine/renderer';
 import { FX9, SKY_LOOKS, LANDSCAPES } from '../engine/sky9';
+import { checkedTerrain, importTerrainMaterial, exportTerrainMaterial } from '../engine/matter9';
 import { nearestRank } from './stats';
 import { QualityController, LEVELS, type QualityMode } from '../render/quality';
 import type { WorldRenderer } from '../render/types';
@@ -32,9 +33,7 @@ const AUTO_CAP_MS = 20000;
  * Light mesh). The v7-era settings (quality, graphics, dynamics) carry over from v7 exactly as they always have, and a
  * rollback to v7 reads only those. Every other address keeps the names used so far.
  */
-const PREF_NS = typeof location !== 'undefined' && /^\/morph\/(index\.html)?$/.test(location.pathname) ? 'morph.main.'
-  // v9.1: the /morph/v9/ preview keeps its effect settings and run logs apart from /morph/v8/ (v8 finding 66)
-  : typeof location !== 'undefined' && /^\/morph\/v9\//.test(location.pathname) ? 'morph.v9p.' : 'morph.';
+const PREF_NS = 'morph.matter4.'; // isolated candidate only; never write established preview preferences
 // v8.2.15: where the sustained run keeps its progress (one run, overwritten by the next)
 const SUSTAIN_KEY = PREF_NS + 'v8.sustain';
 // v8.2.15-rc.1: the last touch test
@@ -86,9 +85,9 @@ type RendererPref = 'engine' | 'living' | 'enhanced' | 'classic';
 const RESTORE_WAIT_MS = 2500;
 const MAX_REBUILDS = 2;
 // v7 keeps its own renderer preference: every MORPH version shares this origin's storage.
-const PREF_RENDERER = 'morph.v7.renderer';
-const PREF_QUALITY = 'morph.quality';
-const PREF_DYNAMICS = 'morph.v7.dynamics';
+const PREF_RENDERER = PREF_NS + 'v7.renderer';
+const PREF_QUALITY = PREF_NS + 'quality';
+const PREF_DYNAMICS = PREF_NS + 'v7.dynamics';
 // v8 rendering effects: each can be switched off (all off = the v7 image) and has a strength slider
 const PREF_FX8 = PREF_NS + 'v8.fx';
 // v8.2.4 Surface mesh: Fine = the level's relief mesh (2 vertices per cell at High), Light = 1 vertex per cell.
@@ -110,6 +109,7 @@ const FX8_ALL = FX8_ROWS.reduce((a, r) => a | r.bit, 0);
 // v9.1 sky and atmosphere: one switch and strength, a part that lets the sky light the scene, and the sky's look.
 // Off draws v8's image exactly.
 const PREF_FX9 = PREF_NS + 'v9.fx';
+const PREF_MATTER9 = PREF_NS + 'matter4.terrain';
 const FX9_MASK = FX9.sky | FX9.skyEnv | FX9.terrain | FX9.ground;
 // default look: Deep atmosphere (owner, Dec 24 15:14 "Publish with Deep"); v9.2: terrain with ridgelines and valley floor
 const FX9_WX = FX9.rain | FX9.snow;
@@ -123,7 +123,7 @@ function readFx9(): Fx9Pref {
       // settings saved by 9.1 (no terrain strength yet) get the terrain parts added on, at full strength
       const added = j.t === undefined ? FX9.terrain | FX9.ground : 0;
       const cl = (v: unknown, d: number) => (typeof v === 'number' && isFinite(v) ? Math.min(1, Math.max(0, v)) : d);
-      return { fx: (j.fx | added) & (FX9_MASK | FX9_WX), s: Math.min(1.5, Math.max(0, Number(j.s) || 0)), t: j.t === undefined ? 1 : Math.min(1, Math.max(0, Number(j.t) || 0)), look: SKY_LOOKS[j.look] ? j.look : 0, land: LANDSCAPES[j.land] ? j.land : 0, wi: cl(j.wi, FX9_DEF.wi), ww: cl(j.ww, FX9_DEF.ww) };
+      return { fx: (j.fx | added) & (FX9_MASK | FX9_WX | FX9.matter), s: Math.min(1.5, Math.max(0, Number(j.s) || 0)), t: j.t === undefined ? 1 : Math.min(1, Math.max(0, Number(j.t) || 0)), look: SKY_LOOKS[j.look] ? j.look : 0, land: LANDSCAPES[j.land] ? j.land : 0, wi: cl(j.wi, FX9_DEF.wi), ww: cl(j.ww, FX9_DEF.ww) };
     }
   } catch { /* defaults */ }
   return { ...FX9_DEF };
@@ -273,6 +273,10 @@ class App {
         g.s8.set(f8.s);
         const f9 = readFx9();
         g.fx9 = f9.fx; g.s9[0] = f9.s; g.s9[1] = f9.t; g.skyLook = f9.look; g.landscape = f9.land; g.s9[2] = f9.wi; g.s9[3] = f9.ww;
+        try {
+          const raw = readPref(PREF_MATTER9);
+          if (raw && raw.length <= 16384) g.setMatterTerrain(checkedTerrain(JSON.parse(raw)));
+        } catch { /* corrupt material never changes the existing scene */ }
         g.forceDensity = readPref(PREF_MESH8) === 'fine' ? undefined : 1; // v8.2.5: Light is the default (owner Dec 20 23:55)
         g.onLost = () => this.onGpuLost(g, 'engine');
         g.onRestored = () => {
@@ -529,6 +533,9 @@ class App {
       <div class="row-between"><span>Terrain <span class="muted small" id="fx9v-ter"></span></span><button class="switch" id="fx9-ter" role="switch" aria-checked="true" aria-label="Terrain"></button></div>
       <input class="range" id="fx9s-ter" type="range" min="0" max="100" step="5" aria-label="Terrain strength" />
       <div class="row-between"><span>Valley floor</span><button class="switch" id="fx9-gnd" role="switch" aria-checked="true" aria-label="Valley floor"></button></div>
+      <div class="row-between"><span>MATTER terrain PBR</span><button class="switch" id="fx9-matter" role="switch" aria-checked="false" aria-label="MATTER terrain PBR"></button></div>
+      <p id="matter9-status" class="muted small" aria-live="polite">Original terrain renderer</p>
+      <div class="btn-row"><label class="btn" for="mat9-file">Import material</label><input type="file" id="mat9-file" accept=".json,application/json" hidden><button class="btn" id="mat9-export">Export material</button><button class="btn" id="mat9-reset">Use landscape material</button></div>
       <div class="seg" id="land9">${LANDSCAPES.map((l, i) => `<button data-n="${i}">${l.name}</button>`).join('')}</div>
       <div class="row-between"><span>Weather <span class="muted small" id="wx9v"></span></span><div class="seg" id="wx9" style="min-width:180px"><button data-w="0">Off</button><button data-w="1">Rain</button><button data-w="2">Snow</button></div></div>
       <input class="range" id="wx9-amt" type="range" min="5" max="100" step="5" aria-label="Weather intensity" />
@@ -605,8 +612,37 @@ class App {
     sheet.querySelectorAll<HTMLElement>('#wx9 [data-w]').forEach((b) => b.addEventListener('click', () => { const r = eng(); if (!r) return; const w = Number(b.dataset.w); r.fx9 = (r.fx9 & ~FX9_WX) | (w === 1 ? FX9.rain : w === 2 ? FX9.snow : 0); saveFx9(r); this.syncMenu(); }));
     $('#wx9-amt', sheet).addEventListener('input', (e) => { const r = eng(); if (!r) return; r.s9[2] = Number((e.target as HTMLInputElement).value) / 100; saveFx9(r); this.syncMenu(); });
     $('#wx9-wind', sheet).addEventListener('input', (e) => { const r = eng(); if (!r) return; r.s9[3] = Number((e.target as HTMLInputElement).value) / 100; saveFx9(r); this.syncMenu(); });
-    $('#fx9-ter', sheet).addEventListener('click', () => { const r = eng(); if (!r || !(r.fx9 & FX9.sky)) return; r.fx9 = r.fx9 & FX9.terrain ? r.fx9 & ~(FX9.terrain | FX9.ground) : r.fx9 | FX9.terrain | FX9.ground; saveFx9(r); this.syncMenu(); });
+    $('#fx9-ter', sheet).addEventListener('click', () => { const r = eng(); if (!r || !(r.fx9 & FX9.sky)) return; r.fx9 = r.fx9 & FX9.terrain ? r.fx9 & ~(FX9.terrain | FX9.ground | FX9.matter) : r.fx9 | FX9.terrain | FX9.ground; saveFx9(r); this.syncMenu(); });
     $('#fx9-gnd', sheet).addEventListener('click', () => { const r = eng(); if (!r || !(r.fx9 & FX9.terrain)) return; r.fx9 ^= FX9.ground; saveFx9(r); this.syncMenu(); });
+    $('#fx9-matter', sheet).addEventListener('click', () => {
+      const r=eng(); if (!r) return;
+      r.setMatterMode(!(r.fx9 & FX9.matter)); saveFx9(r); this.syncMenu();
+    });
+    $('#mat9-file', sheet).addEventListener('change', async (event) => {
+      const input=event.target as HTMLInputElement, file=input.files?.[0], r=eng(); input.value='';
+      if (!r || !file) return;
+      try {
+        if (file.size>16384) throw Error('Terrain material file exceeds 16 KiB');
+        const doc=await importTerrainMaterial(await file.text());
+        if (eng()!==r) throw Error('Renderer changed during import');
+        r.setMatterTerrain(doc); writePref(PREF_MATTER9, JSON.stringify(doc)); r.setMatterMode(true); saveFx9(r);
+        this.toast('MATTER terrain material imported', 'ok');
+      } catch(err) { this.toast('Material rejected: '+(err as Error).message,'err',4000); }
+      this.syncMenu();
+    });
+    $('#mat9-reset', sheet).addEventListener('click', () => {
+      const r=eng(); if (!r) return; r.setMatterTerrain(null); writePref(PREF_MATTER9,''); this.syncMenu();
+    });
+    $('#mat9-export', sheet).addEventListener('click', async () => {
+      const r=eng(); if (!r) return;
+      try {
+        const e=await exportTerrainMaterial(r.getMatterTerrain());
+        const url=URL.createObjectURL(new Blob([e.text],{type:'application/json'}));
+        const a=document.createElement('a'); a.download='morph-matter-terrain.json'; a.href=url; a.click();
+        setTimeout(()=>URL.revokeObjectURL(url),1000);
+        this.toast('Material envelope exported','ok');
+      } catch(err) {this.toast('Export failed: '+(err as Error).message,'err',4000);}
+    });
     $('#fx9s-ter', sheet).addEventListener('input', (e) => { const r = eng(); if (!r) return; r.s9[1] = Number((e.target as HTMLInputElement).value) / 100; saveFx9(r); this.syncMenu(); });
     $('#fx9-env', sheet).addEventListener('click', () => { const r = eng(); if (!r || !(r.fx9 & FX9.sky)) return; r.fx9 ^= FX9.skyEnv; saveFx9(r); this.syncMenu(); });
     $('#fx9s-sky', sheet).addEventListener('input', (e) => { const r = eng(); if (!r) return; r.s9[0] = Number((e.target as HTMLInputElement).value) / 100; saveFx9(r); this.syncMenu(); });
@@ -715,6 +751,13 @@ class App {
       tsw.setAttribute('aria-checked', String(ter)); tsw.disabled = !on;
       const gsw = $('#fx9-gnd') as HTMLButtonElement;
       gsw.setAttribute('aria-checked', String(ter && (r!.fx9 & FX9.ground) !== 0)); gsw.disabled = !ter;
+      const m9sw = $('#fx9-matter') as HTMLButtonElement;
+      const m9on = ter && (r!.fx9 & FX9.matter) !== 0;
+      m9sw.setAttribute('aria-checked', String(m9on)); m9sw.disabled = !ter;
+      $('#matter9-status').textContent = r?.matter9Failure ? 'Fallback: original terrain' : m9on ? 'MATTER 4.0 • '+r!.getMatterTerrain().material.name : 'Original terrain renderer';
+      ($('#mat9-file') as HTMLInputElement).disabled = !ter;
+      ($('#mat9-reset') as HTMLButtonElement).disabled = !ter;
+      ($('#mat9-export') as HTMLButtonElement).disabled = !ter;
       const tsl = $('#fx9s-ter') as HTMLInputElement;
       const tp = r ? Math.round(r.s9[1] * 100) : 100;
       tsl.value = String(tp); tsl.disabled = !ter;
@@ -1649,7 +1692,7 @@ async function boot(): Promise<void> {
   // the debug overlay: always in the debug build; in other builds only when the address ends in ?debug
   if (__MORPH_DEBUG__ || new URLSearchParams(location.search).has('debug')) void import('./debug').then((m) => m.installDebug(app));
   try {
-    sessionStorage.removeItem('morph.v7.bridge'); // v7 started: a bridge retry counter is no longer needed
+    sessionStorage.removeItem('morph.matter4.bridge'); // v7 started: a bridge retry counter is no longer needed
   } catch {}
   if ('serviceWorker' in navigator && import.meta.env.PROD) {
     navigator.serviceWorker.register('./sw.js').catch((err) => console.warn('SW registration failed', err));

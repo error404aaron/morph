@@ -1,0 +1,11 @@
+export const SDK_VERSION: string;
+export type ScalarMaterial = {name:string;color:string;metallic:number;roughness:number;opacity:number;ior:number;dispersion:number;normalStrength:number;textureScale:number;anisotropy:number;pattern:number};
+export type MaterialDoc = {schema:string;title:string;material:ScalarMaterial};
+export function instantiate(preset?:string,title?:string): MaterialDoc;
+export function validate(input:unknown): MaterialDoc;
+export function deserialize(text:string): MaterialDoc;
+export function serialize(doc:MaterialDoc):string;
+export function featureNames(input:MaterialDoc): string[];
+export function materialIdentity(doc:MaterialDoc):Promise<string>;
+export function createEnvelope(doc:MaterialDoc,release:string):Promise<object>;
+export function readEnvelope(text:string):Promise<{document:MaterialDoc}>;

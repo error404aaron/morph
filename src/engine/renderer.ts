@@ -24,6 +24,8 @@ import { NANO_VS, NANO_FS, PART_VS, SPARK_FS, SHARD_FS, QUAD_VS, BG_VS, BG_FS, B
 import { ENV8_BAKE_FS, BOUNCE8_BAKE_FS, CELL8_BAKE_FS } from './shaders/common';
 import { WEATHER9_VS, WEATHER9_FS } from './weather9';
 const FX9_WX = 32 | 64; // FX9.rain | FX9.snow
+import { builtinTerrain, checkedTerrain, terrainCoefficients, capabilityReport } from './matter9';
+import type { MaterialDoc } from '../vendor/matter4/material-sdk.js';
 import { FX9, fx9Defines, skyUniforms, SKY_LOOKS, SKY9_BAKE_FS, TERRAIN9, TERRAIN9_BAKE_FS, LANDSCAPES } from './sky9';
 
 export interface EngineLevel {
@@ -258,6 +260,34 @@ export class EngineRenderer implements WorldRenderer {
   wx9Count = 0;
   /** v9.3 landscape (index into LANDSCAPES); 0 = 9.2's highlands */
   landscape = 0;
+  // MATTER is explicitly opt-in; original terrain remains the default and fallback.
+  private matter9Custom: MaterialDoc | null = null;
+  private matter9Revision = 0;
+  private matter9CachedLand = -1;
+  private matter9CachedRevision = -1;
+  private matter9Coeffs: ReturnType<typeof terrainCoefficients> | null = null;
+  matter9Failure = '';
+  getMatterTerrain(): MaterialDoc {
+    const L = LANDSCAPES[this.landscape] ?? LANDSCAPES[0];
+    return this.matter9Custom ? checkedTerrain(this.matter9Custom) : builtinTerrain(this.landscape, L.name, L.low);
+  }
+  setMatterTerrain(doc: unknown | null): void {
+    this.matter9Custom = doc === null ? null : checkedTerrain(doc);
+    this.matter9Revision++;
+    this.matter9Failure = '';
+  }
+  setMatterMode(on: boolean): void {
+    this.matter9Failure = '';
+    if (on && (this.fx9 & (FX9.sky | FX9.terrain)) === (FX9.sky | FX9.terrain)) this.fx9 |= FX9.matter;
+    else this.fx9 &= ~FX9.matter;
+  }
+  private matter9Key(): string {
+    return this.fx9 & FX9.matter ? '|matter4:' + this.matter9Revision : '';
+  }
+  private disableMatter9(error: unknown): void {
+    this.fx9 &= ~FX9.matter;
+    this.matter9Failure = error instanceof Error ? error.message : String(error);
+  }
   private ter9Kind = -1;
   private readonly ter9u = new Float32Array(4);
   /** v9.1 sky look (index into SKY_LOOKS) */
@@ -285,6 +315,15 @@ export class EngineRenderer implements WorldRenderer {
       gl.uniform4f(u.u_terB9, L.mid[0], L.mid[1], L.mid[2], L.snowLine);
       gl.uniform4f(u.u_terC9, L.high[0], L.high[1], L.high[2], L.strata);
       gl.uniform4f(u.u_terD9, L.height, L.snowCap, L.fracture, L.haze);
+      if (u.u_matter9) {
+        if (!this.matter9Coeffs || this.matter9CachedLand !== this.landscape || this.matter9CachedRevision !== this.matter9Revision) {
+          this.matter9Coeffs = terrainCoefficients(this.getMatterTerrain());
+          this.matter9CachedLand = this.landscape; this.matter9CachedRevision = this.matter9Revision;
+        }
+        const m = this.matter9Coeffs;
+        gl.uniform4f(u.u_matter9, m.roughness, m.metallic, m.ior, this.matter9Custom ? 1 : 0);
+        gl.uniform3fv(u.u_matterRGB9, m.color);
+      }
       if (this.ridge9Tex && this.ground9Tex) {
         gl.activeTexture(gl.TEXTURE13); gl.bindTexture(gl.TEXTURE_2D, this.ridge9Tex); gl.uniform1i(u.u_ridge9, 13);
         gl.activeTexture(gl.TEXTURE14); gl.bindTexture(gl.TEXTURE_2D, this.ground9Tex); gl.uniform1i(u.u_ground9, 14);
@@ -499,6 +538,7 @@ export class EngineRenderer implements WorldRenderer {
 
   private buildPrograms(): void {
     const gl = this.gl;
+    if ((this.fx9 & FX9.matter) && !capabilityReport(gl).webgl2) this.disableMatter9('MATTER requires WebGL2');
     const st = STYLE_INDEX[this.style.id];
     const c = this.useCache;
     const dy = this.physOn;
@@ -522,24 +562,37 @@ export class EngineRenderer implements WorldRenderer {
     const key = `${st}|${c}|${this.direct}|${defs9}`;
     const have = this.progSets.get(key);
     if (have) { this.P = have; return; }
+    // Build atomically. A failed optional program cannot leave a half-installed set or orphan earlier allocations.
+    const made: Program[] = [];
+    const link = (vs: string, fs: string, name: string) => {
+      const p = program(gl, vs, fs, name); made.push(p); return p;
+    };
+    try {
+      this.P = {
+        surface: link(D(surfaceVS(st, c)), D(surfaceFS(st, this.direct, c)), 'surface'),
+        cache: link(CACHE_VS, D(cacheFS(st)), 'cache'),
+        ...(c && st === 3 ? { shell: link(D(SHELL_VS), D(SHELL_FS), 'shell') } : {}),
+        nano: link(D(NANO_VS), D(NANO_FS), 'nano'),
+        spark: link(PART_VS, D(SPARK_FS), 'spark'),
+        shard: link(PART_VS, D(SHARD_FS), 'shard'),
+        bg: link(QUAD_VS, D8(BG_FS), 'bg'),
+        bgFar: link(D(BG_VS), D(BG_FS), 'bg-far'),
+        bright: link(QUAD_VS, D(BRIGHT_FS), 'bright'),
+        blur: link(QUAD_VS, D(BLUR_FS), 'blur'),
+        comp: link(QUAD_VS, D(COMPOSITE_FS), 'composite'),
+      };
+    } catch (err) {
+      for (const p of made) gl.deleteProgram(p.prog);
+      if (!(this.fx9 & FX9.matter)) throw err;
+      this.disableMatter9(err);
+      this.buildPrograms();
+      return;
+    }
     if (this.progSets.size >= 4) {
       const [k0, old] = this.progSets.entries().next().value as [string, typeof this.P];
       this.progSets.delete(k0);
-      if (old !== this.P) for (const p of Object.values(old)) gl.deleteProgram(p.prog);
+      for (const p of Object.values(old)) gl.deleteProgram(p.prog);
     }
-    this.P = {
-      surface: program(gl, D(surfaceVS(st, c)), D(surfaceFS(st, this.direct, c)), 'surface'),
-      cache: program(gl, CACHE_VS, D(cacheFS(st)), 'cache'),
-      ...(c && st === 3 ? { shell: program(gl, D(SHELL_VS), D(SHELL_FS), 'shell') } : {}),
-      nano: program(gl, D(NANO_VS), D(NANO_FS), 'nano'),
-      spark: program(gl, PART_VS, D(SPARK_FS), 'spark'),
-      shard: program(gl, PART_VS, D(SHARD_FS), 'shard'),
-      bg: program(gl, QUAD_VS, D8(BG_FS), 'bg'),
-      bgFar: program(gl, D(BG_VS), D(BG_FS), 'bg-far'),
-      bright: program(gl, QUAD_VS, D(BRIGHT_FS), 'bright'),
-      blur: program(gl, QUAD_VS, D(BLUR_FS), 'blur'),
-      comp: program(gl, QUAD_VS, D(COMPOSITE_FS), 'composite'),
-    };
     this.progSets.set(key, this.P);
   }
 
@@ -999,8 +1052,15 @@ export class EngineRenderer implements WorldRenderer {
     this.quality.v8 = this.v7 && this.fx8 !== 0 && !this.off7.has('ng8');
     if (this.physOn !== this.dynBuilt || this.v7 !== this.v7Built || (this.v7 && !this.off7.has('shader')) !== this.v7Shader || this.fx8 !== this.fx8Built || (this.fx9 & ~FX9_WX) !== this.fx9Built) this.buildPrograms();
     if ((this.fx9 & (FX9.sky | FX9.terrain)) === (FX9.sky | FX9.terrain)) this.bakeTerrain9();
-    if (this.fx8 & FX8.env) this.bakeEnv8();
-    if (this.fx9 & FX9.sky) this.bakeSky9();
+    try {
+      if (this.fx8 & FX8.env) this.bakeEnv8();
+      if (this.fx9 & FX9.sky) this.bakeSky9();
+    } catch (err) {
+      if (!(this.fx9 & FX9.matter)) throw err;
+      this.disableMatter9(err); this.buildPrograms();
+      if (this.fx8 & FX8.env) this.bakeEnv8();
+      if (this.fx9 & FX9.sky) this.bakeSky9();
+    }
     if (this.physOn) {
       const tq = performance.now();
       this.dyn6.update(w, this.vs, Math.min(dt, 100), jumped, this.vs.touch);
@@ -1511,10 +1571,10 @@ export class EngineRenderer implements WorldRenderer {
     const st = this.style;
     const env9 = (this.fx9 & FX9.skyEnv) !== 0;
     const ter9 = env9 && (this.fx9 & FX9.terrain) !== 0;
-    const key = `${st.light.dir.join()}|${st.light.color.join()}|${this.s8[0]}` + (env9 ? `|sky${this.skyLook}|${this.s9[0]}` : '') + (ter9 ? `|ter${this.s9[1]}|${this.fx9 & FX9.ground}|L${this.landscape}` : '');
+    const key = `${st.light.dir.join()}|${st.light.color.join()}|${this.s8[0]}` + (env9 ? `|sky${this.skyLook}|${this.s9[0]}` : '') + (ter9 ? `|ter${this.s9[1]}|${this.fx9 & FX9.ground}|L${this.landscape}${this.matter9Key()}` : '');
     if (key === this.env8Key && this.env8Tex) return;
     // v9.1: a sky-lit variant of the bake program (the v8 program stays exactly as it was)
-    const pd = env9 ? fx9Defines(FX9.sky | FX9.skyEnv | (ter9 ? FX9.terrain | (this.fx9 & FX9.ground) : 0)) : '';
+    const pd = env9 ? fx9Defines(FX9.sky | FX9.skyEnv | (ter9 ? FX9.terrain | (this.fx9 & (FX9.ground | FX9.matter)) : 0)) : '';
     let ep = this.env8Progs.get(pd);
     if (!ep) { ep = program(gl, QUAD_VS, pd ? ENV8_BAKE_FS.replace('precision highp sampler2D;\n', 'precision highp sampler2D;\n' + pd) : ENV8_BAKE_FS, 'env8-bake'); this.env8Progs.set(pd, ep); }
     this.env8Prog = ep;
@@ -1560,10 +1620,10 @@ export class EngineRenderer implements WorldRenderer {
     const gl = this.gl;
     const st = this.style;
     const ter9 = (this.fx9 & FX9.terrain) !== 0;
-    const key = `${st.light.dir.join()}|${st.light.color.join()}|${this.skyLook}` + (ter9 ? `|ter${this.s9[1]}|${this.fx9 & FX9.ground}|L${this.landscape}` : '');
+    const key = `${st.light.dir.join()}|${st.light.color.join()}|${this.skyLook}` + (ter9 ? `|ter${this.s9[1]}|${this.fx9 & FX9.ground}|L${this.landscape}${this.matter9Key()}` : '');
     if (key === this.sky9Key && this.sky9Tex) return;
     // v9.2: a terrain variant of the bake program (the 9.1 program stays exactly as it was)
-    const pd = ter9 ? '#define V9_TERRAIN 1\n' + (this.fx9 & FX9.ground ? '#define V9_GROUND 1\n' : '') : '';
+    const pd = ter9 ? '#define V9_TERRAIN 1\n' + (this.fx9 & FX9.ground ? '#define V9_GROUND 1\n' : '') + (this.fx9 & FX9.matter ? '#define V9_MATTER 1\n' : '') : '';
     let sp = this.sky9Progs.get(pd);
     if (!sp) { sp = program(gl, QUAD_VS, pd ? SKY9_BAKE_FS.replace('precision highp float;\n', 'precision highp float;\n' + pd) : SKY9_BAKE_FS, 'sky9-bake'); this.sky9Progs.set(pd, sp); }
     this.sky9Prog = sp;
@@ -1741,6 +1801,8 @@ export class EngineRenderer implements WorldRenderer {
       renderer: 'engine',
       engine: this.v7 ? 'v7' : 'v6',
       fx8: this.fx8,
+      fx9: this.fx9,
+      matter9: { enabled: !!(this.fx9 & FX9.matter), failure: this.matter9Failure, sdk: '1.0.0', release: '4.0.0' },
       shed8: this.shed8,
       v7: this.v7,
       cacheShare: +this.cacheShare.toFixed(3),

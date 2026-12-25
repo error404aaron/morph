@@ -35,7 +35,7 @@ function serviceWorker(): Plugin {
         .replace('__PRECACHE__', JSON.stringify(precache));
       // The same app can be published at /morph/ (the main address) as well as /morph/v7/ (the preview).
       // Each address needs its own cache family, or the two workers would delete each other's offline copy.
-      const prefix = process.env.MORPH_CACHE_PREFIX;
+      const prefix = process.env.MORPH_CACHE_PREFIX ?? 'morph-matter4-candidate-';
       const out = prefix ? src.replace("const PREFIX = 'morph-v9-';", `const PREFIX = '${prefix}';`) : src;
       if (prefix && !src.includes("const PREFIX = 'morph-v9-';")) throw new Error('MORPH_CACHE_PREFIX: prefix line not found in sw-template.js');
       this.emitFile({ type: 'asset', fileName: 'sw.js', source: out });

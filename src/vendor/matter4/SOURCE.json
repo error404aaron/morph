@@ -1,0 +1,72 @@
+{
+  "sourceRepository": "error404aaron/matter",
+  "release": "4.0.0",
+  "sourceCommit": "1ad4134ee2301205fe056c2cffc6a19f6696f9a9",
+  "sdkVersion": "1.0.0",
+  "shaderLibraryVersion": "1.0.0",
+  "unchangedVendored": {
+    "author-contract.js": {
+      "sourcePath": "src/author-contract.js",
+      "sha256": "e94fe5460438bd04049afb8363e66e639b9403b7fd1749566abccd655776e644",
+      "gitBlobSHA1": "f2951b4e388ff6aa2bb899452355761c29ac7301"
+    },
+    "author-glsl.js": {
+      "sourcePath": "src/author-glsl.js",
+      "sha256": "366ae7ec1253b996cc054e79294f6031e014c203e9755ead3b501561399701d8",
+      "gitBlobSHA1": "f9930c91b3bbb2f7bd90fa41163633cd69661ea0"
+    },
+    "author-version.js": {
+      "sourcePath": "src/author-version.js",
+      "sha256": "5c53e9f0a397b901f459741e5b22110a1f2835c1c2a0b3021795f310b3a79a76",
+      "gitBlobSHA1": "dcb4fe993e6afc9f17fd8bba0488d8620983f3a7"
+    },
+    "ecosystem-contract.js": {
+      "sourcePath": "src/ecosystem-contract.js",
+      "sha256": "285f93e4a0c79ddc10a0ed81ffbac213426897a08cf53789b916d1adc49c9b8f",
+      "gitBlobSHA1": "d85eee21049cbef88d5cdbd00ec58c704123447d"
+    },
+    "effect-contracts.js": {
+      "sourcePath": "src/effect-contracts.js",
+      "sha256": "082b67e4b935fe45f79b03ae22273ba41370690b9f8c25ea5629de55af3282dc",
+      "gitBlobSHA1": "3d3feabc8b25e75f65217cd8dbbae1929d02936b"
+    },
+    "effect-shaders.js": {
+      "sourcePath": "src/effect-shaders.js",
+      "sha256": "1499ff5c11e4113a53ef1b44e97ef426e012b6c103ebab5229b95a139539a5a4",
+      "gitBlobSHA1": "f839855f7c67441d9d7e2dd1b16137e3b0ef8f58"
+    },
+    "effect-snippets.js": {
+      "sourcePath": "src/effect-snippets.js",
+      "sha256": "45830a29e869f8e2d98903784d4de20110c2d68171703c0e06c5b72cbd567a3e",
+      "gitBlobSHA1": "7b147d0c8bd730e4e3a406eed9096efb3d76efb7"
+    },
+    "material-sdk.js": {
+      "sourcePath": "src/material-sdk.js",
+      "sha256": "6031f73615161fe88f14456fbe55fba595ebaf1737208e0243d07c1673694cfb",
+      "gitBlobSHA1": "496d99ba8a9d763348ed963f5a1e07b4cd23626b"
+    },
+    "materials.js": {
+      "sourcePath": "src/materials.js",
+      "sha256": "fc781e2b9d43e2da8c1b8107ee91a1e139d2ce738766566eba93ddddeb2315d9",
+      "gitBlobSHA1": "ba6b1dc88b560caa5ef0553bd3a180c2b453d3a9"
+    },
+    "shader-library.js": {
+      "sourcePath": "src/shader-library.js",
+      "sha256": "8868baea017f46917943f23b8d163d833f553a998d02498111a8d1bb719189c3",
+      "gitBlobSHA1": "a0224eb4abf47ea3ef602d4a47735cd6a5e667ee"
+    },
+    "shaders.js": {
+      "sourcePath": "src/shaders.js",
+      "sha256": "b7348dac8afafabc3fce59a067049ef4e72b4b9bfbc36de2ca6ed57016f7d549",
+      "gitBlobSHA1": "c891025baae8fc8d213aff78d8091526fd90b369"
+    }
+  },
+  "localAdapters": [
+    "src/engine/matter9.ts",
+    "src/vendor/matter4/*.d.ts",
+    "src/engine/sky9.ts",
+    "src/engine/renderer.ts",
+    "src/render/gl/util.ts",
+    "src/app/main.ts"
+  ]
+}

@@ -1,3 +1,4 @@
+import { MATTER9_BRDF } from './matter9';
 /**
  * v9.1 sky and atmosphere. An environment layer around the plate, kept apart from the simulation: it reads only the
  * camera, the style's key light and its own settings.
@@ -12,7 +13,7 @@
  */
 
 /** v9 effects (bit mask). 0 = the v8 image exactly: no v9 code is compiled in. */
-export const FX9 = { sky: 1, skyEnv: 2, skyGlow: 4, terrain: 8, ground: 16, rain: 32, snow: 64 } as const;
+export const FX9 = { sky: 1, skyEnv: 2, skyGlow: 4, terrain: 8, ground: 16, rain: 32, snow: 64, matter: 128 } as const;
 
 /** Sky look: colours are linear HDR radiance in the same units as the scene (key light colour ~1). */
 export interface SkyLook {
@@ -74,6 +75,7 @@ uniform vec4 u_fx9;    // strengths: sky, (reserved) x3
 
 /** Defines (and uniform declarations) for a v9 effect mask; '' when none are on. */
 export function fx9Defines(fx: number): string {
+  if ((fx & (FX9.sky | FX9.terrain)) !== (FX9.sky | FX9.terrain)) fx &= ~FX9.matter;
   if (!fx) return '';
   let d = '#define V9 1\n';
   for (const [k, bit] of Object.entries(FX9)) if (fx & bit) d += `#define V9_${k.toUpperCase()} 1\n`;
@@ -143,6 +145,9 @@ uniform vec4 u_terD9; // ridge height scale, snow cap from this share of a ridge
  *  sky is the sky colour already found for d. lod < 0 uses the hardware mip choice (derivatives taken by the caller in
  *  uniform control flow). */
 export const TERRAIN9_FN = `
+#ifdef V9_MATTER
+${MATTER9_BRDF}
+#endif
 const float TAU9 = 6.2831853;
 const float RIDGE9_REPEAT = 8.0;
 float hash9(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -178,6 +183,9 @@ vec3 terrain9(vec3 d, vec3 eye, vec3 sky, float lod, out float cover) {
     alb = mix(alb, pMid * 0.6, smoothstep(0.75, 0.45, n.y)); // steep faces show bare rock
     alb *= 0.8 + 0.4 * g.a;
     vec3 land = alb * (u_sunA9.rgb * lam * 1.25 + amb * 0.6);
+#ifdef V9_MATTER
+    land = matterTerrain9(alb, n, -d, amb);
+#endif
     vec3 snow = vec3(0.92, 0.96, 1.0) * lb * 0.55 * (u_sunA9.rgb * lam + amb * 0.8);
     land = mix(land, snow, smoothstep(u_terB9.w, u_terB9.w + 0.06, g.r) * smoothstep(0.5, 0.8, n.y));
     c = mix(land, hz * 0.55, 1.0 - exp(-t * u_terD9.w / u_ter9.z));
@@ -215,6 +223,12 @@ vec3 terrain9(vec3 d, vec3 eye, vec3 sky, float lod, out float cover) {
       if (u_terC9.w <= 0.0) alb = mix(alb, pHigh * 1.15, (1.0 - smoothstep(0.4, 1.6, abs(slope))) * fy * 0.55);
       alb = mix(alb, pMid * 0.6, smoothstep(1.5, 4.0, abs(slope)) * 0.6); // cliff faces darker
       vec3 rc = alb * (u_sunA9.rgb * lit * (0.6 + 0.4 * fy) + amb * 0.65);
+#ifdef V9_MATTER
+      vec3 across = normalize(vec3(d.z, 0.0, -d.x));
+      vec3 face = normalize(vec3(-d.x, 0.0, -d.z));
+      vec3 rn = normalize(vec3(0.0, 0.65, 0.0) + face - across * clamp(tilt, -4.0, 4.0) * 0.35);
+      rc = matterTerrain9(alb, rn, -d, amb) * (0.6 + 0.4 * fy);
+#endif
       if (u_terD9.y > 0.0) {
         // permanent snow above an elevation (a share of the landscape's height) that wanders along the range, runs
         // down in gullies (noise stretched vertically) and thins on steep faces
