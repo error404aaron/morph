@@ -1,0 +1,34 @@
+{
+  "expectFixed": true,
+  "browser": "158.0.8127.0",
+  "rows": [
+    {
+      "scenario": "older import completes after newer one",
+      "observed": {
+        "name": "newer",
+        "enabled": true
+      },
+      "expected": "newer"
+    },
+    {
+      "scenario": "older import completes after explicit reset",
+      "observed": {
+        "name": "Highlands",
+        "enabled": true
+      },
+      "expected": "Highlands"
+    },
+    {
+      "scenario": "older import completes after explicit off",
+      "observed": {
+        "name": "mode-current",
+        "enabled": false
+      },
+      "expected": "mode-current",
+      "expectedEnabled": false
+    }
+  ],
+  "failed": 0,
+  "status": "PASS",
+  "pageErrors": []
+}

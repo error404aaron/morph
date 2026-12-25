@@ -1,0 +1,178 @@
+{
+  "browser": "webkit",
+  "version": "27.2",
+  "assertions": [
+    {
+      "label": "valid import through actual menu",
+      "result": "PASS"
+    },
+    {
+      "label": "11 vendored SHA256 and Git blob pins",
+      "result": "PASS",
+      "sdk": "1.0.0",
+      "glsl": "1.0.0"
+    },
+    {
+      "label": "7 incompatible/invalid files preserve current material",
+      "result": "PASS"
+    },
+    {
+      "label": "five actual Engine→Classic→Engine init/disposal cycles",
+      "result": "PASS",
+      "h": "bddea7dc",
+      "report": [
+        {
+          "disposed": true,
+          "classic": "classic",
+          "kind": "engine",
+          "material": "Phase7 field",
+          "hash": "bddea7dc",
+          "glError": 0
+        },
+        {
+          "disposed": true,
+          "classic": "classic",
+          "kind": "engine",
+          "material": "Phase7 field",
+          "hash": "bddea7dc",
+          "glError": 0
+        },
+        {
+          "disposed": true,
+          "classic": "classic",
+          "kind": "engine",
+          "material": "Phase7 field",
+          "hash": "bddea7dc",
+          "glError": 0
+        },
+        {
+          "disposed": true,
+          "classic": "classic",
+          "kind": "engine",
+          "material": "Phase7 field",
+          "hash": "bddea7dc",
+          "glError": 0
+        },
+        {
+          "disposed": true,
+          "classic": "classic",
+          "kind": "engine",
+          "material": "Phase7 field",
+          "hash": "bddea7dc",
+          "glError": 0
+        }
+      ]
+    },
+    {
+      "label": "bounded sustained actual draw/readback soak, software local only",
+      "result": "PASS",
+      "elapsed": 60264,
+      "frames": 101,
+      "median": 74,
+      "p95": 4938,
+      "first": [
+        146,
+        62,
+        76,
+        104,
+        98
+      ],
+      "last": [
+        76,
+        110,
+        105,
+        111,
+        5090
+      ],
+      "counts": [
+        {
+          "draws": 3,
+          "hash": "bddea7dc",
+          "frame": 0,
+          "lost": false,
+          "enabled": true
+        },
+        {
+          "draws": 3,
+          "hash": "bddea7dc",
+          "frame": 10,
+          "lost": false,
+          "enabled": true
+        },
+        {
+          "draws": 3,
+          "hash": "bddea7dc",
+          "frame": 20,
+          "lost": false,
+          "enabled": true
+        },
+        {
+          "draws": 3,
+          "hash": "bddea7dc",
+          "frame": 30,
+          "lost": false,
+          "enabled": true
+        },
+        {
+          "draws": 3,
+          "hash": "bddea7dc",
+          "frame": 40,
+          "lost": false,
+          "enabled": true
+        },
+        {
+          "draws": 3,
+          "hash": "bddea7dc",
+          "frame": 50,
+          "lost": false,
+          "enabled": true
+        },
+        {
+          "draws": 3,
+          "hash": "bddea7dc",
+          "frame": 60,
+          "lost": false,
+          "enabled": true
+        },
+        {
+          "draws": 3,
+          "hash": "bddea7dc",
+          "frame": 70,
+          "lost": false,
+          "enabled": true
+        },
+        {
+          "draws": 3,
+          "hash": "bddea7dc",
+          "frame": 80,
+          "lost": false,
+          "enabled": true
+        },
+        {
+          "draws": 3,
+          "hash": "bddea7dc",
+          "frame": 90,
+          "lost": false,
+          "enabled": true
+        },
+        {
+          "draws": 3,
+          "hash": "bddea7dc",
+          "frame": 100,
+          "lost": false,
+          "enabled": true
+        }
+      ],
+      "errors": [],
+      "h": "bddea7dc",
+      "end": "bddea7dc",
+      "material": "Phase7 field"
+    }
+  ],
+  "durationTargetMs": 60000,
+  "source": "frozen v4.2 candidate built dist; actual app entrypoint",
+  "status": "FAIL",
+  "error": "AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:\n\n  assert(fall.injected)\n\n    at file:///workspace/scratch/f41515b738d2/matter-morph-adoption/phase7/resilience.mjs:37:665",
+  "pageErrors": [],
+  "consoleWarnings": []
+}

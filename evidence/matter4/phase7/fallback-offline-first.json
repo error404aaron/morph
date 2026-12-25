@@ -1,0 +1,21 @@
+{
+  "status": "FAIL",
+  "errors": [],
+  "results": [
+    {
+      "name": "fresh optional GLSL fault fallback",
+      "shader": {
+        "injected": 1,
+        "enabled": false,
+        "sameHash": true,
+        "error": "surface.vs shader: ERROR: 0:2: '' :  fresh_fallback_fault\nERROR: 1:1: '' : syntax error\n",
+        "glError": 0
+      }
+    },
+    {
+      "name": "fresh offline reopen with origin 503",
+      "PASS": true
+    }
+  ],
+  "error": "AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:\n\n  assert(old.keys.some(x=>x.startsWith('morph-v9-')))\n\n    at file:///workspace/scratch/f41515b738d2/matter-morph-adoption/phase7/fallback-offline.mjs:10:538"
+}
