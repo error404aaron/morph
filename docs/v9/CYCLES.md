@@ -243,3 +243,36 @@ Untrimmed first run (r6): +6 to +16%. 9.3 first try for comparison: -4 to +8%. a
   analytic sky run on every backdrop pixel, including those behind the plate. Device cost unknown until the 9.2 phone
   session; EMU is CPU-bound and is not device evidence.
 - P23r-d held: vista is 6 to 15% cheaper than v8's current view with Alpine on (smaller plate, fewer plate pixels).
+
+### Round 2 (Dec 25, owner's "Resume"; fixes suggested in the main channel)
+- Alpine: slate grey and cool blue palette; grey (not brown) land bounce for every landscape, so palettes keep their colours.
+- Heights cut so near peaks fit today's view (strip above the plate shows up to about +5.5 degrees): Highlands 1.0,
+  Alpine 0.95, Dunes 0.7, Mesas 1.0.
+- Vista: ridges stand on the horizon (the band drawn below it left a hard line); ridge feet and far ground meet in the
+  same mist colour; ground haze three times longer.
+- Each landscape has its own air: haze hue at the look's horizon brightness, also tinting the low sky (Highlands
+  blue-grey mist, Alpine thin cold blue air, Dunes golden dust, Mesas rust dust).
+
+Predictions (written before the round 2 cost run):
+- P23r-e: cost within 3 points of round 1 per cell (+3 to +13%; the changes add only a few arithmetic operations).
+- P23r-f: all v9 off = v8, 24/24.
+
+Cost, round 2 (v9.3.0-exp.2 build, EMU, 7 rounds, % over v8 all-on; the container ran slower than in round 1 and unit
+tests overlapped the first scene; noise about +-7%):
+| scene | Highlands | Alpine | Dunes | Mesas | Alpine vista vs v8 current view | v8 vista vs v8 current view |
+|---|---|---|---|---|---|---|
+| crystal garden | +4 | +7 | 0 | +6 | -20 | -19 |
+| healing bridge | +8 | +2 | +1 | +4 | -9 | -25 |
+| selection pressure | +7 | +9 | +9 | +12 | -16 | -22 |
+- P23r-e missed as worded: 7 of 12 cells moved more than 3 points from round 1 (in both directions, -11 to +7). The
+  range is the same as round 1 (0 to +12% against +3 to +13%), so the swings read as EMU noise; no cost added or saved is
+  claimed. artifacts/v9/cost-9.3-exp2.json.
+
+Results, round 2 (v9.3.0-exp.2, sw morph-v9-fab433146abe, EMU):
+- P23r-f held: all v9 off = v8. 23/24 identical on the first frame; Replicator Soup Low differed on the first frame and
+  matched on re-render (0 channels differ), the known run-to-run behaviour (artifacts/v9/xbuild-exp2-fx0.json).
+- Unit 69/69, menu 11/11, touch 7/7, sky 5/5, weather 4/4, benchmark 4/4, coexist 14/14, Chromium 31/31, upgrade from
+  9.2 4/4 (first upgrade run used 9.1 settings by mistake, 3/4; rerun with 9.2 settings 4/4).
+- WebKit not verified: its page process crashed on load in this container on Dec 25, also with the 9.3.0-exp.1 build that
+  passed 15/15 on Dec 24, so the crash is in the test environment, not in the build (inference from that control).
+- Archive MORPH/archives/morph-v9.3.0-exp.2-web.zip (+ .sha256, verified).
