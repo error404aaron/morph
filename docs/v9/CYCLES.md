@@ -613,3 +613,10 @@ visual random sequence, so v8-off frames repeat exactly between runs (the earlie
 - v9 off, v8 effects off, against v8.2.15-rc.2: 24/24 frames identical (6 scenes, 4 qualities).
 - v9 off, all eight v8 effects on: 8/24 identical, the rest 1 to 39 colour values of 1.3 to 5.3 million (max step 23), v8's
   known run-to-run noise in crystal edges.
+
+### Suites on v9.9.0-exp.2 (EMU, run one after another with nothing beside them)
+menu 11/11, touch 7/7, sky 5/5, weather 4/4, benchmark 4/4, Chromium 31/31, coexist 14/14, upgrade 9.3 to 9.9 4/4,
+WebKit 15/15, unit 69/69. Two of these took a second run on the same build: the benchmark check had been started without its
+expected-effects setting, and one Chromium step (a screenshot in the offline test) had run out of time. The second Chromium
+run was stopped once that step had passed; the other 30 are from the first, full run.
+Frames: nine landscapes, two views, three scenes = 54, all opened (MORPH/v9/proto-9.9-exp2).
