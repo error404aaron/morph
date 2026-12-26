@@ -28,6 +28,8 @@ const r1 = await page.evaluate(() => {
   m.loadExperiment('healing-bridge', 1); for (let i = 0; i < 300; i++) m.engine.tick();
   m.playing = false; m.syncControls(); r.skip.add('particles');
   const w = m.engine.world; r.snap(); r.view.camera.reset(true);
+  // v10: parts that read the last frame settle over a few frames by design (v10-check V12), so weather's own repeat is tested without them
+  if ('fx10' in r) { r.syncBuild = true; r.fx10 = 0; }
   const vsU = r.vs.update, phU = r.dyn6?.update;
   const h = (a) => { let x = 2166136261 >>> 0; for (let i = 0; i < a.length; i++) x = Math.imul(x ^ a[i], 16777619) >>> 0; return x; };
   // same method as the sky check's still-frame test: one live frame, then freeze the inputs, redraw the cache, and

@@ -21,8 +21,9 @@ R.meta.browserVersion = `${sess.capabilities.browserName} ${sess.capabilities.br
 const js = (script, ...args) => wd('POST', `${S}/execute/sync`, { script, args });
 const jsAsync = (script, ...args) => wd('POST', `${S}/execute/async`, { script, args });
 const dbg = () => js('return window.__morph.debug()');
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-async function waitFor(script, timeout = 15000) {
+const SLOW = Number(process.env.SLOW || 1); // stretches every fixed wait and limit, for a slow machine
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms * SLOW));
+async function waitFor(script, timeout = 15000 * SLOW) {
   const t0 = Date.now();
   while (Date.now() - t0 < timeout) {
     try { if (await js(script)) return; } catch {}

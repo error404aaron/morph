@@ -3,6 +3,8 @@ import { chromium } from '@playwright/test';
 import sc from '@sparticuz/chromium';
 import { startServer, Results, assert, BASE, OUT, EXPERIMENT_IDS } from './lib.mjs';
 
+// SLOW=3 stretches every fixed wait and limit, for a slow machine (a software-drawn v10 frame takes about a second)
+const SLOW = Number(process.env.SLOW || 1);
 const exe = await sc.executablePath();
 const server = startServer();
 await server.ready();
@@ -11,6 +13,8 @@ const browser = await chromium.launch({ executablePath: exe, args: sc.args });
 R.meta.browserVersion = browser.version();
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
 const page = await ctx.newPage();
+page.setDefaultTimeout(30000 * SLOW);
+{ const w = page.waitForTimeout.bind(page); page.waitForTimeout = (ms) => w(ms * SLOW); }
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
@@ -185,7 +189,7 @@ await R.check('replay & verify reproduces the live hash', async () => {
   await page.locator('#menu-btn').tap();
   await page.waitForTimeout(350);
   await page.locator('#replay-btn').tap();
-  await page.waitForFunction(() => window.__morphLastReplay, null, { timeout: 120000 });
+  await page.waitForFunction(() => window.__morphLastReplay, null, { timeout: 120000 * SLOW });
   const r = await page.evaluate(() => window.__morphLastReplay);
   assert(r.ok, `replay mismatch ${r.got} vs ${r.expected}`);
   return r;
@@ -196,7 +200,7 @@ await R.check('reopens offline from the service worker', async () => {
   assert(sw, 'no controlling service worker');
   await ctx.setOffline(true);
   await page.reload();
-  await page.waitForFunction(() => window.__morph && window.__morph.debug().tick > 20, null, { timeout: 15000 });
+  await page.waitForFunction(() => window.__morph && window.__morph.debug().tick > 20, null, { timeout: 15000 * SLOW });
   const d = await dbg();
   await page.screenshot({ path: `${OUT}chromium-offline.png` });
   await ctx.setOffline(false);
@@ -302,7 +306,7 @@ await R.check('v2: pinch zooms and pans without drawing; drawing maps correctly 
   await page.screenshot({ path: `${OUT}chromium-v3-zoomed.png` });
   await page.locator('#zoom-reset').tap();
   // the reset is an eased camera move; on slow software-GPU frames it takes a few frames to land
-  await page.waitForFunction((r0) => { const d = window.__morph.debug(); return Math.abs(d.zoom - 1) < 0.01 && Math.abs(d.rect.x - r0.x) < 0.5 && Math.abs(d.rect.scale - r0.scale) < 1e-6; }, d0.rect, { timeout: 15000 }).catch(() => {});
+  await page.waitForFunction((r0) => { const d = window.__morph.debug(); return Math.abs(d.zoom - 1) < 0.01 && Math.abs(d.rect.x - r0.x) < 0.5 && Math.abs(d.rect.scale - r0.scale) < 1e-6; }, d0.rect, { timeout: 15000 * SLOW }).catch(() => {});
   const d2 = await dbg();
   assert(Math.abs(d2.zoom - 1) < 0.01, 'zoom not reset: ' + d2.zoom);
   assert(Math.abs(d2.rect.x - d0.rect.x) < 0.5 && Math.abs(d2.rect.scale - d0.rect.scale) < 1e-6, 'view not restored');
@@ -353,7 +357,7 @@ await R.check('v2: immersive view hides the controls and restores them', async (
   await page.evaluate(() => window.__morph.closeSheets()); // independent of the previous check's outcome
   await page.waitForTimeout(300);
   await page.locator('#immersive-btn').tap();
-  await page.waitForFunction(() => getComputedStyle(document.getElementById('dock')).opacity === '0', null, { timeout: 15000 }).catch(() => {});
+  await page.waitForFunction(() => getComputedStyle(document.getElementById('dock')).opacity === '0', null, { timeout: 15000 * SLOW }).catch(() => {});
   const dockOpacity = await page.$eval('#dock', (e) => getComputedStyle(e).opacity);
   assert(await page.evaluate(() => document.body.classList.contains('immersive')), 'immersive class not set');
   const d = await dbg();
@@ -361,7 +365,7 @@ await R.check('v2: immersive view hides the controls and restores them', async (
   assert(d.rect.h > 800 || d.rect.w >= 389, 'grid did not grow: ' + JSON.stringify(d.rect));
   await page.screenshot({ path: `${OUT}chromium-v3-immersive.png` });
   await page.locator('#exit-immersive').tap();
-  await page.waitForFunction(() => getComputedStyle(document.getElementById('dock')).opacity === '1', null, { timeout: 15000 }).catch(() => {});
+  await page.waitForFunction(() => getComputedStyle(document.getElementById('dock')).opacity === '1', null, { timeout: 15000 * SLOW }).catch(() => {});
   assert((await page.$eval('#dock', (e) => getComputedStyle(e).opacity)) === '1', 'dock not restored');
   return { immersiveRect: d.rect };
 });
@@ -424,7 +428,7 @@ await R.check('v2 renderer: losing the GPU context falls back to Classic and kee
 await R.check('landscape 844x390: controls move to the side, grid stays clear of them', async () => {
   await page.setViewportSize({ width: 844, height: 390 });
   // layout is applied on the next frame; wait for it rather than a fixed time
-  await page.waitForFunction(() => window.__morph.debug().rect.x > 0, null, { timeout: 15000 }).catch(() => {});
+  await page.waitForFunction(() => window.__morph.debug().rect.x > 0, null, { timeout: 15000 * SLOW }).catch(() => {});
   await page.waitForTimeout(200);
   const d = await dbg();
   const dock = await page.locator('#dock').boundingBox();
@@ -434,7 +438,7 @@ await R.check('landscape 844x390: controls move to the side, grid stays clear of
   assert(d.rect.scale >= 1.5, 'grid too small: ' + d.rect.scale);
   await page.screenshot({ path: `${OUT}chromium-landscape.png` });
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.waitForFunction(() => window.__morph.debug().rect.w >= 380, null, { timeout: 15000 }).catch(() => {});
+  await page.waitForFunction(() => window.__morph.debug().rect.w >= 380, null, { timeout: 15000 * SLOW }).catch(() => {});
   await page.waitForTimeout(200);
   const p = await dbg();
   const pd = await page.locator('#dock').boundingBox();
