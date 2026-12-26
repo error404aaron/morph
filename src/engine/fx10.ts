@@ -127,7 +127,7 @@ vec3 pbr10(vec3 N, vec3 V, vec3 albedo, float metal, float rough, float shadow, 
 `;
 
 /** The release this build is: 10.1 to 10.9 were built on one code base, and a build offers the parts up to its own release. */
-export const REL10 = 5;
+export const REL10 = 6;
 /** Menu rows: name, short note, strength index and range (no index: a switch only), release the part belongs to. */
 export const FX10_ROWS: { bit: number; name: string; rel: number; note?: string; idx?: number; max?: number; def?: number }[] = [
   { bit: FX10.pbr, rel: 1, name: 'Physical materials', note: 'measured metals, light from the sky and land' },
