@@ -1,0 +1,52 @@
+[
+ {
+  "name": "W1 counts: off 0, rain 1400, snow 900 at full intensity; 700 at half intensity",
+  "pass": true,
+  "v": {
+   "off": 0,
+   "rain": 1400,
+   "snow": 900,
+   "half": 700,
+   "shed": 700,
+   "controlRepeats": true,
+   "repeat": true,
+   "moves": true,
+   "differsFromOff": true
+  }
+ },
+ {
+  "name": "W2 weather halves while early busy resolution is engaged (shed first)",
+  "pass": true,
+  "v": {
+   "off": 0,
+   "rain": 1400,
+   "snow": 900,
+   "half": 700,
+   "shed": 700,
+   "controlRepeats": true,
+   "repeat": true,
+   "moves": true,
+   "differsFromOff": true
+  }
+ },
+ {
+  "name": "W3 a frozen frame with rain or snow repeats exactly (control without weather too); the clock moves the drops; rain changes the frame",
+  "pass": true,
+  "v": {
+   "off": 0,
+   "rain": 1400,
+   "snow": 900,
+   "half": 700,
+   "shed": 700,
+   "controlRepeats": true,
+   "repeat": true,
+   "moves": true,
+   "differsFromOff": true
+  }
+ },
+ {
+  "name": "W4 no page errors",
+  "pass": true,
+  "v": []
+ }
+]

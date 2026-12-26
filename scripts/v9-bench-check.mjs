@@ -25,9 +25,10 @@ const check = (name, pass, v) => { results.push({ name, pass, v }); console.log(
 const before = await page.evaluate(() => window.__morph.renderer.fx9);
 const text = await page.evaluate(() => window.__morph.runBenchmark({ env9: true, settle: 2000, measure: 8000, scenes: ['healing-bridge'] }));
 const after = await page.evaluate(() => window.__morph.renderer.fx9);
-check('B1 header names the v9 environment benchmark and the v9 parts', /v9 environment benchmark/.test(text) && /v9 environment 27 \(sky 100%, terrain 100%, Deep atmosphere\)/.test(text), text.split('\n').slice(0, 6));
+const DEF = Number(process.env.FX9DEF || 27); // the build's default v9 parts (v9.4: 155 with vegetation)
+check('B1 header names the v9 environment benchmark and the v9 parts', /v9 environment benchmark/.test(text) && new RegExp(`v9 environment ${DEF} \\(sky 100%, terrain 100%, Deep atmosphere`).test(text), text.split('\n').slice(0, 6));
 check('B2 five columns measured for the scene', /v8 High .*v9 High .*v9 no terrain .*v8 Auto .*v9 Auto/.test(text) && /Self-Healing Bridge\s+\d/.test(text), text.split('\n').filter((l) => /Scene|Bridge|Average/.test(l)));
-check('B3 the v9 setting is restored', before === 27 && after === 27, { before, after });
+check('B3 the v9 setting is restored', before === DEF && after === DEF, { before, after });
 check('B4 no page errors', errors.length === 0, errors);
 console.log(`bench9 check: ${results.filter((x) => x.pass).length}/${results.length} passed`);
 await browser.close(); srv.close();

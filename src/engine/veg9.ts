@@ -52,6 +52,7 @@ uniform vec4 u_vegB9;  // tip rgb, alternate-colour share
 uniform vec4 u_vegC9;  // alternate rgb, plant height
 uniform vec4 u_vegD9;  // rock rgb, landscape density
 uniform vec2 u_vegE9;  // ground height limit, slope limit (normal y)
+uniform vec4 u_occ9;   // the plate's rectangle on screen (NDC x0, y0, x1, y1): cards wholly behind it are skipped
 out vec2 v_q;
 out vec3 v_col;
 out vec3 v_tip;
@@ -81,6 +82,12 @@ void main() {
   vec3 right = normalize(vec3(u_camR.x, 0.0, u_camR.z));
   float wide = rock ? 1.25 : 1.1;
   vec3 p = base + right * corner.x * sz * wide + vec3(0.0, corner.y * sz, 0.0);
+  // cards wholly behind the plate are skipped here: with discard in the fragment shader the GPU cannot reject their
+  // hidden pixels early, so they would cost as much as visible ones (v9.4 cost finding)
+  vec4 occB = u_viewProj * vec4(base, 1.0), occT = u_viewProj * vec4(base + vec3(0.0, sz, 0.0), 1.0);
+  vec2 nb = occB.xy / occB.w, nt = occT.xy / occT.w;
+  float m = abs(nt.y - nb.y) * wide;
+  if (all(greaterThan(min(nb, nt) - m, u_occ9.xy)) && all(lessThan(max(nb, nt) + m, u_occ9.zw))) fade = 0.0;
   vec4 clip = u_viewProj * vec4(p, 1.0);
   // depth: the last sliver before the far plane, nearer cards in front of farther ones (see the header)
   clip.z = (0.99975 + 0.0002 * clamp(t / u_veg9.w, 0.0, 1.0)) * clip.w;
@@ -133,10 +140,10 @@ void main() {
     if (v_fade < h1(v_seed * 3.7 + floor(gl_FragCoord.x) * 0.13 + floor(gl_FragCoord.y) * 0.71)) discard; // dithered fade
     return;
   }
-  // plant: nine to thirteen curved blades from a common root, each leaning its own way and swaying with the wind
+  // plant: seven to ten curved blades from a common root, each leaning its own way and swaying with the wind
   float cover = 0.0, ty = 0.0;
-  float nb = 9.0 + floor(h1(v_seed) * 5.0);
-  for (int i = 0; i < 13; i++) {
+  float nb = 7.0 + floor(h1(v_seed) * 4.0);
+  for (int i = 0; i < 10; i++) {
     float fi = float(i);
     if (fi >= nb) break;
     float s = v_seed + fi * 7.13;

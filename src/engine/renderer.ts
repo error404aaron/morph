@@ -24,6 +24,7 @@ import { NANO_VS, NANO_FS, PART_VS, SPARK_FS, SHARD_FS, QUAD_VS, BG_VS, BG_FS, B
 import { ENV8_BAKE_FS, BOUNCE8_BAKE_FS, CELL8_BAKE_FS } from './shaders/common';
 import { WEATHER9_VS, WEATHER9_FS } from './weather9';
 import { VEG9_VS, VEG9_FS, VEG_SETS } from './veg9';
+import { PICK_Z as PICK_Z9 } from './camera3d';
 const FX9_WX = 32 | 64 | 128; // FX9.rain | FX9.snow | FX9.veg: parts drawn by their own programs, never compiled into the scene's
 import { FX9, fx9Defines, skyUniforms, SKY_LOOKS, SKY9_BAKE_FS, TERRAIN9, TERRAIN9_BAKE_FS, LANDSCAPES } from './sky9';
 
@@ -1384,6 +1385,15 @@ export class EngineRenderer implements WorldRenderer {
       gl.uniform4f(u.u_vegC9, VS9.alt[0], VS9.alt[1], VS9.alt[2], VS9.height);
       gl.uniform4f(u.u_vegD9, VS9.rock[0], VS9.rock[1], VS9.rock[2], VS9.density);
       gl.uniform2f(u.u_vegE9, VS9.maxH, VS9.maxSlope);
+      // the plate's screen rectangle (its corners projected, shrunk 2% for the frame's bevel)
+      { const M = v.viewProj; let ax = Infinity, ay = Infinity, bx = -Infinity, by = -Infinity;
+        for (const [wx, wy] of [[0, 0], [this.gw, 0], [0, -this.gh], [this.gw, -this.gh]]) {
+          const cw = M[3] * wx + M[7] * wy + M[11] * PICK_Z9 + M[15];
+          const nx = (M[0] * wx + M[4] * wy + M[8] * PICK_Z9 + M[12]) / cw, ny = (M[1] * wx + M[5] * wy + M[9] * PICK_Z9 + M[13]) / cw;
+          ax = Math.min(ax, nx); bx = Math.max(bx, nx); ay = Math.min(ay, ny); by = Math.max(by, ny);
+        }
+        const sx = (bx - ax) * 0.02, sy = (by - ay) * 0.02;
+        gl.uniform4f(u.u_occ9, ax + sx, ay + sy, bx - sx, by - sy); }
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND);
       gl.bindVertexArray(this.quad);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);

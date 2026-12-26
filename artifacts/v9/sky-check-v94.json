@@ -1,0 +1,51 @@
+[
+ {
+  "name": "S1 (P21a) one sky bake at start, none over 60 running frames",
+  "pass": true,
+  "v": {
+   "atStart": 1,
+   "after60": 1
+  }
+ },
+ {
+  "name": "S2 (P21c) draw calls and triangles unchanged with the sky on",
+  "pass": true,
+  "v": {
+   "off": {
+    "draws": 3,
+    "tris": 55296
+   },
+   "on": {
+    "draws": 3,
+    "tris": 55296
+   },
+   "same": true,
+   "control": true,
+   "terrain": true
+  }
+ },
+ {
+  "name": "S3 (P21g, P22d) a still scene draws the same frame twice with the sky on and with the terrain on (control: off)",
+  "pass": true,
+  "v": {
+   "sky": true,
+   "terrain": true,
+   "control": true
+  }
+ },
+ {
+  "name": "S5 (P22a) terrain textures baked once; terrain detail shed while early busy resolution is engaged",
+  "pass": true,
+  "v": {
+   "bakes": 1,
+   "normal": true,
+   "shed": false,
+   "after": true
+  }
+ },
+ {
+  "name": "S4 no page errors",
+  "pass": true,
+  "v": []
+ }
+]

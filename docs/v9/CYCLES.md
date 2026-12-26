@@ -336,3 +336,25 @@ after Inigo Quilez's articles; no third-party code or assets.
 - P24b: vegetation costs at most +8% over 9.3's image (same build, vegetation off) in today's view on EMU, Highlands.
 - P24c: in the wider view vegetation costs more than in today's view (more floor visible), still under +15%.
 - P24d: no plant or rock shows in front of the plate or matter (depth squeeze works) in any frame.
+
+### Cost (EMU, frozen High frames, 9 interleaved rounds; % of the vegetation-off image on the same build, Highlands)
+| scene | exp.1 today's view | exp.2 today's view | exp.2 wider view |
+|---|---|---|---|
+| crystal garden | +25 | +11 | +9 |
+| healing bridge | +16 | +7 | +16 |
+| selection pressure | +11 | +8 | +3 |
+exp.2 skips cards wholly behind the plate in the vertex shader and draws 7 to 10 blades per tuft (was 9 to 13).
+artifacts/v9/cost-v94.json (exp.1), cost-v94e2.json (exp.2).
+
+### Results against predictions (EMU)
+- P24a held: all v9 off = v8, 24/24 on exp.1 (xbuild-v94-fx0.json) and 6/6 High on exp.2 (xbuild-v94e2-fx0.json).
+- P24b missed: exp.1 cost +11 to +25% over 9.3's image against at most +8%; exp.2 +7 to +11% (one of three within).
+- P24c partly held: the wider view costs +3 to +16%, under +15% in two of three scenes; not always more than today's.
+- P24d held: no plant or rock in front of the plate or matter in any of the 24 frames.
+- Checks (exp.1): menu 11/11, touch 7/7, sky 5/5, weather 4/4, upgrade 9.3 -> 9.4 4/4, coexist 14/14, Chromium 31/31,
+  unit 69/69; benchmark check 2/4 because the script expected 9.3's default parts (27); script now takes the build's
+  default; exp.2 4/4 with 155. exp.2 caught a shader name clash (cards failed to compile) that the type check cannot see:
+  the cost run's page error found it.
+- Finding (EMU, reasoning from GPU behaviour): alpha-tested cards (discard) behind an opaque object still run their
+  fragment shader, because discard stops early depth rejection; culling them per instance against the occluder's screen
+  rectangle in the vertex shader removed about half of the vegetation's cost.

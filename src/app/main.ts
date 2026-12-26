@@ -1588,7 +1588,7 @@ class App {
     }
     if (opts.effects) {
       lines[0] = lines[0].replace(' benchmark ', opts.env9 ? ' v9 environment benchmark ' : ' v8 effects benchmark ');
-      if (opts.env9) lines.push(`v9 environment ${fx9On} (sky ${Math.round(r.s9[0] * 100)}%, terrain ${Math.round(r.s9[1] * 100)}%, ${SKY_LOOKS[r.skyLook]?.name ?? ''})`);
+      if (opts.env9) lines.push(`v9 environment ${fx9On} (sky ${Math.round(r.s9[0] * 100)}%, terrain ${Math.round(r.s9[1] * 100)}%, ${SKY_LOOKS[r.skyLook]?.name ?? ''}, ${LANDSCAPES[r.landscape]?.name ?? ''}, vegetation ${fx9On & FX9.veg ? Math.round(r.s9[4] * 100) + '%' : 'off'})`);
       // mean of the repeats; the spread (half the difference) shows how far one run can be trusted
       const mean = (a: { fps: number; p95: number; work: number }[], k: 'fps' | 'p95' | 'work') => (a.length ? a.reduce((t, v) => t + v[k], 0) / a.length : -1);
       const spread = (a: { fps: number }[]) => (a.length > 1 ? Math.abs(a[0].fps - a[a.length - 1].fps) / 2 : 0);

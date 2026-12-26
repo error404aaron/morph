@@ -1,0 +1,170 @@
+{
+ "note": "SwiftShader, frozen High frame (seed 1, 300 ticks, paused), particles off, EBR off; 9 interleaved rounds; median draw+readback ms; relative only, never device numbers",
+ "rows": [
+  {
+   "exp": "crystal-garden",
+   "name": "v8",
+   "fx": 1839,
+   "fx9": 0,
+   "look": 1,
+   "ms": 1419.3,
+   "min": 1351.5,
+   "max": 1579.4,
+   "vsFirst": 0
+  },
+  {
+   "exp": "crystal-garden",
+   "name": "T93",
+   "fx": 1839,
+   "fx9": 27,
+   "look": 1,
+   "ms": 1500.8,
+   "min": 1387.8,
+   "max": 1707.3,
+   "vsFirst": 5.7
+  },
+  {
+   "exp": "crystal-garden",
+   "name": "T94",
+   "fx": 1839,
+   "fx9": 155,
+   "look": 1,
+   "ms": 1669.3,
+   "min": 1510.2,
+   "max": 1808.5,
+   "vsFirst": 17.6
+  },
+  {
+   "exp": "crystal-garden",
+   "name": "T93v",
+   "fx": 1839,
+   "fx9": 27,
+   "look": 1,
+   "ms": 1203.5,
+   "min": 1119.6,
+   "max": 1500.5,
+   "vsFirst": -15.2
+  },
+  {
+   "exp": "crystal-garden",
+   "name": "T94v",
+   "fx": 1839,
+   "fx9": 155,
+   "look": 1,
+   "ms": 1312.2,
+   "min": 1248.4,
+   "max": 1591.1,
+   "vsFirst": -7.5
+  },
+  {
+   "exp": "healing-bridge",
+   "name": "v8",
+   "fx": 1839,
+   "fx9": 0,
+   "look": 1,
+   "ms": 1367.2,
+   "min": 1302.1,
+   "max": 1587.9,
+   "vsFirst": 0
+  },
+  {
+   "exp": "healing-bridge",
+   "name": "T93",
+   "fx": 1839,
+   "fx9": 27,
+   "look": 1,
+   "ms": 1469.5,
+   "min": 1380.5,
+   "max": 1680.3,
+   "vsFirst": 7.5
+  },
+  {
+   "exp": "healing-bridge",
+   "name": "T94",
+   "fx": 1839,
+   "fx9": 155,
+   "look": 1,
+   "ms": 1576.1,
+   "min": 1454.9,
+   "max": 1870.2,
+   "vsFirst": 15.3
+  },
+  {
+   "exp": "healing-bridge",
+   "name": "T93v",
+   "fx": 1839,
+   "fx9": 27,
+   "look": 1,
+   "ms": 1146.4,
+   "min": 1125.7,
+   "max": 1400.9,
+   "vsFirst": -16.1
+  },
+  {
+   "exp": "healing-bridge",
+   "name": "T94v",
+   "fx": 1839,
+   "fx9": 155,
+   "look": 1,
+   "ms": 1326.2,
+   "min": 1237.9,
+   "max": 1387,
+   "vsFirst": -3
+  },
+  {
+   "exp": "selection-pressure",
+   "name": "v8",
+   "fx": 1839,
+   "fx9": 0,
+   "look": 1,
+   "ms": 1522.9,
+   "min": 1448.8,
+   "max": 1710.5,
+   "vsFirst": 0
+  },
+  {
+   "exp": "selection-pressure",
+   "name": "T93",
+   "fx": 1839,
+   "fx9": 27,
+   "look": 1,
+   "ms": 1676.7,
+   "min": 1597.2,
+   "max": 1888.1,
+   "vsFirst": 10.1
+  },
+  {
+   "exp": "selection-pressure",
+   "name": "T94",
+   "fx": 1839,
+   "fx9": 155,
+   "look": 1,
+   "ms": 1810.7,
+   "min": 1656,
+   "max": 2046.2,
+   "vsFirst": 18.9
+  },
+  {
+   "exp": "selection-pressure",
+   "name": "T93v",
+   "fx": 1839,
+   "fx9": 27,
+   "look": 1,
+   "ms": 1386.7,
+   "min": 1250.4,
+   "max": 1613.5,
+   "vsFirst": -8.9
+  },
+  {
+   "exp": "selection-pressure",
+   "name": "T94v",
+   "fx": 1839,
+   "fx9": 155,
+   "look": 1,
+   "ms": 1427.6,
+   "min": 1390.1,
+   "max": 1513.6,
+   "vsFirst": -6.3
+  }
+ ]
+}
