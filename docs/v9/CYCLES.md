@@ -308,3 +308,9 @@ Results, round 3 (v9.3.0-exp.3, sw morph-v9-941e13c0dd0e, EMU):
   -10 then +14), so EMU noise today is about +-15%. P23r-g inconclusive: no reliable EMU cost reading on Dec 25; the
   owner's device benchmark decides. The wider view stayed cheaper than v8's current view in the first run (-9 to -24%
   in 2 of 3 scenes, +1% in selection pressure). artifacts/v9/cost-9.3-exp3-repeat.json.
+
+### Published (Dec 26 01:50 UTC, owner's "Publish it" 01:37)
+- /morph/v9/ = v9.3.0-exp.3: gh-pages 01c1138 (v9/ only, 4 files; build matched the archived zip). Checked live in the
+  cloud browser: /morph/v9/sw.js VERSION 941e13c0dd0e, page shows the v9.3 menu (Wider view, four landscapes);
+  /morph/sw.js still 0a8d045eb18a (v8.2.15-rc.2). Back to 9.2: revert 01c1138 on gh-pages (restores v9.2.0-exp.1).
+- Phone session: docs/v9/IPHONE-SESSION-9.3.md (replaces the 9.2 session).
