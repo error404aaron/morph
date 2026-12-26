@@ -398,3 +398,23 @@ artifacts/v9/cost-v94.json (exp.1), cost-v94e2.json (exp.2).
   and land; nothing missing or broken.
 - Finding (EMU): an analytic sky term evaluated before the terrain test is paid on pixels the terrain then covers;
   test coverage first (one texture read) and skip the sky there.
+## 9.6 Volcanic, tundra, grassland, canyon and lunar terrain (Dec 26)
+
+### What changed
+- Five landscapes added (nine in all), each with its own ridge geometry, valley floor, palette, air and vegetation set:
+  - Volcanic: stratovolcano cones with concave flanks and crater notches over a lava plain; valley floor of cooled basalt
+    cells with lava glowing in the seams (cellular noise), brighter in the low flows; dark basalt boulders; smoky air.
+  - Tundra: low rolling ground; frost polygons (patterned ground) with snow patches; moss and lichen cushions, frost-heaved
+    stones; cold pale air.
+  - Grasslands: broad gentle swells; open plain with tall wind-swept grass and yellow flowers; soft blue air.
+  - Canyons: a high level rim cut by deep gorges with a bench before each; benches and a winding river channel on the
+    floor; shrubs and fallen boulders; warm dusty air.
+  - Lunar: worn rounded hills and crater rims; regolith with craters at two scales; rocks only; no air: near-black sky,
+    no haze, crisp far ridges.
+- Each new ridge set framed for today's view like the first four (phases scored offline, rk2.py in the cycle notes).
+- Landscape buttons wrap onto two rows in the menu.
+
+### Predictions (written before the cost run and checks)
+- P26a: all v9 off = v8 (24/24).
+- P26b: the first four landscapes draw exactly as in 9.5 (Highlands, same build 9.5 vs 9.6, all v9 parts on).
+- P26c: each new landscape costs within 4 points of Highlands on EMU (same shader paths; lava and craters are baked).
