@@ -12,7 +12,7 @@
  */
 
 /** v9 effects (bit mask). 0 = the v8 image exactly: no v9 code is compiled in. */
-export const FX9 = { sky: 1, skyEnv: 2, skyGlow: 4, terrain: 8, ground: 16, rain: 32, snow: 64 } as const;
+export const FX9 = { sky: 1, skyEnv: 2, skyGlow: 4, terrain: 8, ground: 16, rain: 32, snow: 64, veg: 128 } as const;
 
 /** Sky look: colours are linear HDR radiance in the same units as the scene (key light colour ~1). */
 export interface SkyLook {

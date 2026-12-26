@@ -23,7 +23,8 @@ import { SHELL_VS, SHELL_FS } from './shaders/shell';
 import { NANO_VS, NANO_FS, PART_VS, SPARK_FS, SHARD_FS, QUAD_VS, BG_VS, BG_FS, BRIGHT_FS, BLUR_FS, COMPOSITE_FS } from './shaders/passes';
 import { ENV8_BAKE_FS, BOUNCE8_BAKE_FS, CELL8_BAKE_FS } from './shaders/common';
 import { WEATHER9_VS, WEATHER9_FS } from './weather9';
-const FX9_WX = 32 | 64; // FX9.rain | FX9.snow
+import { VEG9_VS, VEG9_FS, VEG_SETS } from './veg9';
+const FX9_WX = 32 | 64 | 128; // FX9.rain | FX9.snow | FX9.veg: parts drawn by their own programs, never compiled into the scene's
 import { FX9, fx9Defines, skyUniforms, SKY_LOOKS, SKY9_BAKE_FS, TERRAIN9, TERRAIN9_BAKE_FS, LANDSCAPES } from './sky9';
 
 export interface EngineLevel {
@@ -245,7 +246,7 @@ export class EngineRenderer implements WorldRenderer {
   fx9 = 0;
   private fx9Built = 0;
   /** v9 effect strengths: sky, terrain, (reserved) */
-  readonly s9 = new Float32Array([1, 1, 0, 0]);
+  readonly s9 = new Float32Array([1, 1, 0, 0, 1]); // sky, terrain, weather intensity, wind, v9.4 vegetation density
   /** v9.2 terrain textures (ridge profile 4096 x 2 (heights, slopes), ground 512 x 512 mipmapped), baked once per context */
   private ridge9Tex: WebGLTexture | null = null;
   private ground9Tex: WebGLTexture | null = null;
@@ -256,6 +257,9 @@ export class EngineRenderer implements WorldRenderer {
   /** v9.3 weather program (compiled on first use) and the particle count drawn last frame */
   private wx9Prog: Program | null = null;
   wx9Count = 0;
+  private veg9Prog: Program | null = null;
+  /** v9.4 vegetation objects drawn last frame (0 = off) */
+  veg9Count = 0;
   /** v9.3 landscape (index into LANDSCAPES); 0 = 9.2's highlands */
   landscape = 0;
   private ter9Kind = -1;
@@ -488,7 +492,7 @@ export class EngineRenderer implements WorldRenderer {
     gl.bindVertexArray(null);
     this.scene = null;
     this.syncFb = null;
-    this.env8Tex = null; this.env8Fb = null; this.env8Prog = null; this.env8Key = ''; this.env8Progs.clear(); this.sky9Tex = null; this.sky9Fb = null; this.sky9Prog = null; this.sky9Key = ''; this.sky9Progs.clear(); this.ridge9Tex = null; this.ground9Tex = null; this.ter9Kind = -1; this.wx9Prog = null;
+    this.env8Tex = null; this.env8Fb = null; this.env8Prog = null; this.env8Key = ''; this.env8Progs.clear(); this.sky9Tex = null; this.sky9Fb = null; this.sky9Prog = null; this.sky9Key = ''; this.sky9Progs.clear(); this.ridge9Tex = null; this.ground9Tex = null; this.ter9Kind = -1; this.wx9Prog = null; this.veg9Prog = null;
     this.bnc8Tex = null; this.bnc8Fb = null; this.bnc8Prog = null; this.bnc8Dirty = true;
     this.cell8Tex = null;
     this.bloomA = [];
@@ -1341,6 +1345,49 @@ export class EngineRenderer implements WorldRenderer {
         gl.depthMask(true);
       }
       gl.disable(gl.BLEND);
+    }
+    // v9.4 vegetation: instanced plants and rocks on the valley floor (see veg9.ts), alpha-tested with depth writes
+    this.veg9Count = 0;
+    if ((this.fx9 & FX9.veg) && (this.fx9 & FX9.terrain) && (this.fx9 & FX9.sky) && this.ground9Tex && this.s9[4] > 0 && !this.skip.has('veg')) {
+      if (!this.veg9Prog) this.veg9Prog = program(gl, VEG9_VS, VEG9_FS, 'veg9');
+      const p = this.veg9Prog, u = p.u, VS9 = VEG_SETS[this.landscape] ?? VEG_SETS[0];
+      // the floor the camera sees: corner and edge rays meet the ground plane (rays above the horizon stop at R)
+      const R = 7000, gy = TERRAIN9.groundY, I = v.inv, e = v.eye;
+      let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+      for (const [nx, ny] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, -1], [0, 1], [-1, 0], [1, 0]]) {
+        const un = (z: number) => { const W = I[3] * nx + I[7] * ny + I[11] * z + I[15]; return [(I[0] * nx + I[4] * ny + I[8] * z + I[12]) / W, (I[1] * nx + I[5] * ny + I[9] * z + I[13]) / W, (I[2] * nx + I[6] * ny + I[10] * z + I[14]) / W]; };
+        const a = un(-1), b = un(1), dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
+        let k = dy < -1e-6 ? (gy - e[1]) / dy : Infinity;
+        const hl = Math.hypot(dx, dz) || 1;
+        if (!(k * hl < R)) k = R / hl;
+        const px = e[0] + dx * k, pz = e[2] + dz * k;
+        x0 = Math.min(x0, px); x1 = Math.max(x1, px); z0 = Math.min(z0, pz); z1 = Math.max(z1, pz);
+      }
+      const shed = this.ebrOn && !this.off7.has('shed9');
+      const NMAX = shed ? 3000 : 6000;
+      let cell = 22;
+      const area = Math.max(1, (x1 - x0) * (z1 - z0));
+      if (area / (cell * cell) > NMAX) cell = Math.sqrt(area / NMAX);
+      const gx0 = Math.floor(x0 / cell) * cell, gz0 = Math.floor(z0 / cell) * cell;
+      const nxC = Math.max(1, Math.ceil((x1 - gx0) / cell)), nzC = Math.max(1, Math.ceil((z1 - gz0) / cell));
+      const n = Math.min(nxC * nzC, NMAX);
+      this.veg9Count = n;
+      gl.useProgram(p.prog);
+      this.setSky9(u);
+      gl.uniformMatrix4fv(u.u_viewProj, false, v.viewProj);
+      gl.uniform3fv(u.u_eye, v.eye);
+      gl.uniform3fv(u.u_camR, camR);
+      gl.uniform4f(u.u_grid9, gx0, gz0, cell, nxC);
+      gl.uniform4f(u.u_veg9, this.time, this.s9[3], Math.min(1, this.s9[4]), R);
+      gl.uniform4f(u.u_vegA9, VS9.grass[0], VS9.grass[1], VS9.grass[2], VS9.rocks);
+      gl.uniform4f(u.u_vegB9, VS9.tip[0], VS9.tip[1], VS9.tip[2], VS9.alt_);
+      gl.uniform4f(u.u_vegC9, VS9.alt[0], VS9.alt[1], VS9.alt[2], VS9.height);
+      gl.uniform4f(u.u_vegD9, VS9.rock[0], VS9.rock[1], VS9.rock[2], VS9.density);
+      gl.uniform2f(u.u_vegE9, VS9.maxH, VS9.maxSlope);
+      gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND);
+      gl.bindVertexArray(this.quad);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
+      draws++; tris += n * 2;
     }
     // v9.3 weather: instanced rain streaks or snow flakes, depth-tested against the scene, no depth writes
     if ((this.fx9 & (FX9.rain | FX9.snow)) && this.s9[2] > 0 && !this.skip.has('weather')) {

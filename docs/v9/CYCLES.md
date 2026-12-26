@@ -314,3 +314,25 @@ Results, round 3 (v9.3.0-exp.3, sw morph-v9-941e13c0dd0e, EMU):
   cloud browser: /morph/v9/sw.js VERSION 941e13c0dd0e, page shows the v9.3 menu (Wider view, four landscapes);
   /morph/sw.js still 0a8d045eb18a (v8.2.15-rc.2). Back to 9.2: revert 01c1138 on gh-pages (restores v9.2.0-exp.1).
 - Phone session: docs/v9/IPHONE-SESSION-9.3.md (replaces the 9.2 session).
+
+## 9.4 Procedural vegetation and decorative objects (Dec 26, owner's Uninterrupted Development Directive)
+
+Visual only (nothing grows; growth is gated simulation work). Shapes after the branching-plant drawings in
+Prusinkiewicz and Lindenmayer, The Algorithmic Beauty of Plants (own simplified version: curved blades), noise hash
+after Inigo Quilez's articles; no third-party code or assets.
+
+### What changed
+- Vegetation (new switch + density slider, on by default): instanced grass tufts, heather/flowers/dry stems and boulders
+  on the valley floor, chosen per landscape (Highlands grass and heather; Alpine cushions and many boulders, none above
+  the snow line; Dunes sparse dry grass in troughs; Mesas desert shrubs and red boulders). Where things grow follows the
+  ground texture (height, slope). Lit and hazed with the terrain's own sun, ambient and distance haze. Wind slider sways
+  blades. Stateless: positions from a world-fixed grid over the floor the camera sees (CPU finds the footprint per
+  frame); the floor is beyond the camera's far plane, so card depth is squeezed into the last sliver before it, ordered by
+  distance, and the plate hides what stands behind it. Up to 6000 cards, 3000 while early busy resolution sheds.
+- Settings: g (density) saved with the v9 settings; older settings get vegetation added on.
+
+### Predictions (written before the cost run and checks)
+- P24a: all v9 off = v8 (24/24).
+- P24b: vegetation costs at most +8% over 9.3's image (same build, vegetation off) in today's view on EMU, Highlands.
+- P24c: in the wider view vegetation costs more than in today's view (more floor visible), still under +15%.
+- P24d: no plant or rock shows in front of the plate or matter (depth squeeze works) in any frame.
