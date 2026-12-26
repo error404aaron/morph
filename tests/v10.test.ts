@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { QualityController, AUTO_START, SCALES, SHED_STEPS } from '../src/render/quality';
-import { FX10, FX10_ALL, FX10_ROWS, FX10_POST, FX10_SHED, SHED10, S10_DEF, fx10Defines, shFromFaces } from '../src/engine/fx10';
+import { FX10, FX10_ALL, FX10_ROWS, FX10_POST, FX10_SHED, SHED10, REL10, S10_DEF, fx10Defines, shFromFaces } from '../src/engine/fx10';
 import { COMPOSITE_FS } from '../src/engine/shaders/passes';
 
 function run(q: QualityController, t: number, ms: number, frame: number): number {
@@ -17,8 +17,8 @@ describe('v10 switches', () => {
     expect(d).toContain('#define V10_PBR 1'); expect(d).toContain('#define V10_SSR 1'); expect(d).not.toContain('V10_AO'); expect(d).not.toContain('V10_P3');
   });
   it('every part has its own menu row and bit', () => {
-    expect(FX10_ALL).toBe(Object.values(FX10).reduce((a, b) => a | b, 0));
-    expect(new Set(FX10_ROWS.map((r) => r.bit)).size).toBe(Object.keys(FX10).length);
+    expect(new Set(FX10_ROWS.map((r) => r.bit)).size).toBe(FX10_ROWS.length);
+    if (REL10 >= 8) expect(FX10_ALL).toBe(Object.values(FX10).reduce((a, b) => a | b, 0));
   });
   it('parts in the composite are never in the scene set', () => { expect(FX10_POST & (FX10.pbr | FX10.micro | FX10.ao | FX10.ssr | FX10.refr | FX10.taa)).toBe(0); });
 });

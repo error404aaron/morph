@@ -1,5 +1,6 @@
 // Interleaved cost of v10 parts on a frozen High frame (SwiftShader: relative only, never a phone figure). The app's loop is
 // stopped; every round draws each configuration twice and times the second draw, starting one further along each round.
+// DSF=1 draws a quarter of the pixels, for more rounds on a noisy machine.
 // Usage: node scripts/v10-cost.mjs <dist> <out.json> '{"v9":{"fx9":1947},"all":{"fx9":1947,"fx10":1}}' ; env EXPS, ROUNDS, VIEW, DIRTY=1 (whole surface cache redrawn each frame, as in a busy scene)
 import { chromium } from '@playwright/test';
 import sc from '@sparticuz/chromium';
@@ -12,7 +13,7 @@ const srv = createServer((q, s) => { let f = join(DIR, decodeURIComponent(new UR
 await new Promise((r) => srv.listen(0, '127.0.0.1', r));
 const browser = await chromium.launch({ executablePath: await sc.executablePath(), args: sc.args });
 browser.on('disconnected', () => { console.log('browser gone'); process.exit(3); }); // the emulator's browser dies at start now and then: fail at once, so the caller can run it again
-const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
+const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: Number(process.env.DSF || 2), isMobile: true, hasTouch: true, serviceWorkers: 'block' });
 const page = await ctx.newPage(); page.on('pageerror', (e) => console.log('pageerror', e.message));
 await page.goto(`http://127.0.0.1:${srv.address().port}/?renderer=engine`);
 await page.waitForFunction(() => !!window.__morph, null, { timeout: 120000 });
@@ -34,10 +35,10 @@ for (const exp of (process.env.EXPS || 'crystal-garden,healing-bridge,selection-
     for (let k = 0; k < ROUNDS; k++) for (let i = 0; i < CFG.length; i++) { const j = (i + k) % CFG.length; draw(CFG[j]); t[j].push(draw(CFG[j])); }
     r.vs.update = U; r.dyn6.update = P;
     const med = (a) => { const b = a.slice().sort((x, y) => x - y); return b[b.length >> 1]; };
-    return CFG.map((c, i) => ({ name: c.n, ms: +med(t[i]).toFixed(1), min: +Math.min(...t[i]).toFixed(1), max: +Math.max(...t[i]).toFixed(1), rel: +(100 * (med(t[i].map((x, k) => x / t[0][k])) - 1)).toFixed(1) }));
+    return CFG.map((c, i) => ({ name: c.n, ms: +med(t[i]).toFixed(1), min: +Math.min(...t[i]).toFixed(1), max: +Math.max(...t[i]).toFixed(1), relMin: +(100 * (Math.min(...t[i]) / Math.min(...t[0]) - 1)).toFixed(1), rel: +(100 * (med(t[i].map((x, k) => x / t[0][k])) - 1)).toFixed(1) }));
   }, [exp, CFG, ROUNDS, process.env.VIEW || 'default', !!process.env.DIRTY]);
   for (const x of r) out.rows.push({ exp, ...x });
-  console.log(exp, r.map((x) => `${x.name} ${x.ms} (${x.rel > 0 ? '+' : ''}${x.rel}%)`).join(' | '));
+  console.log(exp, r.map((x) => `${x.name} ${x.ms} (${x.rel > 0 ? '+' : ''}${x.rel}%, min ${x.relMin}%)`).join(' | '));
 }
 const names = CFG.map((c) => c.n); console.log('mean', names.map((n) => { const a = out.rows.filter((x) => x.name === n).map((x) => x.rel); return `${n} ${(a.reduce((p, q) => p + q, 0) / a.length).toFixed(1)}%`; }).join(' | '));
 writeFileSync(OUT, JSON.stringify(out, null, 1)); process.exit(0);

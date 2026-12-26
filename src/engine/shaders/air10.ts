@@ -52,7 +52,7 @@ void main() {
     vec2 g = vec2(P.x, -P.y);
     if (P.z < hgt(g)) break;
     float edge = smoothstep(0.0, 8.0, min(min(g.x, u_grid.x - g.x), min(g.y, u_grid.y - g.y)) + 6.0);
-    float dens = exp(-P.z * 0.28) * (0.45 + 1.1 * n3(vec3(g * 0.11 - vec2(u_time * 0.12, 0.0), P.z * 0.2 + u_time * 0.05))) * edge * 0.0075 * u_amt;
+    float dens = exp(-P.z * 0.28) * (0.45 + 1.1 * n3(vec3(g * 0.11 - vec2(u_time * 0.12, 0.0), P.z * 0.2 + u_time * 0.05))) * edge * 0.0055 * u_amt;
     float vis = 1.0;
     for (int k = 0; k < 4; k++) { float s = 0.5 + float(k) * float(k + 1) * 0.55; vec3 q = vec3(g, P.z) + L * s; vis = min(vis, 1.0 - smoothstep(-0.1, 0.5, hgt(q.xy) - q.z)); }
     float heat = textureLod(u_field, g / u_grid, 3.5).b;

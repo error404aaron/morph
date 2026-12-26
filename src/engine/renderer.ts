@@ -1333,6 +1333,9 @@ export class EngineRenderer implements WorldRenderer {
     // ---- surface cache (view independent)
     if (this.cache && this.useCache) {
       const c = this.cache;
+      // v10: make the light target before the cache is bound for drawing (making it unbinds the framebuffer)
+      const want10 = (this.fx10On & FX10_LIGHT) !== 0;
+      if (want10) this.ensureLight10(); else this.light10Valid = false;
       gl.bindFramebuffer(gl.FRAMEBUFFER, c.fb);
       gl.viewport(0, 0, c.w, c.h);
       gl.disable(gl.BLEND);
@@ -1343,8 +1346,6 @@ export class EngineRenderer implements WorldRenderer {
       const p = this.P.cache;
       this.why7.full = !this.v7 || cacheAll ? 1 : 0;
       this.why7.tiles = 0;
-      const want10 = (this.fx10On & FX10_LIGHT) !== 0;
-      if (want10) this.ensureLight10(); else this.light10Valid = false;
       const rects10: number[] = [];
       this.light10Share = 0;
       if (!this.v7 || cacheAll) {

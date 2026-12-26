@@ -12,7 +12,7 @@ import { GLRenderer } from '../render/glRenderer';
 import { LivingRenderer, V3_LEVELS } from '../render/v3/livingRenderer';
 import { EngineRenderer, ENGINE_LEVELS, FX8 } from '../engine/renderer';
 import { FX9, SKY_LOOKS, LANDSCAPES } from '../engine/sky9';
-import { FX10_ROWS, FX10_ALL, S10_DEF } from '../engine/fx10';
+import { FX10_ROWS, FX10_ALL, FX10_SHED, FX10, S10_DEF } from '../engine/fx10';
 import { nearestRank } from './stats';
 import { QualityController, LEVELS, type QualityMode } from '../render/quality';
 import type { WorldRenderer } from '../render/types';
@@ -140,7 +140,7 @@ function readFx10(): { fx: number; s: number[] } {
     if (j && typeof j.fx === 'number' && Array.isArray(j.s)) {
       const known = Number(j.k) || 0;
       for (const r of FX10_ROWS) if (r.idx !== undefined && known & r.bit) d.s[r.idx] = Math.min((r.max ?? 100) / 100, Math.max(0, Number(j.s[r.idx]) || 0));
-      return { fx: (j.fx | (FX10_ALL & ~known)) & FX10_ALL, s: d.s };
+      return { fx: j.fx === 0 && known ? 0 : (j.fx | (FX10_ALL & ~known)) & FX10_ALL, s: d.s }; // everything off stays off when a later release adds a part
     }
   } catch { /* defaults */ }
   return d;
@@ -572,6 +572,7 @@ class App {
       <div class="btn-row"><button class="btn" id="reseed-btn">New random seed</button><button class="btn" id="bench-btn">Benchmark</button></div>
       <div class="btn-row"><button class="btn" id="bench8-btn">Benchmark v8 effects</button></div>
       <div class="btn-row"><button class="btn" id="bench9-btn">Benchmark v9 environment</button></div>
+      <div class="btn-row"><button class="btn" id="bench10-btn">Benchmark v10 rendering</button></div>
       <div class="btn-row"><button class="btn" id="prof8-btn">Profile v8 frame</button></div>
       <div class="btn-row"><button class="btn" id="soup8-btn">Profile Replicator Soup</button></div>
       <div class="btn-row"><button class="btn" id="sus8-btn">Sustained run (30 min)</button><button class="btn" id="sus8-last">Last sustained run</button></div>
@@ -674,6 +675,7 @@ class App {
     $('#bench-btn', sheet).addEventListener('click', () => void this.runBenchmark());
     $('#bench8-btn', sheet).addEventListener('click', () => void this.runBenchmark({ effects: true }));
     $('#bench9-btn', sheet).addEventListener('click', () => void this.runBenchmark({ env9: true }));
+    $('#bench10-btn', sheet).addEventListener('click', () => void this.runBenchmark({ v10: true }));
     $('#upd-btn', sheet).addEventListener('click', () => void this.updateBuild());
     $('#prof8-btn', sheet).addEventListener('click', () => void this.runBenchmark({ profile: true, settle: 1000, measure: 4000 }));
     $('#soup8-btn', sheet).addEventListener('click', () => void this.runBenchmark({ profile: true, soup: true, scenes: ['replicator-soup'], settle: 1000, measure: 6000 }));
@@ -792,6 +794,7 @@ class App {
       for (const row of FX10_ROWS) {
         const on = can && (r!.fx10 & row.bit) !== 0;
         const sw = $(`#fx10-${row.bit}`) as HTMLButtonElement; sw.setAttribute('aria-checked', String(on)); sw.disabled = !can;
+        if (row.bit === FX10.p3 && r && !r.p3Can) { sw.setAttribute('aria-checked', 'false'); sw.disabled = true; ($(`#fx10s-${row.bit}`) as HTMLInputElement).disabled = true; $(`#fx10v-${row.bit}`).textContent = 'needs a wide-colour screen'; continue; }
         if (row.idx === undefined) continue;
         const sl = $(`#fx10s-${row.bit}`) as HTMLInputElement, pct = r ? Math.round(r.s10[row.idx] * 100) : row.def ?? 100;
         sl.value = String(pct); sl.disabled = !on;
@@ -801,6 +804,7 @@ class App {
     ($('#bench-btn') as HTMLButtonElement).disabled = kind !== 'engine';
     ($('#bench8-btn') as HTMLButtonElement).disabled = kind !== 'engine';
     ($('#bench9-btn') as HTMLButtonElement).disabled = kind !== 'engine';
+    ($('#bench10-btn') as HTMLButtonElement).disabled = kind !== 'engine' || !(this.renderer as EngineRenderer).fx10Can;
     ($('#prof8-btn') as HTMLButtonElement).disabled = kind !== 'engine';
     ($('#soup8-btn') as HTMLButtonElement).disabled = kind !== 'engine';
     ($('#sus8-btn') as HTMLButtonElement).disabled = kind !== 'engine';
@@ -1410,8 +1414,9 @@ class App {
    * the sim plays at 1x. The
    * person's own session is put aside and restored afterwards; autosave is held while it runs.
    */
-  async runBenchmark(opts: { settle?: number; measure?: number; scenes?: string[]; effects?: boolean; profile?: boolean; soup?: boolean; env9?: boolean } = {}): Promise<string> {
+  async runBenchmark(opts: { settle?: number; measure?: number; scenes?: string[]; effects?: boolean; profile?: boolean; soup?: boolean; env9?: boolean; v10?: boolean } = {}): Promise<string> {
     // v9.2: the environment benchmark runs like the v8 effects benchmark (mirrored repeats, warm-up, held shedding)
+    if (opts.v10) opts = { ...opts, env9: true };
     if (opts.env9) opts = { ...opts, effects: true };
     if (this.bench || this.renderer.kind !== 'engine' || this.replay) return '';
     const settle = opts.settle ?? 1500, measure = opts.measure ?? 6000;
@@ -1427,6 +1432,7 @@ class App {
     // v8: the effects as set in the menu (all four if every one is off, so the comparison still means something)
     const fx8On = r.fx8 || FX8_ALL;
     const fx9On = saved.fx9 || FX9_MASK;
+    const fx10On = saved.fx10 || FX10_ALL;
     const bench: { rec: number[] | null; work: number[] | null; stop: boolean } = (this.bench = { rec: null, work: null, stop: false });
     const ov = $('#bench-ov');
     ov.classList.add('on');
@@ -1441,7 +1447,16 @@ class App {
     // v8.2.3 "Profile v8 frame": on iOS a 1x1 readPixels does not wait for the GPU, so a per-phase timing measures only
     // CPU submission. Instead, take one part of the frame away at a time and read the frame interval: what it saves is
     // that part's real cost (all eight effects, fixed High, adaptive held off, each run twice, mirrored)
-    const RUNS: { label: string; v7: boolean; fx: number; fx9?: number; fx10?: number; auto: boolean; scale?: number; skip?: string[]; mesh?: 'fine' | 'light'; dbg?: number; live?: boolean; paused?: boolean }[] = opts.env9
+    const RUNS: { label: string; v7: boolean; fx: number; fx9?: number; fx10?: number; auto: boolean; scale?: number; skip?: string[]; mesh?: 'fine' | 'light'; dbg?: number; live?: boolean; paused?: boolean }[] = opts.v10
+      ? [
+          // v10.9: v9 against v10, v10 without the parts Auto gives up first (their cost), and Auto as in normal use
+          { label: 'v9 High', v7: true, fx: fx8On, fx9: fx9On, auto: false },
+          { label: 'v10 High', v7: true, fx: fx8On, fx9: fx9On, fx10: fx10On, auto: false },
+          { label: 'v10 no rays', v7: true, fx: fx8On, fx9: fx9On, fx10: fx10On & ~FX10_SHED, auto: false },
+          { label: 'v9 Auto', v7: true, fx: fx8On, fx9: fx9On, auto: true, live: true },
+          { label: 'v10 Auto', v7: true, fx: fx8On, fx9: fx9On, fx10: fx10On, auto: true, live: true },
+        ]
+      : opts.env9
       ? [
           // v9.2 consolidated device check: v8 against v9 (sky and terrain on), v9 without terrain (the terrain's cost at
           // fixed High), and Auto as in normal use for both
@@ -1647,13 +1662,14 @@ class App {
       return text;
     }
     if (opts.effects) {
-      lines[0] = lines[0].replace(' benchmark ', opts.env9 ? ' v9 environment benchmark ' : ' v8 effects benchmark ');
+      lines[0] = lines[0].replace(' benchmark ', opts.v10 ? ' v10 rendering benchmark ' : opts.env9 ? ' v9 environment benchmark ' : ' v8 effects benchmark ');
       if (opts.env9) lines.push(`v9 environment ${fx9On} (sky ${Math.round(r.s9[0] * 100)}%, terrain ${Math.round(r.s9[1] * 100)}%, ${SKY_LOOKS[r.skyLook]?.name ?? ''}, ${LANDSCAPES[r.landscape]?.name ?? ''}, vegetation ${fx9On & FX9.veg ? Math.round(r.s9[4] * 100) + '%' : 'off'})`);
       // mean of the repeats; the spread (half the difference) shows how far one run can be trusted
       const mean = (a: { fps: number; p95: number; work: number }[], k: 'fps' | 'p95' | 'work') => (a.length ? a.reduce((t, v) => t + v[k], 0) / a.length : -1);
       const spread = (a: { fps: number }[]) => (a.length > 1 ? Math.abs(a[0].fps - a[a.length - 1].fps) / 2 : 0);
       for (const x of rows) RUNS.forEach((_, i) => { if (x.reps[i].length) { x.fps[i] = mean(x.reps[i], 'fps'); x.p95[i] = mean(x.reps[i], 'p95'); x.work[i] = mean(x.reps[i], 'work'); } });
-      if (opts.env9) lines.push('High columns: fixed High, busy-frame resolution drop and shedding held off (cost); v9 no terrain = sky only. Auto columns: as in normal use, measured once Auto has held one level for 3 s (at most 20 s). One uncounted warm-up per scene, then each run twice (A..E then E..A).');
+      if (opts.v10) lines.push(`v10 parts ${fx10On} (${FX10_ROWS.filter((x) => fx10On & x.bit).map((x) => x.name + (x.idx === undefined ? '' : ` ${Math.round(r.s10[x.idx] * 100)}%`)).join(', ')})${r.p3Can ? '' : '; wide colour not available on this screen'}`, 'High columns: fixed High, busy-frame resolution drop and shedding held off (cost); v10 no rays = without reflections of matter, crystal refraction, light in the air and steady reflections. Auto columns: as in normal use, measured once Auto has held one level for 3 s (at most 20 s). One uncounted warm-up per scene, then each run twice (A..E then E..A).');
+      else if (opts.env9) lines.push('High columns: fixed High, busy-frame resolution drop and shedding held off (cost); v9 no terrain = sky only. Auto columns: as in normal use, measured once Auto has held one level for 3 s (at most 20 s). One uncounted warm-up per scene, then each run twice (A..E then E..A).');
       else lines.push(`High columns: fixed High, busy-frame resolution drop and effect shedding held off (cost). Auto columns: as in normal use (auto quality, resolution drop and shedding armed), measured once Auto has held one level for 3 s (at most 20 s). v8 flat plate is test-only shading. One uncounted warm-up per scene, then each run twice (A..E then E..A). v7 columns draw exactly the v7 frame.`);
       lines.push('Per cell: fps ± half the difference of the two runs (p95 frame ms, CPU ms per frame):');
       lines.push(`Scene               ${RUNS.map((x) => x.label.padEnd(21)).join('| ')}`);

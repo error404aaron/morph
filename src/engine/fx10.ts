@@ -124,16 +124,18 @@ vec3 pbr10(vec3 N, vec3 V, vec3 albedo, float metal, float rough, float shadow, 
 }
 `;
 
-/** Menu rows: name, short note, strength index and range (no index: a switch only). Parts appear here as they are built. */
-export const FX10_ROWS: { bit: number; name: string; note?: string; idx?: number; max?: number; def?: number }[] = [
-  { bit: FX10.pbr, name: 'Physical materials', note: 'measured metals, light from the sky and land' },
-  { bit: FX10.micro, name: 'Fine shadows', idx: S10.micro },
-  { bit: FX10.ssr, name: 'Reflections of matter', idx: S10.ssr },
-  { bit: FX10.ao, name: 'Ambient occlusion', idx: S10.ao },
-  { bit: FX10.vol, name: 'Light in the air', idx: S10.vol, max: 200 },
-  { bit: FX10.refr, name: 'Crystal refraction', idx: S10.refr },
-  { bit: FX10.taa, name: 'Steady reflections', note: 'while the view moves' },
-  { bit: FX10.edge, name: 'Smooth edges' },
-  { bit: FX10.p3, name: 'Wide colour', idx: S10.p3 },
-];
+/** The release this build is: 10.1 to 10.9 were built on one code base, and a build offers the parts up to its own release. */
+export const REL10 = 9;
+/** Menu rows: name, short note, strength index and range (no index: a switch only), release the part belongs to. */
+export const FX10_ROWS: { bit: number; name: string; rel: number; note?: string; idx?: number; max?: number; def?: number }[] = [
+  { bit: FX10.pbr, rel: 1, name: 'Physical materials', note: 'measured metals, light from the sky and land' },
+  { bit: FX10.micro, rel: 2, name: 'Fine shadows', idx: S10.micro },
+  { bit: FX10.ssr, rel: 3, name: 'Reflections of matter', idx: S10.ssr },
+  { bit: FX10.ao, rel: 4, name: 'Ambient occlusion', idx: S10.ao },
+  { bit: FX10.vol, rel: 5, name: 'Light in the air', idx: S10.vol, max: 200 },
+  { bit: FX10.refr, rel: 6, name: 'Crystal refraction', idx: S10.refr },
+  { bit: FX10.taa, rel: 7, name: 'Steady reflections', note: 'while the view moves' },
+  { bit: FX10.edge, rel: 7, name: 'Smooth edges' },
+  { bit: FX10.p3, rel: 8, name: 'Wide colour', idx: S10.p3 },
+].filter((r) => r.rel <= REL10);
 export const FX10_ALL = FX10_ROWS.reduce((a, r) => a | r.bit, 0);
