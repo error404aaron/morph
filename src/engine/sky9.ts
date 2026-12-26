@@ -174,7 +174,7 @@ uniform vec4 u_terA9; // low palette colour (valleys, sand, soil), slope relief 
 uniform vec4 u_terB9; // mid palette colour (rock, cliff faces), snow line on the valley floor (ground height; > 1 none)
 uniform vec4 u_terC9; // high palette colour (grass, accent band, ice), strata bands per unit height (0 none)
 uniform vec4 u_terD9; // ridge height scale, snow cap from this share of a ridge's height (0 none), fracture detail, haze depth
-uniform vec4 u_terF9; // v9.6: lava glow in low ground (0 none), (reserved) x3
+uniform vec4 u_terF9; // v9.6 lava glow in low ground (0 none); v9.7 strata contrast, erosion amount; (reserved)
 uniform vec4 u_terE9; // the landscape's air: haze tint (rgb, its hue only; brightness follows the look's horizon), how much it tints
 `;
 
@@ -217,7 +217,7 @@ vec3 terrain9(vec3 d, vec3 eye, vec3 sky, float lod, out float cover) {
     float lam = max(dot(n, u_sun9), 0.0);
     vec3 alb = mix(pLow, pMid, smoothstep(0.35, 0.7, g.r));
     alb = mix(alb, pHigh, smoothstep(0.55, 0.85, n.y) * (1.0 - smoothstep(0.55, 0.8, g.r)) * 0.6);
-    if (u_terC9.w > 0.0) alb *= 0.8 + 0.35 * smoothstep(0.35, 0.65, fract(g.r * u_terC9.w));
+    if (u_terC9.w > 0.0) alb *= mix(1.0, 0.8 + 0.35 * smoothstep(0.35, 0.65, fract(g.r * u_terC9.w)), u_terF9.y); // terraced beds
     alb = mix(alb, pMid * 0.6, smoothstep(0.75, 0.45, n.y)); // steep faces show bare rock
     alb *= 0.8 + 0.4 * g.a;
     vec3 land = alb * (u_sunA9.rgb * lam * 1.25 + amb * 0.6);
@@ -256,10 +256,21 @@ vec3 terrain9(vec3 d, vec3 eye, vec3 sky, float lod, out float cover) {
       float tilt = slope * 1.4 + (run - 0.5) * 0.9 * u_terD9.z;
       float lit = clamp(0.58 + 0.42 * tanh(tilt * side), 0.25, 1.0);
       vec3 alb = mix(pMid, pLow, 0.35) * (1.0 - frac * 0.45);
-      if (u_terC9.w > 0.0) alb = mix(alb, pHigh, 0.45 * step(0.5, fract(e / hmax * u_terC9.w * 2.2 + fk * 0.3)));
+      // v9.7 stratification: sedimentary or flow layers, gently folded and broken by the rock noise, with thin partings
+      // between beds; contrast per landscape (strong in mesas and canyons, faint in alpine gneiss and volcanic flows)
+      if (u_terC9.w > 0.0) {
+        float sp = e / hmax * u_terC9.w * 2.2 + fk * 0.3 + 0.08 * sin(q.x * 0.015 + fk * 2.0) + (n0 - 0.5) * 0.12;
+        float bed = smoothstep(0.42, 0.5, fract(sp)) * (1.0 - smoothstep(0.92, 1.0, fract(sp)));
+        float parting = 1.0 - smoothstep(0.0, 0.06, abs(fract(sp * 3.0) - 0.5) - 0.42);
+        alb = mix(alb, pHigh, (0.45 * bed + 0.15 * parting) * u_terF9.y);
+      }
       // gentle upper slopes carry the landscape's high colour (grass on Highlands, ice on Alpine, bright sand on Dunes)
       if (u_terC9.w <= 0.0) alb = mix(alb, pHigh * 1.15, (1.0 - smoothstep(0.4, 1.6, abs(slope))) * fy * 0.55);
       alb = mix(alb, pMid * 0.6, smoothstep(1.5, 4.0, abs(slope)) * 0.6); // cliff faces darker
+      // v9.7 erosion: gullies cut down steep faces (the runnel noise, darker in its troughs) and lighter talus aprons of
+      // finer debris at the feet of steep slopes
+      alb *= 1.0 - 0.35 * smoothstep(0.42, 0.22, run) * smoothstep(0.5, 2.0, abs(slope)) * u_terF9.z;
+      alb = mix(alb, pLow * 1.1, (1.0 - smoothstep(0.0, 0.3, fy)) * smoothstep(0.8, 2.5, abs(slope)) * 0.4 * u_terF9.z);
       vec3 rc = alb * (u_sunA9.rgb * lit * (0.6 + 0.4 * fy) + amb * 0.65);
       if (u_terD9.y > 0.0) {
         // permanent snow above an elevation (a share of the landscape's height) that wanders along the range, runs
@@ -354,7 +365,13 @@ float groundH7(vec2 q) { float c = abs(n2(q * 3.0, 3.0) * 0.8 + n2(q * 9.0, 9.0)
 // lunar: craters at two scales (bowls with raised rims) on smooth regolith
 float crater9(vec2 q, float p) { float r; vec2 v = vor9(q * p, p, r); float rad = 0.18 + 0.3 * r; float d = v.x / rad; return r > 0.35 ? 0.12 * smoothstep(1.4, 1.0, d) * smoothstep(0.7, 1.0, d) - 0.16 * smoothstep(1.0, 0.0, d) : 0.0; }
 float groundH8(vec2 q) { return 0.45 + 0.08 * n2(q * 8.0, 8.0) + crater9(q, 9.0) + 0.5 * crater9(q + 0.37, 27.0); }
+// v9.7 erosion on the valley floor: a branching drainage pattern (a warped noise contour) cut into the ground
+float chan9(vec2 q) {
+  vec2 w = vec2(n2(q * 6.0, 6.0), n2(q * 6.0 + 7.0, 6.0)) * 0.6;
+  return smoothstep(0.035, 0.0, abs(n2(q * 3.0 + w, 3.0) - 0.5)) + 0.5 * smoothstep(0.025, 0.0, abs(n2(q * 7.0 + w * 2.0, 7.0) - 0.5));
+}
 float groundH(vec2 q) {
+  if (u_kind == 0 || u_kind == 1 || u_kind == 5 || u_kind == 6) return (u_kind == 0 ? groundH0(q) : u_kind == 1 ? groundH1(q) : u_kind == 5 ? groundH5(q) : groundH6(q)) - 0.07 * chan9(q);
   if (u_kind == 2) return groundH2(q) + 0.012 * sin(q.y * 1800.0 + n2(q * 64.0, 64.0) * 6.0); // wind ripples on the sand
   if (u_kind >= 4) return u_kind == 4 ? groundH4(q) : u_kind == 5 ? groundH5(q) : u_kind == 6 ? groundH6(q) : u_kind == 7 ? groundH7(q) : groundH8(q);
   return u_kind == 1 ? groundH1(q) : u_kind == 3 ? groundH3(q) : groundH0(q);
@@ -367,6 +384,15 @@ float groundH(vec2 q) {
 // cycle notes)
 const float RIDGE9_OFF[36] = float[36](0.52, 0.16, 0.22, 0.8,  0.01, 0.29, 0.66, 0.06,  0.73, 0.58, 0.24, 0.69,  0.74, 0.12, 0.14, 0.44,
   0.16, 0.62, 0.76, 0.62,  0.79, 0.93, 0.98, 0.94,  0.76, 0.96, 0.01, 0.24,  0.83, 0.24, 0.96, 0.08,  0.62, 0.18, 0.0, 0.23); // v9.6 rows: rk2.py
+float ridgeK(float x, int k);
+// v9.7 geometry: foothills and talus aprons, the profile never falls below 90% of its own local average, so slopes
+// spread at their feet like weathered ground (not for dunes and mesas, whose feet are already shaped)
+float ridgeA(float x, int k) {
+  float h = ridgeK(x, k);
+  if (u_kind == 2 || u_kind == 3) return h;
+  float b = (ridgeK(fract(x + 0.012), k) + ridgeK(fract(x - 0.012 + 1.0), k) + ridgeK(fract(x + 0.03), k) + ridgeK(fract(x - 0.03 + 1.0), k)) * 0.25;
+  return max(h, b * 0.9);
+}
 float ridgeK(float x, int k) {
   float seed = float(k) * 23.0 + 3.0;
   x = fract(x + RIDGE9_OFF[u_kind * 4 + k]);
@@ -458,7 +484,7 @@ void main() {
     const vec4 sc = vec4(0.42, 0.6, 0.8, 1.0);
     float dx = 0.5 / u_size.x;
     vec4 hA, hB, hC;
-    for (int k = 0; k < 4; k++) { hA[k] = ridgeK(st.x, k); hB[k] = ridgeK(fract(st.x + dx * 96.0), k); hC[k] = ridgeK(fract(st.x - dx * 96.0 + 1.0), k); }
+    for (int k = 0; k < 4; k++) { hA[k] = ridgeA(st.x, k); hB[k] = ridgeA(fract(st.x + dx * 96.0), k); hC[k] = ridgeA(fract(st.x - dx * 96.0 + 1.0), k); }
     o = st.y < 0.5 ? clamp(hA * sc, 0.0, 1.0) : clamp(0.5 + (hB - hC) * sc / (dx * 192.0) / 64.0, 0.0, 1.0);
   } else {
     float e = 1.0 / u_size.x;
@@ -490,24 +516,26 @@ export interface Landscape {
   air: [number, number, number]; airAmt: number;
   /** v9.6: lava glow (volcanic), vacuum (lunar: near-black sky, no haze) */
   lava?: number; vacuum?: number;
+  /** v9.7: strata contrast (0..1) and erosion (gullies, talus) amount (0..1) */
+  strataK?: number; erosion?: number;
 }
 export const LANDSCAPES: Landscape[] = [
   // rolling hills, exposed rock, broad valleys; earthy brown, muted green, grey; soft blue-grey mist
-  { id: 'highlands', name: 'Highlands', low: [0.10, 0.085, 0.06], mid: [0.13, 0.125, 0.12], high: [0.07, 0.09, 0.05], slope: 3, snowLine: 9, strata: 0, height: 1.0, snowCap: 0, fracture: 0.35, haze: 1.1, air: [0.62, 0.68, 0.75], airAmt: 0.55 },
+  { id: 'highlands', name: 'Highlands', low: [0.10, 0.085, 0.06], mid: [0.13, 0.125, 0.12], high: [0.07, 0.09, 0.05], slope: 3, snowLine: 9, strata: 0, height: 1.0, snowCap: 0, fracture: 0.35, haze: 1.1, air: [0.62, 0.68, 0.75], airAmt: 0.55, strataK: 0, erosion: 0.5 },
   // steep slopes, sharp ridges, permanent snow high up; slate grey, white, cool blue; thin clear cold air
-  { id: 'alpine', name: 'Alpine', low: [0.085, 0.1, 0.125], mid: [0.14, 0.155, 0.18], high: [0.12, 0.15, 0.2], slope: 3.6, snowLine: 0.7, strata: 0, height: 0.95, snowCap: 0.42, fracture: 0.6, haze: 0.6, air: [0.6, 0.72, 0.92], airAmt: 0.65 },
+  { id: 'alpine', name: 'Alpine', low: [0.085, 0.1, 0.125], mid: [0.14, 0.155, 0.18], high: [0.12, 0.15, 0.2], slope: 3.6, snowLine: 0.7, strata: 3, height: 0.95, snowCap: 0.42, fracture: 0.6, haze: 0.6, air: [0.6, 0.72, 0.92], airAmt: 0.65, strataK: 0.3, erosion: 0.8 },
   // wind-shaped sand, sweeping asymmetric crests, ripples; gold, ochre, warm brown; golden dust haze
-  { id: 'dunes', name: 'Dunes', low: [0.3, 0.2, 0.09], mid: [0.36, 0.25, 0.11], high: [0.4, 0.3, 0.14], slope: 2.4, snowLine: 9, strata: 0, height: 0.7, snowCap: 0, fracture: 0.05, haze: 1.3, air: [0.95, 0.76, 0.45], airAmt: 0.6 },
+  { id: 'dunes', name: 'Dunes', low: [0.3, 0.2, 0.09], mid: [0.36, 0.25, 0.11], high: [0.4, 0.3, 0.14], slope: 2.4, snowLine: 9, strata: 0, height: 0.7, snowCap: 0, fracture: 0.05, haze: 1.3, air: [0.95, 0.76, 0.45], airAmt: 0.6, strataK: 0, erosion: 0 },
   // flat plateaus, abrupt faces, layered sandstone; terracotta, rust, burnt orange; rust-coloured dust
-  { id: 'mesas', name: 'Mesas', low: [0.26, 0.11, 0.055], mid: [0.2, 0.085, 0.045], high: [0.32, 0.16, 0.07], slope: 3, snowLine: 9, strata: 6, height: 1.0, snowCap: 0, fracture: 0.3, haze: 1.0, air: [0.95, 0.6, 0.4], airAmt: 0.5 },
+  { id: 'mesas', name: 'Mesas', low: [0.26, 0.11, 0.055], mid: [0.2, 0.085, 0.045], high: [0.32, 0.16, 0.07], slope: 3, snowLine: 9, strata: 6, height: 1.0, snowCap: 0, fracture: 0.3, haze: 1.0, air: [0.95, 0.6, 0.4], airAmt: 0.5, strataK: 1, erosion: 0.6 },
   // v9.6 (owner's roadmap): basalt formations, fractured ground, cooled and glowing lava flows; smoky air
-  { id: 'volcanic', name: 'Volcanic', low: [0.025, 0.023, 0.022], mid: [0.05, 0.046, 0.043], high: [0.09, 0.05, 0.035], slope: 3.4, snowLine: 9, strata: 0, height: 1.0, snowCap: 0, fracture: 0.55, haze: 1.2, air: [0.72, 0.6, 0.54], airAmt: 0.28, lava: 1, vacuum: 0 },
+  { id: 'volcanic', name: 'Volcanic', low: [0.025, 0.023, 0.022], mid: [0.05, 0.046, 0.043], high: [0.09, 0.05, 0.035], slope: 3.4, snowLine: 9, strata: 4, height: 1.0, snowCap: 0, fracture: 0.55, haze: 1.2, air: [0.72, 0.6, 0.54], airAmt: 0.28, lava: 1, vacuum: 0, strataK: 0.35, erosion: 0.4 },
   // frozen soil in frost polygons, exposed stone, snow patches, sparse low growth; cold pale air
-  { id: 'tundra', name: 'Tundra', low: [0.07, 0.062, 0.05], mid: [0.095, 0.092, 0.088], high: [0.075, 0.085, 0.06], slope: 2.0, snowLine: 0.53, strata: 0, height: 0.6, snowCap: 0.35, fracture: 0.3, haze: 1.0, air: [0.7, 0.78, 0.92], airAmt: 0.55, lava: 0, vacuum: 0 },
+  { id: 'tundra', name: 'Tundra', low: [0.07, 0.062, 0.05], mid: [0.095, 0.092, 0.088], high: [0.075, 0.085, 0.06], slope: 2.0, snowLine: 0.53, strata: 0, height: 0.6, snowCap: 0.35, fracture: 0.3, haze: 1.0, air: [0.7, 0.78, 0.92], airAmt: 0.55, lava: 0, vacuum: 0, strataK: 0, erosion: 0.3 },
   // open plains, gentle slopes, wind-swept grass; soft blue air
-  { id: 'grasslands', name: 'Grasslands', low: [0.06, 0.08, 0.03], mid: [0.1, 0.105, 0.05], high: [0.09, 0.11, 0.04], slope: 2.2, snowLine: 9, strata: 0, height: 0.6, snowCap: 0, fracture: 0.15, haze: 0.9, air: [0.65, 0.72, 0.85], airAmt: 0.45, lava: 0, vacuum: 0 },
+  { id: 'grasslands', name: 'Grasslands', low: [0.06, 0.08, 0.03], mid: [0.1, 0.105, 0.05], high: [0.09, 0.11, 0.04], slope: 2.2, snowLine: 9, strata: 0, height: 0.6, snowCap: 0, fracture: 0.15, haze: 0.9, air: [0.65, 0.72, 0.85], airAmt: 0.45, lava: 0, vacuum: 0, strataK: 0, erosion: 0.2 },
   // deep gorges, stratified cliffs, eroded rock; warm dusty air
-  { id: 'canyons', name: 'Canyons', low: [0.22, 0.13, 0.07], mid: [0.24, 0.1, 0.05], high: [0.3, 0.2, 0.12], slope: 3.2, snowLine: 9, strata: 8, height: 1.0, snowCap: 0, fracture: 0.3, haze: 1.0, air: [0.95, 0.65, 0.45], airAmt: 0.45, lava: 0, vacuum: 0 },
+  { id: 'canyons', name: 'Canyons', low: [0.22, 0.13, 0.07], mid: [0.24, 0.1, 0.05], high: [0.3, 0.2, 0.12], slope: 3.2, snowLine: 9, strata: 8, height: 1.0, snowCap: 0, fracture: 0.3, haze: 1.0, air: [0.95, 0.65, 0.45], airAmt: 0.45, lava: 0, vacuum: 0, strataK: 1, erosion: 0.8 },
   // impact craters, grey regolith, scattered rocks, a barren horizon under a black sky
-  { id: 'lunar', name: 'Lunar', low: [0.2, 0.195, 0.19], mid: [0.26, 0.255, 0.25], high: [0.3, 0.3, 0.3], slope: 3.0, snowLine: 9, strata: 0, height: 0.7, snowCap: 0, fracture: 0.2, haze: 0.08, air: [0.5, 0.5, 0.5], airAmt: 0, lava: 0, vacuum: 1 },
+  { id: 'lunar', name: 'Lunar', low: [0.2, 0.195, 0.19], mid: [0.26, 0.255, 0.25], high: [0.3, 0.3, 0.3], slope: 3.0, snowLine: 9, strata: 0, height: 0.7, snowCap: 0, fracture: 0.2, haze: 0.08, air: [0.5, 0.5, 0.5], airAmt: 0, lava: 0, vacuum: 1, strataK: 0, erosion: 0 },
 ];

@@ -419,3 +419,22 @@ artifacts/v9/cost-v94.json (exp.1), cost-v94e2.json (exp.2).
 - P26b: Highlands, Dunes and Mesas draw exactly as in 9.5 (9.5 build vs 9.6 build, all v9 parts on); Alpine changes
   because haze now scales the ridges' atmospheric perspective (its thin air keeps far ridges crisper).
 - P26c: each new landscape costs within 4 points of Highlands on EMU (same shader paths; lava and craters are baked).
+
+## 9.7 Terrain geometry, erosion patterns and geological stratification (Dec 26)
+
+### What changed (all scenery; the simulation is untouched, nothing erodes over time)
+- Strata: bedding planes on ridge faces are gently folded and broken by the rock noise, with thin partings between beds;
+  contrast set per landscape (strong in Mesas and Canyons, faint in Alpine gneiss and Volcanic flows). Terraced beds on the
+  valley floor follow the same contrast.
+- Erosion on ridge faces: gullies cut down steep slopes (darker troughs in the runnel noise) and lighter talus aprons at
+  the feet of steep faces. Amount per landscape (none for Dunes and Lunar).
+- Geometry: foothills and aprons baked into the ridge profile, so a slope never falls below 90% of its local average and
+  spreads at its foot (not Dunes or Mesas, whose feet are already shaped).
+- Valley floor: a branching drainage pattern cut into Highlands, Alpine, Tundra and Grasslands ground.
+- Technique credits: domain-warped noise contours after Inigo Quilez's articles on warping and fbm; own code.
+
+### Predictions
+- P27a: all v9 off = v8 (24/24).
+- P27b: cost within 3 points of 9.6 on every scene (the new terms are a few ALU ops in shaders that already run; the apron
+  bake runs once per landscape change).
+- P27c: Dunes and Lunar draw exactly as in 9.6 except for floor-strata contrast (both have no erosion and no strata).
