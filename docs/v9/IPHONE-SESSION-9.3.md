@@ -1,8 +1,8 @@
 # MORPH v9.3 phone session (replaces the 9.2 session), iPhone 16e, about 20 minutes
 
 Address: https://error404aaron.github.io/morph/v9/
-Version check: open the page, tap Menu (the ⋯ button, top right) and look at the last line under Run. It must start with
-v9.3.0-exp.3. If it shows an older version, tap Update to latest build (or close and reopen the page) until it does.
+Version check: open the page, tap Menu (the ⋯ button, top right) and scroll to the bottom: the version line just above
+Update to latest build must start with v9.3.0-exp.3. If it shows an older version, tap Update to latest build (or close and reopen the page) until it does.
 Charger: either. Phone cool. Screen on.
 
 1. Look at the four landscapes (about 3 minutes; results are OWNER-observed)
