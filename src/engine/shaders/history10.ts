@@ -19,11 +19,10 @@ vec3 hist10(vec3 P, float rad, out float w) {
   vec2 lim = u_histSub10.xy - u_histSub10.zw;
   vec2 uv = min(s * u_histSub10.xy, lim);
   vec3 h = textureLod(u_hist10, uv, 0.0).rgb;
-  if (rad > 0.6) {
-    // a rough surface gathers light from around the hit: four more reads on a small ring
+  if (rad > 1.5) {
+    // a rough surface gathers light from around the hit: two more reads beside it
     vec2 r = u_histSub10.zw * min(rad, 14.0);
-    h = (h * 2.0 + textureLod(u_hist10, clamp(uv + r * vec2(0.9, 0.4), vec2(0.0), lim), 0.0).rgb + textureLod(u_hist10, clamp(uv + r * vec2(-0.4, 0.9), vec2(0.0), lim), 0.0).rgb
-       + textureLod(u_hist10, clamp(uv + r * vec2(-0.9, -0.4), vec2(0.0), lim), 0.0).rgb + textureLod(u_hist10, clamp(uv + r * vec2(0.4, -0.9), vec2(0.0), lim), 0.0).rgb) / 6.0;
+    h = (h + textureLod(u_hist10, clamp(uv + r * vec2(0.6, 0.3), vec2(0.0), lim), 0.0).rgb + textureLod(u_hist10, clamp(uv - r * vec2(0.6, 0.3), vec2(0.0), lim), 0.0).rgb) / 3.0;
   }
   return min(h, vec3(12.0));
 }
@@ -40,10 +39,11 @@ vec4 reflect10(vec2 g, float h, vec3 R, float rough, float near) {
   if (d.z <= 0.02 && top <= 0.0) return vec4(0.0);
   float hl = length(d.xy);
   float T = min(top / max(d.z, 0.05), 11.0 / max(hl, 1e-3)); // leaves the tallest matter, or 11 cells away
-  if (hl * T < 0.3) return vec4(0.0); // straight up: nothing beside the ray to mirror
+  if (hl * T < max(0.3, near * 0.5)) return vec4(0.0); // almost straight up: nothing beside the ray to mirror
   // one coarse read says whether any matter stands along the ray (large bare areas stop here)
-  if (textureLod(u_field, (g + d.xy * T * 0.5) / u_grid, 3.0).r + textureLod(u_field, g / u_grid, 2.0).r < 0.004) return vec4(0.0);
-  const int N = 12;
+  if (textureLod(u_field, (g + d.xy * T * 0.5) / u_grid, 2.0).r < 0.003) return vec4(0.0);
+  // as many steps as the ray's way over the plate needs (a view from above looks almost straight back up: a cell or two)
+  int N = int(clamp(ceil(hl * T * 2.2), 3.0, 12.0));
   float dt = T / float(N), t = dt * 0.5, tp = 0.0;
   for (int i = 0; i < N; i++) {
     vec3 q = vec3(g, h + 0.02) + d * t;
@@ -51,7 +51,7 @@ vec4 reflect10(vec2 g, float h, vec3 R, float rough, float near) {
     if (dh > 0.0) {
       // hit between tp and t: two halvings, then read the picture there
       float a = tp, b = t;
-      for (int k = 0; k < 3; k++) { float m = 0.5 * (a + b); vec3 qm = vec3(g, h + 0.02) + d * m; if (hgt10(qm.xy) > qm.z) b = m; else a = m; }
+      for (int k = 0; k < 2; k++) { float m = 0.5 * (a + b); vec3 qm = vec3(g, h + 0.02) + d * m; if (hgt10(qm.xy) > qm.z) b = m; else a = m; }
       vec3 H = vec3(g, h) + d * b;
       // the picture shows matter from above, so its side walls are a thin dark rim in it: read a little further in, where the
       // same body shows its colour (more so the lower the ray struck)

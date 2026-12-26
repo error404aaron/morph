@@ -21,12 +21,6 @@ in vec2 v_uv;
 out vec4 o;
 const float TOP = 7.5;    // the air layer's height over the plate, in cells
 float hgt(vec2 g) { return textureLod(u_cacheA, (g - u_cacheRect.xy) / (u_cacheRect.zw - u_cacheRect.xy), 0.0).r; }
-float h31(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
-float n3(vec3 p) {
-  vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(mix(h31(i), h31(i + vec3(1, 0, 0)), f.x), mix(h31(i + vec3(0, 1, 0)), h31(i + vec3(1, 1, 0)), f.x), f.y),
-             mix(mix(h31(i + vec3(0, 0, 1)), h31(i + vec3(1, 0, 1)), f.x), mix(h31(i + vec3(0, 1, 1)), h31(i + vec3(1, 1, 1)), f.x), f.y), f.z);
-}
 void main() {
   vec4 a = u_inv * vec4(v_uv * 2.0 - 1.0, 1.0, 1.0);
   vec3 d = normalize(a.xyz / a.w - u_eye);
@@ -43,7 +37,7 @@ void main() {
   // forward-leaning scattering (Henyey and Greenstein 1941), plus an even part
   float mu = dot(d, u_lightDir), G = 0.55;
   float ph = 0.45 + 0.55 * (1.0 - G * G) / pow(1.0 + G * G - 2.0 * G * mu, 1.5);
-  const int N = 10;
+  const int N = 6;
   float dt = (t1 - t0) / float(N);
   float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   vec3 S = vec3(0.0); float T = 1.0;
@@ -52,9 +46,9 @@ void main() {
     vec2 g = vec2(P.x, -P.y);
     if (P.z < hgt(g)) break;
     float edge = smoothstep(0.0, 8.0, min(min(g.x, u_grid.x - g.x), min(g.y, u_grid.y - g.y)) + 6.0);
-    float dens = exp(-P.z * 0.28) * (0.8 + 0.4 * n3(vec3(g * 0.11 - vec2(u_time * 0.12, 0.0), P.z * 0.2 + u_time * 0.05))) * edge * 0.004 * u_amt;
+    float dens = exp(-P.z * 0.28) * (1.0 + 0.2 * sin(g.x * 0.21 + g.y * 0.13 - u_time * 0.15) * sin(g.y * 0.17 - g.x * 0.09 + 1.3)) * edge * 0.004 * u_amt;
     float vis = 1.0;
-    for (int k = 0; k < 4; k++) { float s = 0.5 + float(k) * float(k + 1) * 0.55; vec3 q = vec3(g, P.z) + L * s; vis = min(vis, 1.0 - smoothstep(-0.1, 0.5, hgt(q.xy) - q.z)); }
+    for (int k = 0; k < 3; k++) { float s = 0.6 + float(k) * float(k + 1) * 0.8; vec3 q = vec3(g, P.z) + L * s; vis = min(vis, 1.0 - smoothstep(-0.1, 0.5, hgt(q.xy) - q.z)); }
     float heat = textureLod(u_field, g / u_grid, 3.5).b;
     vec3 c = u_lightCol * vis * vis * ph * 1.9 + u_skyAmb * 0.2 + vec3(1.0, 0.36, 0.09) * heat * heat * 5.0 * exp(-P.z * 0.2);
     float k1 = dens * dt;

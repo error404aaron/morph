@@ -86,11 +86,7 @@ vec4 g_fl = vec4(0.0); // energy, thermal front, heal, melt
 #ifdef V8_BOUNCE
 uniform sampler2D u_bounce8;
 #endif
-#ifdef V10_PBR
-#define POLISH10 mix(0.035, 0.06, smg)
-#else
 #define POLISH10 0.04
-#endif
 #if defined(V10) && defined(CACHE)
 ${HISTORY10}
 #endif
@@ -126,10 +122,6 @@ vec3 plateColor(vec2 g, vec3 V, float sh, float ao) {
 #else
   float br = vnoise(vec2(g.x * 0.35, g.y * 9.0)) * 0.6 + vnoise(vec2(g.x * 1.7, g.y * 31.0)) * 0.4;
   float rough = clamp(u_plate.z + (br - 0.5) * 0.1, 0.05, 1.0);
-#ifdef V10_PBR
-  // 10.1: handling marks: broad, very faint smudges make the lacquer's polish uneven, as on any real polished plate
-  float smg = vnoise(g * 0.11 + 5.0) * 0.65 + vnoise(g * vec2(0.42, 0.3) + 21.0) * 0.35;
-#endif
 
   vec3 alb = vec3(u_plate.x) * (0.92 + br * 0.16);
   vec3 col = pbr(vec3(0.0, 0.0, 1.0), V, alb, u_plate.y, rough, sh, ao) * u_plate.w;
@@ -144,8 +136,8 @@ vec3 plateColor(vec2 g, vec3 V, float sh, float ao) {
 #endif
 #ifdef V10_REFR
   // 10.6: a stone's shadow is not grey. Light that went through it lands coloured, gathered by the facets into bright lines
-  if (u_fx10a.w > 0.0 && sh < 0.98) {
-    vec2 l2 = vec2(u_lightDir.x, -u_lightDir.y) / u_lightDir.z;
+  vec2 l2 = vec2(u_lightDir.x, -u_lightDir.y) / u_lightDir.z;
+  if (u_fx10a.w > 0.0 && sh < 0.98 && textureLod(u_cls, (g + l2 * 1.6) / u_grid, 2.0).g > 0.004) { // one read of a small mip: is any stone near?
     float wc = 0.0; vec3 cc = vec3(0.0);
     for (int k = 0; k < 3; k++) {
       vec2 q = g + l2 * (0.7 + 0.95 * float(k)); // toward the light, at rising heights
@@ -293,7 +285,7 @@ vec3 shadeMetalV5(vec2 g, vec3 N, vec3 V, vec3 alb, float metal, float rough, fl
 #ifdef V10_PBR
   // 10.1: raised edges are rubbed smooth and bright; flats keep their brushed grain and a little oxide
   float wear = smoothstep(0.08, 0.4, 1.0 - N.z) * wWall;
-  rgh = clamp(rgh - 0.1 * wear + 0.06 * (1.0 - wear) * wWall * vnoise(g * 0.35 + 9.0), 0.04, 1.0);
+  rgh = clamp(rgh - 0.1 * wear + 0.06 * (1.0 - wear) * (wWall > 0.0 ? wWall * vnoise(g * 0.35 + 9.0) : 0.0), 0.04, 1.0);
   a = alb * mix(1.0, mix(0.8 + 0.2 * pv, 1.0, wear), wWall);
 #endif
   // temper colours where metal heats, before it glows

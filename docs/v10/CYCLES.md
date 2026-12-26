@@ -20,6 +20,7 @@ Cost = change in frame time against the same build with all v10 parts off, same 
 | P10.7 | Steady reflections: under +2%. Smooth edges: +3 to +6%. Edge step contrast down by a third or more; glint count unchanged | v10-cost, edge measure, glint count |
 | P10.8 | Wide colour: under +1%; colours inside sRGB move by no more than 1/255 with widening at 0 | v10-cost, unit test |
 | P10.9 | All on: +20 to +40%; with the shed list fully applied: under +8% | v10-cost |
+| P10.9b (added 16:10, before the run) | Cold first load in WebKit on one machine: v10 with every part off at least 25% faster than v9.9.0-exp.2 (one shader set instead of two); all v10 parts on within 15% of exp.2 | v9-webkit-cold |
 | Risk I expect to be wrong about | 10.3: the emulator charges fetches differently from a phone, so its share there may be half or double | phone session |
 
 ## Found by looking (Dec 26, all fixed before any release was archived)
