@@ -1,0 +1,200 @@
+{
+ "fx8": 0,
+ "note": "SwiftShader. Same frozen frame (seed 1, 300 ticks, paused, time fixed, particles off, v7 path) rendered by the reference and candidate builds; FNV-1a hashes of the 8-bit presented frame and of both surface-cache targets.",
+ "reference": "/tmp/dist-base",
+ "candidate": "/tmp/dist-q9",
+ "rows": [
+  {
+   "exp": "crystal-garden",
+   "quality": "Low",
+   "buffer": "390x844",
+   "imageSame": true,
+   "cacheSame": true,
+   "channels": 1316640
+  },
+  {
+   "exp": "crystal-garden",
+   "quality": "Medium",
+   "buffer": "624x1350",
+   "imageSame": true,
+   "cacheSame": true,
+   "channels": 3369600
+  },
+  {
+   "exp": "crystal-garden",
+   "quality": "High",
+   "buffer": "780x1688",
+   "imageSame": true,
+   "cacheSame": true,
+   "channels": 5266560
+  },
+  {
+   "exp": "crystal-garden",
+   "quality": "Ultra",
+   "buffer": "780x1688",
+   "imageSame": true,
+   "cacheSame": true,
+   "channels": 5266560
+  },
+  {
+   "exp": "healing-bridge",
+   "quality": "Low",
+   "buffer": "390x844",
+   "imageSame": true,
+   "cacheSame": true,
+   "channels": 1316640
+  },
+  {
+   "exp": "healing-bridge",
+   "quality": "Medium",
+   "buffer": "624x1350",
+   "imageSame": true,
+   "cacheSame": true,
+   "channels": 3369600
+  },
+  {
+   "exp": "healing-bridge",
+   "quality": "High",
+   "buffer": "780x1688",
+   "imageSame": true,
+   "cacheSame": true,
+   "channels": 5266560
+  },
+  {
+   "exp": "healing-bridge",
+   "quality": "Ultra",
+   "buffer": "780x1688",
+   "imageSame": true,
+   "cacheSame": true,
+   "channels": 5266560
+  },
+  {
+   "exp": "fire-lattice",
+   "quality": "Low",
+   "buffer": "390x844",
+   "imageSame": true,
+   "cacheSame": true,
+   "channels": 1316640
+  },
+  {
+   "exp": "fire-lattice",
+   "quality": "Medium",
+   "buffer": "624x1350",
+   "imageSame": true,
+   "cacheSame": true,
+   "channels": 3369600
+  },
+  {
+   "exp": "fire-lattice",
+   "quality": "High",
+   "buffer": "780x1688",
+   "imageSame": true,
+   "cacheSame": true,
+   "channels": 5266560
+  },
+  {
+   "exp": "fire-lattice",
+   "quality": "Ultra",
+   "buffer": "780x1688",
+   "imageSame": true,
+   "cacheSame": true,
+   "channels": 5266560
+  },
+  {
+   "exp": "replicator-soup",
+   "quality": "Low",
+   "buffer": "390x844",
+   "imageSame": true,
+   "cacheSame": true,
+   "channels": 1316640
+  },
+  {
+   "exp": "replicator-soup",
+   "quality": "Medium",
+   "buffer": "624x1350",
+   "imageSame": true,
+   "cacheSame": true,
+   "channels": 3369600
+  },
+  {
+   "exp": "replicator-soup",
+   "quality": "High",
+   "buffer": "780x1688",
+   "imageSame": true,
+   "cacheSame": true,
+   "channels": 5266560
+  },
+  {
+   "exp": "replicator-soup",
+   "quality": "Ultra",
+   "buffer": "780x1688",
+   "imageSame": true,
+   "cacheSame": true,
+   "channels": 5266560
+  },
+  {
+   "exp": "avalanche",
+   "quality": "Low",
+   "buffer": "390x844",
+   "imageSame": true,
+   "cacheSame": true,
+   "channels": 1316640
+  },
+  {
+   "exp": "avalanche",
+   "quality": "Medium",
+   "buffer": "624x1350",
+   "imageSame": true,
+   "cacheSame": true,
+   "channels": 3369600
+  },
+  {
+   "exp": "avalanche",
+   "quality": "High",
+   "buffer": "780x1688",
+   "imageSame": true,
+   "cacheSame": true,
+   "channels": 5266560
+  },
+  {
+   "exp": "avalanche",
+   "quality": "Ultra",
+   "buffer": "780x1688",
+   "imageSame": true,
+   "cacheSame": true,
+   "channels": 5266560
+  },
+  {
+   "exp": "selection-pressure",
+   "quality": "Low",
+   "buffer": "390x844",
+   "imageSame": true,
+   "cacheSame": true,
+   "channels": 1316640
+  },
+  {
+   "exp": "selection-pressure",
+   "quality": "Medium",
+   "buffer": "624x1350",
+   "imageSame": true,
+   "cacheSame": true,
+   "channels": 3369600
+  },
+  {
+   "exp": "selection-pressure",
+   "quality": "High",
+   "buffer": "780x1688",
+   "imageSame": true,
+   "cacheSame": true,
+   "channels": 5266560
+  },
+  {
+   "exp": "selection-pressure",
+   "quality": "Ultra",
+   "buffer": "780x1688",
+   "imageSame": true,
+   "cacheSame": true,
+   "channels": 5266560
+  }
+ ]
+}

@@ -550,3 +550,37 @@ artifacts/v9/cost-v94.json (exp.1), cost-v94e2.json (exp.2).
 - P29b: vegetation before the backdrop saves at least 1 point with vegetation on (EMU, inside one run).
 - P29c: the sky skip saves at least 2 points with clouds on (EMU, inside one run).
 - P29d: 9.9 all on (shadows and detail on) costs no more than 9.5 all on did (+18 to +20 points over v8).
+
+### Cost (EMU, 9 interleaved rounds, Highlands, % over v8; artifacts/v9/cost-v99.json)
+| scene | 9.9 all on (1947) | plants after backdrop | no sky skip | both put back (9.8 order) | 9.5 settings (411) |
+|---|---|---|---|---|---|
+| Crystal Garden | +17% | +16% | +18% | +17% | +10% |
+| Healing Bridge | +19% | +22% | +19% | +22% | +15% |
+| Selection Pressure | +12% | +6% | +13% | +11% | +6% |
+
+### Results (EMU unless marked)
+- P29a held: all v9 off = v8, 24/24 (artifacts/v9/xbuild-v99-fx0.json).
+- P29b missed on EMU: plants before the backdrop show no consistent saving (-6 to +3 points between scenes). SwiftShader
+  is a software rasterizer, so whether depth rejection before shading pays here says little about the iPhone's GPU
+  (THEORY: tile GPUs reject hidden pixels before shading, so the saving, if any, shows on the device).
+- P29c missed: the sky skip saves 0 to 1 point (mean under 1), not 2. The horizon strip the land covers is small in
+  this frame (most covered pixels were already outside the analytic band).
+- P29d held: 9.9 with every v9 part on (+12 to +19, mean +16) costs less than 9.5 all on did (+18 to +20, mean +19),
+  although it adds five landscapes, erosion, shadows and distance detail. Measured across runs, each against v8.
+- Picture: 9.9 vs 9.8 at all parts on, four landscapes, both views: identical but one channel by one level (checked
+  with a warm-up first, see the harness finding above).
+- Checks (full set): menu 11/11, touch 7/7, sky 5/5, weather 4/4, bench 4/4 (1947), upgrade from 9.3 exp.3 4/4,
+  coexistence with /morph/ and offline 14/14, Chromium 31/31, unit 69/69, WebKit 15/15 once its first-load wait is
+  raised (13/15 with the usual 15 s wait: the first two checks time out).
+- Frames: 9 landscapes x 2 views x 3 scenes, all 54 opened (MORPH/v9/proto-9.9); nothing missing or broken.
+- WebKit first load (EMU, WebKitGTK on a software renderer, cold shader cache): 9.3 9 s, 9.5 9 s, 9.6 13 to 16 s,
+  9.7 60 s, 9.8 55 s, 9.9 56 to 77 s; with the shader cache warm, 9.9 loads in 2 s. JavaScript-side compiles total under
+  5 s and the terrain bake draw itself takes 60 ms, so the time goes to the software renderer building shader code on
+  first use. 9.7's foothill bake (each ridge point worked out 60 times, all inlined) is the step that grew it. A
+  three-pass rewrite of that bake drew the same in Chromium but loaded slower still in WebKit (over 9 minutes cold), so
+  it was not kept (kept as a stash on the worktree, not committed).
+- Risk for the phone session (THEORY): first load on iPhone after an update may be slower than 9.5's because Safari
+  compiles the larger terrain shaders once; later loads use its shader cache. Measure on the device before deciding
+  whether to split the bake shader.
+- Finding (EMU): software-rendered WebKit builds shader code at first draw, so first-load time measures shader size;
+  clear the shader cache (XDG cache folder) before timing, or the numbers are not comparable.
