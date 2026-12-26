@@ -12,7 +12,7 @@
  */
 
 /** v9 effects (bit mask). 0 = the v8 image exactly: no v9 code is compiled in. */
-export const FX9 = { sky: 1, skyEnv: 2, skyGlow: 4, terrain: 8, ground: 16, rain: 32, snow: 64, veg: 128 } as const;
+export const FX9 = { sky: 1, skyEnv: 2, skyGlow: 4, terrain: 8, ground: 16, rain: 32, snow: 64, veg: 128, clouds: 256 } as const;
 
 /** Sky look: colours are linear HDR radiance in the same units as the scene (key light colour ~1). */
 export interface SkyLook {
@@ -43,6 +43,30 @@ export const SKY_LOOKS: SkyLook[] = [
 
 /** GLSL: the analytic sky (needs SKY9_UNIFORMS). d must be normalized, world space. */
 export const SKY9_FN = `
+#ifdef V9_CLOUDS
+// v9.5 cloud deck: fractal value noise (after Inigo Quilez's articles on noise and fbm; own code) on a plane above the
+// land, seen through d. Clouds crowd and thin toward the horizon and fade into its haze; the sun lights their edges,
+// thicker parts darken, and weather adds cover and darkens them. They drift with the wind slider.
+float h9c(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float vn9c(vec2 p) {
+  vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(h9c(i), h9c(i + vec2(1, 0)), u.x), mix(h9c(i + vec2(0, 1)), h9c(i + vec2(1, 1)), u.x), u.y);
+}
+vec3 clouds9(vec3 d, vec3 up) {
+  if (d.y <= 0.0 || u_cl9.y <= 0.0) return up;
+  vec2 p = d.xz / (d.y + 0.03) * 0.14 + vec2(u_cl9.x * 0.003 * (0.15 + u_cl9.w), u_cl9.x * 0.0008);
+  float f = 0.0, a = 0.5;
+  for (int i = 0; i < 5; i++) { f += a * vn9c(p); p = mat2(1.6, -1.2, 1.2, 1.6) * p; a *= 0.5; }
+  float th = 0.6 - u_cl9.y * 0.45; // cover 0.35 -> threshold 0.44 (fbm mean about 0.47)
+  float dens = smoothstep(th, th + 0.16, f) * smoothstep(0.0, 0.02, d.y);
+  float thick = smoothstep(th + 0.06, th + 0.35, f);
+  float mu = max(dot(d, u_sun9), 0.0);
+  vec3 lit = u_skyB9.rgb * 1.45 + u_sunA9.rgb * 0.04 * mu;
+  vec3 cc = mix(lit, u_skyB9.rgb * 0.5, thick * 0.8) * (1.0 - 0.45 * u_cl9.z);
+  cc = mix(cc, u_skyB9.rgb, exp(-d.y * 40.0) * 0.45);
+  return mix(up, cc, dens * (0.85 + 0.15 * u_cl9.z));
+}
+#endif
 vec3 sky9(vec3 d) {
   float y = d.y;
   float mu = dot(d, u_sun9);
@@ -59,6 +83,9 @@ vec3 sky9(vec3 d) {
   float yn = min(y, 0.0);
   vec3 grd = u_skyC9.rgb * (0.35 + 0.65 * max(u_sun9.y, 0.0)) * (0.7 + 0.3 * exp(yn * 2.5));
   vec3 dn = mix(u_skyB9.rgb * 0.8, grd, 1.0 - exp(yn * u_skyA9.w * 0.4));
+#ifdef V9_CLOUDS
+  up = clouds9(d, up);
+#endif
   return mix(dn, up, smoothstep(-0.01, 0.01, y));
 }
 `;
@@ -70,6 +97,7 @@ uniform vec4 u_skyB9;  // horizon rgb, aureole strength
 uniform vec4 u_skyC9;  // ground rgb, haze
 uniform vec4 u_sunA9;  // sun colour rgb, aureole asymmetry
 uniform vec4 u_fx9;    // strengths: sky, (reserved) x3
+uniform vec4 u_cl9;    // v9.5 clouds: time (s), coverage 0..1, storm darkening 0..1, wind 0..1
 `;
 
 /** Defines (and uniform declarations) for a v9 effect mask; '' when none are on. */
@@ -81,13 +109,20 @@ export function fx9Defines(fx: number): string {
 }
 
 /** Uniform values for a look and key light (call per program that declares SKY9_UNIFORMS). */
-export function skyUniforms(look: SkyLook, lightDir: readonly number[], lightCol: readonly number[]) {
+export function skyUniforms(look: SkyLook, lightDir: readonly number[], lightCol: readonly number[], storm = 0) {
+  // v9.5 weather-dependent light: rain or snow greys and darkens the sky, dims the sun on the land and thickens the
+  // haze (storm 0 = the look exactly, so the earlier images are unchanged with weather off)
+  const w = Math.min(1, Math.max(0, storm));
+  const lum = (c: readonly number[]) => c[0] * 0.3 + c[1] * 0.6 + c[2] * 0.1;
+  const grey = (c: readonly number[], k: number) => { const l = lum(c) * k; return [c[0] + (l - c[0]) * w * 0.85, c[1] + (l - c[1]) * w * 0.85, c[2] + (l - c[2]) * w * 0.85]; };
+  const z = grey(look.zenith, 1.6 - 0.9 * w), h = grey(look.horizon, 0.75), g = grey(look.ground, 0.8);
+  const sd = 1 - 0.6 * w;
   return {
     sun: new Float32Array(lightDir),
-    A: new Float32Array([...look.zenith, look.falloff]),
-    B: new Float32Array([...look.horizon, look.mie]),
-    C: new Float32Array([...look.ground, look.haze]),
-    S: new Float32Array([lightCol[0], lightCol[1], lightCol[2], look.mieG]),
+    A: new Float32Array([...z, look.falloff * (1 - 0.5 * w)]),
+    B: new Float32Array([...h, look.mie * (1 - 0.7 * w)]),
+    C: new Float32Array([...g, Math.min(1, look.haze + 0.6 * w)]),
+    S: new Float32Array([lightCol[0] * sd, lightCol[1] * sd, lightCol[2] * sd, look.mieG]),
   };
 }
 
