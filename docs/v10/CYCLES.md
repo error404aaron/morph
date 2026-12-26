@@ -133,6 +133,31 @@ P10.2 (+5 to +12%) not resolved, P10.4 (+4 to +10% on top) not resolved.
 (The cost runs used the build before the last two look changes: the air lost its unevenness, which makes it cheaper, and the
 mirror ray takes up to 60% more steps, which makes it dearer.)
 
+## Motion, edges and glints (EMU, scripts/v10-motion.mjs, Crystal Garden, zoom 2, middle of the picture)
+Flicker = what still differs between two frames of a gliding view after matching them; steps = steep brightness steps between
+neighbours; glints = small bright peaks.
+
+| | Flicker | Steps | Glints |
+|---|---|---|---|
+| v9 | 7.08 | 4415 | 435 |
+| v10 without 10.7 | 7.80 | 4354 | 341 |
+| + steady reflections | 5.48 (-30%) | 3812 | 286 |
+| + smooth edges, first version | 7.49 | 2721 (-38%) | **77** |
+| + smooth edges, fixed | 7.91 | 3268 (-25%) | 294 |
+| all, fixed | 5.75 (-19% against v9) | 3001 | 249 |
+
+**P10.7: missed on glints at first.** The first smooth edges (exp.1) wiped out three quarters of the glints, which the eye had not
+caught on the sheets and the count did. A pixel brighter than everything around it is now left alone (exp.2). Steps then fall by a
+quarter, not the predicted third. All of v10 still shows about 40% fewer small peaks than v9 in this window, most of them on the
+brass grains; the crystals' own flashes are compared side by side in frames/crystal-refraction-side-by-side.
+
+## Suites on v10.9 (EMU)
+v10.9.0-exp.1: menu 11/11, touch 7/7, sky 5/5, weather 4/4, benchmark 4/4, Chromium 31/31, WebKit 15/15, v10 app 12/12, v10 beside
+production and v9 9/9, unit 80/80. Chromium and WebKit needed their fixed waits stretched three times: a software-drawn v10 frame
+takes about a second here, and at the old waits 13 and 4 steps ran out of time. The weather check compares two still frames; it now
+does so with v10 off, because parts that read the last frame settle over a few frames (tested on its own: nothing visible moves
+after four frames). exp.2 changes one line of the composite; it was checked with the v10 app and site checks and the motion measure.
+
 ## Findings for the knowledge base (EMU unless marked)
 1. **A height-field world already owns a G-buffer.** Reflections, occlusion, shadows and refraction can march the cached heights in
    grid space, so none of them needs a depth texture or a full-screen pass. (Design, built and working.)
@@ -145,7 +170,8 @@ mirror ray takes up to 60% more steps, which makes it dearer.)
 6. **Uneven polish and uneven air read as dirt** on a large bare surface seen from above, even when each is realistic.
 7. **Dropping an unused shader set did not shorten a cold start** in WebKit: the time goes into the first set that draws.
 8. **Sums of single-part costs overstate the whole** (+95% against +42%), because each part carries the same fixed charge.
-9. **A noisy machine needs paired medians and a control:** the same build against itself read -2 to +1% by median but up to +16% by
+9. **Count what must not change.** An anti-aliasing filter took three quarters of the glints without looking wrong on a sheet.
+10. **A noisy machine needs paired medians and a control:** the same build against itself read -2 to +1% by median but up to +16% by
    fastest frame.
 
 ## For the phone session (nothing here has a phone figure)

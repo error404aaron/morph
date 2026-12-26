@@ -392,6 +392,9 @@ vec3 edge10(vec2 uv, vec3 c) {
   float m = dot(c, W); m = m / (m + 0.25);
   float lo = min(m, min(min(l.x, l.y), min(l.z, l.w))), hi = max(m, max(max(l.x, l.y), max(l.z, l.w)));
   if (hi - lo < max(0.045, hi * 0.13)) return c;
+  // a pixel brighter than everything around it is a glint, not a stair step: keep it whole (the crystals' accepted sparkle)
+  float hc = max(max(l.x, l.y), max(l.z, l.w));
+  if (m > hc * 1.04 + 0.004) return c;
   vec2 dir = vec2(-((l.x + l.y) - (l.z + l.w)), (l.x + l.z) - (l.y + l.w));
   float red = max((l.x + l.y + l.z + l.w) * 0.03, 0.008);
   dir = clamp(dir / (min(abs(dir.x), abs(dir.y)) + red), -6.0, 6.0) * px;

@@ -1,6 +1,6 @@
 {
   "engine": "chromium",
-  "date": "2026-12-26T09:03:04.881Z",
+  "date": "2026-12-26T18:19:06.837Z",
   "passed": 31,
   "total": 31,
   "meta": {
@@ -9,10 +9,10 @@
       "crystal-garden": {
         "fps": 4,
         "frameP95ms": 250,
-        "ticksPerSec": 15,
-        "msPerTick": 1.5,
-        "drawMs": 21.2,
-        "projected60HzFrameMs": 22.7,
+        "ticksPerSec": 36.3,
+        "msPerTick": 3.73,
+        "drawMs": 33.15,
+        "projected60HzFrameMs": 36.88,
         "quality": "Low",
         "buffer": [
           390,
@@ -22,10 +22,10 @@
       "healing-bridge": {
         "fps": 4,
         "frameP95ms": 250,
-        "ticksPerSec": 34.3,
-        "msPerTick": 0.87,
-        "drawMs": 14.2,
-        "projected60HzFrameMs": 15.07,
+        "ticksPerSec": 45.8,
+        "msPerTick": 2.67,
+        "drawMs": 30.01,
+        "projected60HzFrameMs": 32.68,
         "quality": "Low",
         "buffer": [
           390,
@@ -35,10 +35,10 @@
       "fire-lattice": {
         "fps": 4,
         "frameP95ms": 250,
-        "ticksPerSec": 23.3,
-        "msPerTick": 1.64,
-        "drawMs": 10.96,
-        "projected60HzFrameMs": 12.6,
+        "ticksPerSec": 39.3,
+        "msPerTick": 3.09,
+        "drawMs": 18.06,
+        "projected60HzFrameMs": 21.15,
         "quality": "Low",
         "buffer": [
           390,
@@ -48,10 +48,10 @@
       "replicator-soup": {
         "fps": 4,
         "frameP95ms": 250,
-        "ticksPerSec": 34.3,
-        "msPerTick": 1.61,
-        "drawMs": 16.16,
-        "projected60HzFrameMs": 17.78,
+        "ticksPerSec": 46.3,
+        "msPerTick": 2.89,
+        "drawMs": 56.68,
+        "projected60HzFrameMs": 59.58,
         "quality": "Low",
         "buffer": [
           390,
@@ -61,10 +61,10 @@
       "avalanche": {
         "fps": 4,
         "frameP95ms": 250,
-        "ticksPerSec": 37,
-        "msPerTick": 1.44,
-        "drawMs": 11.96,
-        "projected60HzFrameMs": 13.4,
+        "ticksPerSec": 51,
+        "msPerTick": 2.7,
+        "drawMs": 30.29,
+        "projected60HzFrameMs": 33,
         "quality": "Low",
         "buffer": [
           390,
@@ -74,10 +74,10 @@
       "selection-pressure": {
         "fps": 4,
         "frameP95ms": 250,
-        "ticksPerSec": 34.5,
-        "msPerTick": 1.7,
-        "drawMs": 19.75,
-        "projected60HzFrameMs": 21.45,
+        "ticksPerSec": 45,
+        "msPerTick": 2.85,
+        "drawMs": 29.52,
+        "projected60HzFrameMs": 32.37,
         "quality": "Low",
         "buffer": [
           390,
@@ -89,10 +89,10 @@
       "crystal-garden": {
         "fps": 4,
         "frameP95ms": 250,
-        "ticksPerSec": 26.5,
-        "msPerTick": 5.68,
-        "drawMs": 40.65,
-        "projected60HzFrameMs": 46.34,
+        "ticksPerSec": 40.3,
+        "msPerTick": 12.46,
+        "drawMs": 129.22,
+        "projected60HzFrameMs": 141.68,
         "quality": "Low",
         "buffer": [
           390,
@@ -102,10 +102,10 @@
       "healing-bridge": {
         "fps": 4,
         "frameP95ms": 250,
-        "ticksPerSec": 32.8,
-        "msPerTick": 3.7,
-        "drawMs": 27.92,
-        "projected60HzFrameMs": 31.62,
+        "ticksPerSec": 50.5,
+        "msPerTick": 6.35,
+        "drawMs": 59.26,
+        "projected60HzFrameMs": 65.61,
         "quality": "Low",
         "buffer": [
           390,
@@ -115,10 +115,10 @@
       "fire-lattice": {
         "fps": 4,
         "frameP95ms": 250,
-        "ticksPerSec": 21.3,
-        "msPerTick": 5.43,
-        "drawMs": 24.77,
-        "projected60HzFrameMs": 30.2,
+        "ticksPerSec": 37,
+        "msPerTick": 10.27,
+        "drawMs": 61.29,
+        "projected60HzFrameMs": 71.56,
         "quality": "Low",
         "buffer": [
           390,
@@ -128,10 +128,10 @@
       "replicator-soup": {
         "fps": 4,
         "frameP95ms": 250,
-        "ticksPerSec": 23.8,
-        "msPerTick": 8.29,
-        "drawMs": 42.31,
-        "projected60HzFrameMs": 50.6,
+        "ticksPerSec": 45,
+        "msPerTick": 12.17,
+        "drawMs": 134.15,
+        "projected60HzFrameMs": 146.32,
         "quality": "Low",
         "buffer": [
           390,
@@ -141,10 +141,10 @@
       "avalanche": {
         "fps": 4,
         "frameP95ms": 250,
-        "ticksPerSec": 28.3,
-        "msPerTick": 4.68,
-        "drawMs": 30.5,
-        "projected60HzFrameMs": 35.18,
+        "ticksPerSec": 58.8,
+        "msPerTick": 6.05,
+        "drawMs": 81.88,
+        "projected60HzFrameMs": 87.93,
         "quality": "Low",
         "buffer": [
           390,
@@ -154,10 +154,10 @@
       "selection-pressure": {
         "fps": 4,
         "frameP95ms": 250,
-        "ticksPerSec": 32.3,
-        "msPerTick": 7.82,
-        "drawMs": 61.99,
-        "projected60HzFrameMs": 69.81,
+        "ticksPerSec": 37.5,
+        "msPerTick": 16.6,
+        "drawMs": 121.12,
+        "projected60HzFrameMs": 137.72,
         "quality": "Low",
         "buffer": [
           390,
@@ -167,92 +167,12 @@
     },
     "perfV3": {
       "crystal-garden": {
-        "fps": 5.5,
+        "fps": 4,
         "frameP95ms": 250,
-        "ticksPerSec": 56.8,
-        "msPerTick": 0.9,
-        "drawMs": 5.65,
-        "projected60HzFrameMs": 6.55,
-        "quality": "Low",
-        "buffer": [
-          390,
-          844
-        ]
-      },
-      "healing-bridge": {
-        "fps": 7.5,
-        "frameP95ms": 233.4,
-        "ticksPerSec": 58.8,
-        "msPerTick": 0.32,
-        "drawMs": 5.15,
-        "projected60HzFrameMs": 5.48,
-        "quality": "Low",
-        "buffer": [
-          390,
-          844
-        ]
-      },
-      "fire-lattice": {
-        "fps": 5,
-        "frameP95ms": 250,
-        "ticksPerSec": 56.5,
-        "msPerTick": 0.48,
-        "drawMs": 3.56,
-        "projected60HzFrameMs": 4.03,
-        "quality": "Low",
-        "buffer": [
-          390,
-          844
-        ]
-      },
-      "replicator-soup": {
-        "fps": 5,
-        "frameP95ms": 250,
-        "ticksPerSec": 56.8,
-        "msPerTick": 0.99,
-        "drawMs": 2.82,
-        "projected60HzFrameMs": 3.81,
-        "quality": "Low",
-        "buffer": [
-          390,
-          844
-        ]
-      },
-      "avalanche": {
-        "fps": 8.6,
-        "frameP95ms": 216.7,
-        "ticksPerSec": 60,
-        "msPerTick": 0.6,
-        "drawMs": 1.59,
-        "projected60HzFrameMs": 2.2,
-        "quality": "Low",
-        "buffer": [
-          390,
-          844
-        ]
-      },
-      "selection-pressure": {
-        "fps": 4.6,
-        "frameP95ms": 250,
-        "ticksPerSec": 57.8,
-        "msPerTick": 0.78,
-        "drawMs": 3.14,
-        "projected60HzFrameMs": 3.92,
-        "quality": "Low",
-        "buffer": [
-          390,
-          844
-        ]
-      }
-    },
-    "perfV34x": {
-      "crystal-garden": {
-        "fps": 4.6,
-        "frameP95ms": 250,
-        "ticksPerSec": 52.3,
-        "msPerTick": 2.16,
-        "drawMs": 6.34,
-        "projected60HzFrameMs": 8.5,
+        "ticksPerSec": 164.5,
+        "msPerTick": 0.7,
+        "drawMs": 3.71,
+        "projected60HzFrameMs": 4.42,
         "quality": "Low",
         "buffer": [
           390,
@@ -262,10 +182,10 @@
       "healing-bridge": {
         "fps": 6.7,
         "frameP95ms": 250,
-        "ticksPerSec": 59,
-        "msPerTick": 1.62,
-        "drawMs": 3.9,
-        "projected60HzFrameMs": 5.52,
+        "ticksPerSec": 176.8,
+        "msPerTick": 0.19,
+        "drawMs": 2.01,
+        "projected60HzFrameMs": 2.2,
         "quality": "Low",
         "buffer": [
           390,
@@ -273,12 +193,12 @@
         ]
       },
       "fire-lattice": {
-        "fps": 4,
+        "fps": 4.6,
         "frameP95ms": 250,
-        "ticksPerSec": 58.8,
-        "msPerTick": 1.7,
-        "drawMs": 5.53,
-        "projected60HzFrameMs": 7.23,
+        "ticksPerSec": 160.5,
+        "msPerTick": 0.66,
+        "drawMs": 3.54,
+        "projected60HzFrameMs": 4.2,
         "quality": "Low",
         "buffer": [
           390,
@@ -286,12 +206,12 @@
         ]
       },
       "replicator-soup": {
-        "fps": 4,
+        "fps": 4.6,
         "frameP95ms": 250,
-        "ticksPerSec": 58,
-        "msPerTick": 2.38,
-        "drawMs": 7.69,
-        "projected60HzFrameMs": 10.07,
+        "ticksPerSec": 165.8,
+        "msPerTick": 0.75,
+        "drawMs": 4.11,
+        "projected60HzFrameMs": 4.85,
         "quality": "Low",
         "buffer": [
           390,
@@ -299,12 +219,12 @@
         ]
       },
       "avalanche": {
-        "fps": 7.5,
-        "frameP95ms": 233.4,
-        "ticksPerSec": 57.5,
-        "msPerTick": 1.8,
-        "drawMs": 4.52,
-        "projected60HzFrameMs": 6.32,
+        "fps": 6.7,
+        "frameP95ms": 250,
+        "ticksPerSec": 175.3,
+        "msPerTick": 0.57,
+        "drawMs": 3.25,
+        "projected60HzFrameMs": 3.82,
         "quality": "Low",
         "buffer": [
           390,
@@ -314,10 +234,90 @@
       "selection-pressure": {
         "fps": 4,
         "frameP95ms": 250,
-        "ticksPerSec": 46.5,
-        "msPerTick": 2.58,
-        "drawMs": 9.56,
-        "projected60HzFrameMs": 12.14,
+        "ticksPerSec": 157,
+        "msPerTick": 0.7,
+        "drawMs": 3.07,
+        "projected60HzFrameMs": 3.77,
+        "quality": "Low",
+        "buffer": [
+          390,
+          844
+        ]
+      }
+    },
+    "perfV34x": {
+      "crystal-garden": {
+        "fps": 4,
+        "frameP95ms": 250,
+        "ticksPerSec": 164,
+        "msPerTick": 1.29,
+        "drawMs": 10.17,
+        "projected60HzFrameMs": 11.47,
+        "quality": "Low",
+        "buffer": [
+          390,
+          844
+        ]
+      },
+      "healing-bridge": {
+        "fps": 6,
+        "frameP95ms": 233.4,
+        "ticksPerSec": 178.8,
+        "msPerTick": 1.32,
+        "drawMs": 5.97,
+        "projected60HzFrameMs": 7.29,
+        "quality": "Low",
+        "buffer": [
+          390,
+          844
+        ]
+      },
+      "fire-lattice": {
+        "fps": 4,
+        "frameP95ms": 250,
+        "ticksPerSec": 157,
+        "msPerTick": 1.38,
+        "drawMs": 6.79,
+        "projected60HzFrameMs": 8.17,
+        "quality": "Low",
+        "buffer": [
+          390,
+          844
+        ]
+      },
+      "replicator-soup": {
+        "fps": 4,
+        "frameP95ms": 250,
+        "ticksPerSec": 153.8,
+        "msPerTick": 2.38,
+        "drawMs": 14.26,
+        "projected60HzFrameMs": 16.64,
+        "quality": "Low",
+        "buffer": [
+          390,
+          844
+        ]
+      },
+      "avalanche": {
+        "fps": 6,
+        "frameP95ms": 250,
+        "ticksPerSec": 176.3,
+        "msPerTick": 1.2,
+        "drawMs": 4.05,
+        "projected60HzFrameMs": 5.25,
+        "quality": "Low",
+        "buffer": [
+          390,
+          844
+        ]
+      },
+      "selection-pressure": {
+        "fps": 4,
+        "frameP95ms": 250,
+        "ticksPerSec": 138.8,
+        "msPerTick": 2.69,
+        "drawMs": 15.96,
+        "projected60HzFrameMs": 18.65,
         "quality": "Low",
         "buffer": [
           390,
@@ -327,12 +327,12 @@
     },
     "perfGL": {
       "crystal-garden": {
-        "fps": 15,
-        "frameP95ms": 83.3,
-        "ticksPerSec": 59.8,
-        "msPerTick": 0.46,
-        "drawMs": 0.87,
-        "projected60HzFrameMs": 1.33,
+        "fps": 7.5,
+        "frameP95ms": 150.1,
+        "ticksPerSec": 179,
+        "msPerTick": 0.32,
+        "drawMs": 3.32,
+        "projected60HzFrameMs": 3.64,
         "quality": "Low",
         "buffer": [
           390,
@@ -340,12 +340,12 @@
         ]
       },
       "healing-bridge": {
-        "fps": 15,
-        "frameP95ms": 83.4,
-        "ticksPerSec": 59.8,
-        "msPerTick": 0.32,
-        "drawMs": 0.4,
-        "projected60HzFrameMs": 0.73,
+        "fps": 10,
+        "frameP95ms": 150,
+        "ticksPerSec": 179,
+        "msPerTick": 0.37,
+        "drawMs": 2.9,
+        "projected60HzFrameMs": 3.27,
         "quality": "Low",
         "buffer": [
           390,
@@ -353,12 +353,12 @@
         ]
       },
       "fire-lattice": {
-        "fps": 15,
-        "frameP95ms": 83.4,
-        "ticksPerSec": 60.8,
-        "msPerTick": 0.43,
-        "drawMs": 0.5,
-        "projected60HzFrameMs": 0.93,
+        "fps": 10,
+        "frameP95ms": 149.9,
+        "ticksPerSec": 179.5,
+        "msPerTick": 0.67,
+        "drawMs": 2.4,
+        "projected60HzFrameMs": 3.07,
         "quality": "Low",
         "buffer": [
           390,
@@ -366,12 +366,12 @@
         ]
       },
       "replicator-soup": {
-        "fps": 15,
-        "frameP95ms": 83.4,
-        "ticksPerSec": 60,
-        "msPerTick": 0.54,
-        "drawMs": 0.79,
-        "projected60HzFrameMs": 1.34,
+        "fps": 10,
+        "frameP95ms": 133.4,
+        "ticksPerSec": 179.3,
+        "msPerTick": 1.53,
+        "drawMs": 6.5,
+        "projected60HzFrameMs": 8.04,
         "quality": "Low",
         "buffer": [
           390,
@@ -379,12 +379,12 @@
         ]
       },
       "avalanche": {
-        "fps": 15,
-        "frameP95ms": 83.4,
-        "ticksPerSec": 60.5,
-        "msPerTick": 0.34,
-        "drawMs": 0.64,
-        "projected60HzFrameMs": 0.98,
+        "fps": 7.5,
+        "frameP95ms": 233.4,
+        "ticksPerSec": 179.8,
+        "msPerTick": 0.88,
+        "drawMs": 7.69,
+        "projected60HzFrameMs": 8.56,
         "quality": "Low",
         "buffer": [
           390,
@@ -392,12 +392,12 @@
         ]
       },
       "selection-pressure": {
-        "fps": 15,
-        "frameP95ms": 83.4,
-        "ticksPerSec": 60,
-        "msPerTick": 0.65,
-        "drawMs": 3.79,
-        "projected60HzFrameMs": 4.44,
+        "fps": 10,
+        "frameP95ms": 149.9,
+        "ticksPerSec": 180.8,
+        "msPerTick": 1.13,
+        "drawMs": 5.02,
+        "projected60HzFrameMs": 6.15,
         "quality": "Low",
         "buffer": [
           390,
@@ -407,12 +407,12 @@
     },
     "perfGL4x": {
       "crystal-garden": {
-        "fps": 12,
-        "frameP95ms": 83.5,
-        "ticksPerSec": 59.3,
-        "msPerTick": 3.58,
-        "drawMs": 3.18,
-        "projected60HzFrameMs": 6.76,
+        "fps": 8.6,
+        "frameP95ms": 150.1,
+        "ticksPerSec": 180.3,
+        "msPerTick": 2.14,
+        "drawMs": 9.62,
+        "projected60HzFrameMs": 11.77,
         "quality": "Low",
         "buffer": [
           390,
@@ -420,12 +420,12 @@
         ]
       },
       "healing-bridge": {
-        "fps": 12,
-        "frameP95ms": 83.4,
-        "ticksPerSec": 59.5,
-        "msPerTick": 2.17,
-        "drawMs": 2.9,
-        "projected60HzFrameMs": 5.08,
+        "fps": 8.6,
+        "frameP95ms": 166.6,
+        "ticksPerSec": 180.5,
+        "msPerTick": 1.91,
+        "drawMs": 6.45,
+        "projected60HzFrameMs": 8.36,
         "quality": "Low",
         "buffer": [
           390,
@@ -433,12 +433,12 @@
         ]
       },
       "fire-lattice": {
-        "fps": 12,
-        "frameP95ms": 83.4,
-        "ticksPerSec": 59.8,
-        "msPerTick": 4.02,
-        "drawMs": 6.19,
-        "projected60HzFrameMs": 10.21,
+        "fps": 8.6,
+        "frameP95ms": 150,
+        "ticksPerSec": 181.3,
+        "msPerTick": 3.18,
+        "drawMs": 9.23,
+        "projected60HzFrameMs": 12.4,
         "quality": "Low",
         "buffer": [
           390,
@@ -446,12 +446,12 @@
         ]
       },
       "replicator-soup": {
-        "fps": 15,
-        "frameP95ms": 83.4,
-        "ticksPerSec": 59.8,
-        "msPerTick": 5.3,
-        "drawMs": 5.32,
-        "projected60HzFrameMs": 10.62,
+        "fps": 8.6,
+        "frameP95ms": 183.3,
+        "ticksPerSec": 180.5,
+        "msPerTick": 5.03,
+        "drawMs": 3.49,
+        "projected60HzFrameMs": 8.52,
         "quality": "Low",
         "buffer": [
           390,
@@ -459,12 +459,12 @@
         ]
       },
       "avalanche": {
-        "fps": 12,
-        "frameP95ms": 83.4,
-        "ticksPerSec": 60.5,
-        "msPerTick": 2.09,
-        "drawMs": 4.78,
-        "projected60HzFrameMs": 6.87,
+        "fps": 7.5,
+        "frameP95ms": 166.6,
+        "ticksPerSec": 181.8,
+        "msPerTick": 1.18,
+        "drawMs": 9.03,
+        "projected60HzFrameMs": 10.2,
         "quality": "Low",
         "buffer": [
           390,
@@ -472,12 +472,12 @@
         ]
       },
       "selection-pressure": {
-        "fps": 12,
-        "frameP95ms": 83.4,
-        "ticksPerSec": 60,
-        "msPerTick": 4.38,
-        "drawMs": 8.14,
-        "projected60HzFrameMs": 12.52,
+        "fps": 7.5,
+        "frameP95ms": 216.7,
+        "ticksPerSec": 179.5,
+        "msPerTick": 3.87,
+        "drawMs": 6.47,
+        "projected60HzFrameMs": 10.34,
         "quality": "Low",
         "buffer": [
           390,
@@ -487,124 +487,124 @@
     },
     "perfClassic": {
       "crystal-garden": {
-        "fps": 30,
-        "frameP95ms": 66.6,
-        "ticksPerSec": 61,
-        "msPerTick": 0.52,
-        "drawMs": 0.32,
-        "projected60HzFrameMs": 0.84,
+        "fps": 10,
+        "frameP95ms": 166.7,
+        "ticksPerSec": 179,
+        "msPerTick": 0.44,
+        "drawMs": 0.79,
+        "projected60HzFrameMs": 1.23,
         "quality": null,
         "buffer": null
       },
       "healing-bridge": {
-        "fps": 30,
-        "frameP95ms": 66.6,
-        "ticksPerSec": 60.3,
-        "msPerTick": 0.34,
-        "drawMs": 0.26,
-        "projected60HzFrameMs": 0.6,
+        "fps": 10,
+        "frameP95ms": 166.7,
+        "ticksPerSec": 180.3,
+        "msPerTick": 0.29,
+        "drawMs": 0.63,
+        "projected60HzFrameMs": 0.92,
         "quality": null,
         "buffer": null
       },
       "fire-lattice": {
-        "fps": 29.9,
-        "frameP95ms": 50.1,
-        "ticksPerSec": 59.8,
-        "msPerTick": 0.42,
-        "drawMs": 0.35,
-        "projected60HzFrameMs": 0.76,
+        "fps": 12,
+        "frameP95ms": 166.6,
+        "ticksPerSec": 179,
+        "msPerTick": 0.35,
+        "drawMs": 0.53,
+        "projected60HzFrameMs": 0.87,
         "quality": null,
         "buffer": null
       },
       "replicator-soup": {
-        "fps": 30,
-        "frameP95ms": 66.7,
-        "ticksPerSec": 60,
-        "msPerTick": 0.57,
-        "drawMs": 0.39,
-        "projected60HzFrameMs": 0.95,
+        "fps": 12,
+        "frameP95ms": 150,
+        "ticksPerSec": 179.3,
+        "msPerTick": 0.67,
+        "drawMs": 1.89,
+        "projected60HzFrameMs": 2.56,
         "quality": null,
         "buffer": null
       },
       "avalanche": {
-        "fps": 30,
-        "frameP95ms": 66.7,
-        "ticksPerSec": 60,
-        "msPerTick": 0.38,
-        "drawMs": 0.26,
-        "projected60HzFrameMs": 0.64,
+        "fps": 12,
+        "frameP95ms": 150.1,
+        "ticksPerSec": 180.5,
+        "msPerTick": 0.27,
+        "drawMs": 0.75,
+        "projected60HzFrameMs": 1.03,
         "quality": null,
         "buffer": null
       },
       "selection-pressure": {
-        "fps": 30,
-        "frameP95ms": 66.7,
-        "ticksPerSec": 59.8,
-        "msPerTick": 0.64,
-        "drawMs": 0.37,
-        "projected60HzFrameMs": 1.01,
+        "fps": 10,
+        "frameP95ms": 166.7,
+        "ticksPerSec": 180.3,
+        "msPerTick": 0.7,
+        "drawMs": 0.57,
+        "projected60HzFrameMs": 1.27,
         "quality": null,
         "buffer": null
       }
     },
     "perfClassic4x": {
       "crystal-garden": {
-        "fps": 29.9,
-        "frameP95ms": 66.8,
-        "ticksPerSec": 60.5,
-        "msPerTick": 2.33,
-        "drawMs": 2.16,
-        "projected60HzFrameMs": 4.48,
+        "fps": 10,
+        "frameP95ms": 166.5,
+        "ticksPerSec": 180.8,
+        "msPerTick": 2.39,
+        "drawMs": 2.7,
+        "projected60HzFrameMs": 5.09,
         "quality": null,
         "buffer": null
       },
       "healing-bridge": {
-        "fps": 29.9,
-        "frameP95ms": 66.7,
-        "ticksPerSec": 60.3,
-        "msPerTick": 1.34,
-        "drawMs": 1.97,
-        "projected60HzFrameMs": 3.31,
+        "fps": 10,
+        "frameP95ms": 166.8,
+        "ticksPerSec": 180.5,
+        "msPerTick": 0.96,
+        "drawMs": 2.16,
+        "projected60HzFrameMs": 3.12,
         "quality": null,
         "buffer": null
       },
       "fire-lattice": {
-        "fps": 29.9,
-        "frameP95ms": 66.7,
-        "ticksPerSec": 60.3,
-        "msPerTick": 2.9,
-        "drawMs": 2.1,
-        "projected60HzFrameMs": 5,
+        "fps": 10,
+        "frameP95ms": 183.3,
+        "ticksPerSec": 180,
+        "msPerTick": 1.85,
+        "drawMs": 1.9,
+        "projected60HzFrameMs": 3.75,
         "quality": null,
         "buffer": null
       },
       "replicator-soup": {
-        "fps": 29.9,
-        "frameP95ms": 66.7,
-        "ticksPerSec": 60,
-        "msPerTick": 2.65,
-        "drawMs": 2.06,
-        "projected60HzFrameMs": 4.71,
+        "fps": 10,
+        "frameP95ms": 166.6,
+        "ticksPerSec": 181.3,
+        "msPerTick": 2.97,
+        "drawMs": 2.46,
+        "projected60HzFrameMs": 5.43,
         "quality": null,
         "buffer": null
       },
       "avalanche": {
-        "fps": 29.9,
-        "frameP95ms": 66.7,
-        "ticksPerSec": 60,
-        "msPerTick": 1.45,
-        "drawMs": 0.9,
-        "projected60HzFrameMs": 2.35,
+        "fps": 12,
+        "frameP95ms": 166.7,
+        "ticksPerSec": 180.5,
+        "msPerTick": 1.67,
+        "drawMs": 1.49,
+        "projected60HzFrameMs": 3.16,
         "quality": null,
         "buffer": null
       },
       "selection-pressure": {
-        "fps": 29.9,
-        "frameP95ms": 66.8,
-        "ticksPerSec": 60.8,
-        "msPerTick": 3.34,
-        "drawMs": 3.22,
-        "projected60HzFrameMs": 6.55,
+        "fps": 10,
+        "frameP95ms": 166.6,
+        "ticksPerSec": 180.3,
+        "msPerTick": 3.21,
+        "drawMs": 2.97,
+        "projected60HzFrameMs": 6.18,
         "quality": null,
         "buffer": null
       }
@@ -614,26 +614,26 @@
     {
       "name": "app loads without errors",
       "pass": true,
-      "ms": 10787,
+      "ms": 4187,
       "detail": {
         "experiment": "crystal-garden",
-        "tick": 38,
-        "hash": "2df7a559",
+        "tick": 31,
+        "hash": "7d830d6d",
         "playing": true,
         "tool": "draw",
         "mat": 2,
         "logLength": 0,
         "counts": {
           "Wall": 604,
-          "Feed": 6178,
-          "Crystal": 32,
+          "Feed": 6184,
+          "Crystal": 26,
           "Mesh": 0,
           "Replicator": 0,
           "Heater": 0
         },
-        "fps": 3.3092316066066063,
-        "stepMs": 4.317010000225343,
-        "drawMs": 301.2502599997868,
+        "fps": 3.0974999999999997,
+        "stepMs": 20.476299999899233,
+        "drawMs": 270.3170999999512,
         "frameP50": 250,
         "frameP95": 250,
         "rect": {
@@ -650,38 +650,30 @@
           "fx8": 1839,
           "shed8": false,
           "v7": true,
-          "cacheShare": 0.865,
+          "cacheShare": 0.905,
           "uploadsSkipped": 1,
           "dynamics": true,
-          "physMs": 5.25,
+          "physMs": 22.4,
           "style": "materials",
           "quality": "High",
           "qualityMode": "auto",
-          "qualityScale": 0.9,
+          "qualityScale": 1,
           "thermalHold": false,
           "buffer": [
             780,
             1688
           ],
           "hdr": true,
-          "draws": 20,
-          "triangles": 67346,
+          "draws": 27,
+          "triangles": 67648,
           "instances": 0,
           "shards": 0,
-          "sparks": 25,
-          "cpuMs": 42.1,
-          "uploadMs": 41.3,
+          "sparks": 19,
+          "cpuMs": 387.3,
+          "uploadMs": 384,
           "restores": 0,
           "lost": false,
-          "qualityChanges": [
-            {
-              "at": 10651,
-              "from": 2,
-              "to": 2,
-              "p90": 250,
-              "scale": 0.9
-            }
-          ]
+          "qualityChanges": []
         },
         "replaying": false,
         "swControlled": true
@@ -690,7 +682,7 @@
     {
       "name": "layout fits 390x844 with grid clear of the dock and 40px+ tap targets",
       "pass": true,
-      "ms": 10232,
+      "ms": 30465,
       "detail": {
         "rect": {
           "x": 0,
@@ -716,24 +708,24 @@
     {
       "name": "every experiment loads from the picker and evolves",
       "pass": true,
-      "ms": 73934,
+      "ms": 192937,
       "detail": {
         "crystal-garden": {
-          "tick": 30,
+          "tick": 60,
           "counts": {
             "Wall": 604,
-            "Feed": 6186,
-            "Crystal": 24,
+            "Feed": 6152,
+            "Crystal": 58,
             "Mesh": 0,
             "Replicator": 0,
             "Heater": 0
           }
         },
         "healing-bridge": {
-          "tick": 30,
+          "tick": 38,
           "counts": {
             "Wall": 2536,
-            "Feed": 1955,
+            "Feed": 1769,
             "Crystal": 0,
             "Mesh": 944,
             "Replicator": 0,
@@ -752,7 +744,7 @@
           }
         },
         "replicator-soup": {
-          "tick": 33,
+          "tick": 37,
           "counts": {
             "Wall": 604,
             "Feed": 7266,
@@ -763,7 +755,7 @@
           }
         },
         "avalanche": {
-          "tick": 31,
+          "tick": 30,
           "counts": {
             "Wall": 904,
             "Feed": 3131,
@@ -774,7 +766,7 @@
           }
         },
         "selection-pressure": {
-          "tick": 39,
+          "tick": 33,
           "counts": {
             "Wall": 604,
             "Feed": 7534,
@@ -789,7 +781,7 @@
     {
       "name": "touch drawing places matter, erase removes it",
       "pass": true,
-      "ms": 63294,
+      "ms": 137022,
       "detail": {
         "before": 904,
         "drawn": 1111,
@@ -799,7 +791,7 @@
     {
       "name": "push and heat tools act through touch",
       "pass": true,
-      "ms": 10668,
+      "ms": 27561,
       "detail": {
         "hot": 1,
         "fx": 6
@@ -808,7 +800,7 @@
     {
       "name": "pause, single step, speed and reset controls",
       "pass": true,
-      "ms": 13611,
+      "ms": 38556,
       "detail": {
         "speeds": [
           "2x",
@@ -822,39 +814,39 @@
     {
       "name": "save to slot, reload page, load slot restores the exact state",
       "pass": true,
-      "ms": 42377,
+      "ms": 96101,
       "detail": {
-        "savedTick": 332,
-        "savedHash": "069462bd",
-        "loadedTick": 332
+        "savedTick": 356,
+        "savedHash": "0e83c659",
+        "loadedTick": 356
       }
     },
     {
       "name": "autosave resumes the session after a reload",
       "pass": true,
-      "ms": 7083,
+      "ms": 18053,
       "detail": {
-        "before": 332,
-        "after": 348
+        "before": 356,
+        "after": 385
       }
     },
     {
       "name": "replay & verify reproduces the live hash",
       "pass": true,
-      "ms": 64969,
+      "ms": 142846,
       "detail": {
         "ok": true,
-        "got": "6171e4ad",
-        "expected": "6171e4ad",
-        "tick": 478
+        "got": "43d49d48",
+        "expected": "43d49d48",
+        "tick": 565
       }
     },
     {
       "name": "reopens offline from the service worker",
       "pass": true,
-      "ms": 18350,
+      "ms": 27237,
       "detail": {
-        "tick": 464,
+        "tick": 557,
         "experiment": "avalanche",
         "swControlled": true
       }
@@ -862,7 +854,7 @@
     {
       "name": "installability: manifest and icons served",
       "pass": true,
-      "ms": 26,
+      "ms": 86,
       "detail": {
         "name": "MORPH — Programmable Matter",
         "icons": [
@@ -875,7 +867,7 @@
     {
       "name": "v7: MORPH Engine (3D, WebGL 2, v7 path) is active by default with no errors",
       "pass": true,
-      "ms": 5,
+      "ms": 15,
       "detail": {
         "render": {
           "renderer": "engine",
@@ -883,14 +875,14 @@
           "fx8": 1839,
           "shed8": false,
           "v7": true,
-          "cacheShare": 0.314,
+          "cacheShare": 0.282,
           "uploadsSkipped": 4,
           "dynamics": true,
-          "physMs": 2.34,
+          "physMs": 4.43,
           "style": "materials",
           "quality": "High",
           "qualityMode": "auto",
-          "qualityScale": 0.8,
+          "qualityScale": 0.9,
           "thermalHold": false,
           "buffer": [
             780,
@@ -898,28 +890,38 @@
           ],
           "hdr": true,
           "draws": 14,
-          "triangles": 113672,
+          "triangles": 113986,
           "instances": 1054,
           "shards": 0,
           "sparks": 0,
-          "cpuMs": 8.7,
-          "uploadMs": 8.3,
+          "cpuMs": 7.7,
+          "uploadMs": 6.6,
           "restores": 0,
           "lost": false,
           "qualityChanges": [
             {
-              "at": 12515,
+              "at": 8085,
               "from": 2,
               "to": 2,
               "p90": 250,
-              "scale": 0.9
+              "scale": 1,
+              "shed": 1
             },
             {
-              "at": 16398,
+              "at": 11318,
               "from": 2,
               "to": 2,
               "p90": 250,
-              "scale": 0.8
+              "scale": 1,
+              "shed": 2
+            },
+            {
+              "at": 22551,
+              "from": 2,
+              "to": 2,
+              "p90": 250,
+              "scale": 0.9,
+              "shed": 2
             }
           ]
         },
@@ -933,24 +935,24 @@
     {
       "name": "v7: rendering never changes the simulation (real frames vs headless replay)",
       "pass": true,
-      "ms": 26471,
+      "ms": 46306,
       "detail": {
         "fire-lattice": {
-          "tick": 306,
-          "live": "90bc5eff",
-          "replay": "90bc5eff"
+          "tick": 254,
+          "live": "2106da92",
+          "replay": "2106da92"
         },
         "replicator-soup": {
-          "tick": 307,
-          "live": "7eee2ef1",
-          "replay": "7eee2ef1"
+          "tick": 304,
+          "live": "28fa62c7",
+          "replay": "28fa62c7"
         }
       }
     },
     {
       "name": "v2: pinch zooms and pans without drawing; drawing maps correctly while zoomed",
       "pass": true,
-      "ms": 22811,
+      "ms": 38571,
       "detail": {
         "zoom": 4,
         "drawnCell": {
@@ -962,7 +964,7 @@
     {
       "name": "v7: renderer and quality settings switch live; v3, v2 and Classic stay available",
       "pass": true,
-      "ms": 37451,
+      "ms": 94124,
       "detail": {
         "buffers": {
           "0": [
@@ -970,16 +972,16 @@
             844
           ],
           "1": [
-            390,
-            844
+            624,
+            1350
           ],
           "2": [
             780,
             1688
           ],
           "3": [
-            780,
-            1688
+            1170,
+            2532
           ]
         }
       }
@@ -987,7 +989,7 @@
     {
       "name": "v2: immersive view hides the controls and restores them",
       "pass": true,
-      "ms": 13073,
+      "ms": 23665,
       "detail": {
         "immersiveRect": {
           "x": 0,
@@ -1001,21 +1003,21 @@
     {
       "name": "v7 Engine: a lost GPU context is restored in place and the simulation keeps running",
       "pass": true,
-      "ms": 16589,
+      "ms": 16548,
       "detail": {
         "lost": true,
         "same": true,
         "restores": 1,
         "ticks": [
-          780,
-          844
+          1096,
+          1159
         ]
       }
     },
     {
       "name": "v7 Engine: a context that never comes back is replaced by a fresh renderer of the same kind",
       "pass": true,
-      "ms": 10133,
+      "ms": 13933,
       "detail": {
         "replaced": true,
         "kind": "engine"
@@ -1024,21 +1026,21 @@
     {
       "name": "v3: a lost GPU context is restored in place and the simulation keeps running",
       "pass": true,
-      "ms": 9861,
+      "ms": 9875,
       "detail": {
         "lost": true,
         "same": true,
         "restores": 1,
         "ticks": [
-          1194,
-          1288
+          1574,
+          1671
         ]
       }
     },
     {
       "name": "v3: a context that never comes back is replaced by a fresh renderer of the same kind",
       "pass": true,
-      "ms": 5377,
+      "ms": 6657,
       "detail": {
         "replaced": true,
         "kind": "living"
@@ -1047,16 +1049,16 @@
     {
       "name": "v2 renderer: losing the GPU context falls back to Classic and keeps running",
       "pass": true,
-      "ms": 6246,
+      "ms": 6501,
       "detail": {
-        "before": 1675,
-        "after": 1734
+        "before": 2185,
+        "after": 2314
       }
     },
     {
       "name": "landscape 844x390: controls move to the side, grid stays clear of them",
       "pass": true,
-      "ms": 11114,
+      "ms": 14422,
       "detail": {
         "landscape": {
           "rect": {
@@ -1085,23 +1087,23 @@
     {
       "name": "v7: heat view draws the thermal overlay without errors",
       "pass": true,
-      "ms": 7957,
+      "ms": 16798,
       "detail": {
-        "draws": 9
+        "draws": 12
       }
     },
     {
       "name": "performance, v7 Engine (WebGL 2 on SwiftShader), no throttle",
       "pass": true,
-      "ms": 33189,
+      "ms": 99214,
       "detail": {
         "crystal-garden": {
           "fps": 4,
           "frameP95ms": 250,
-          "ticksPerSec": 15,
-          "msPerTick": 1.5,
-          "drawMs": 21.2,
-          "projected60HzFrameMs": 22.7,
+          "ticksPerSec": 36.3,
+          "msPerTick": 3.73,
+          "drawMs": 33.15,
+          "projected60HzFrameMs": 36.88,
           "quality": "Low",
           "buffer": [
             390,
@@ -1111,10 +1113,10 @@
         "healing-bridge": {
           "fps": 4,
           "frameP95ms": 250,
-          "ticksPerSec": 34.3,
-          "msPerTick": 0.87,
-          "drawMs": 14.2,
-          "projected60HzFrameMs": 15.07,
+          "ticksPerSec": 45.8,
+          "msPerTick": 2.67,
+          "drawMs": 30.01,
+          "projected60HzFrameMs": 32.68,
           "quality": "Low",
           "buffer": [
             390,
@@ -1124,10 +1126,10 @@
         "fire-lattice": {
           "fps": 4,
           "frameP95ms": 250,
-          "ticksPerSec": 23.3,
-          "msPerTick": 1.64,
-          "drawMs": 10.96,
-          "projected60HzFrameMs": 12.6,
+          "ticksPerSec": 39.3,
+          "msPerTick": 3.09,
+          "drawMs": 18.06,
+          "projected60HzFrameMs": 21.15,
           "quality": "Low",
           "buffer": [
             390,
@@ -1137,10 +1139,10 @@
         "replicator-soup": {
           "fps": 4,
           "frameP95ms": 250,
-          "ticksPerSec": 34.3,
-          "msPerTick": 1.61,
-          "drawMs": 16.16,
-          "projected60HzFrameMs": 17.78,
+          "ticksPerSec": 46.3,
+          "msPerTick": 2.89,
+          "drawMs": 56.68,
+          "projected60HzFrameMs": 59.58,
           "quality": "Low",
           "buffer": [
             390,
@@ -1150,10 +1152,10 @@
         "avalanche": {
           "fps": 4,
           "frameP95ms": 250,
-          "ticksPerSec": 37,
-          "msPerTick": 1.44,
-          "drawMs": 11.96,
-          "projected60HzFrameMs": 13.4,
+          "ticksPerSec": 51,
+          "msPerTick": 2.7,
+          "drawMs": 30.29,
+          "projected60HzFrameMs": 33,
           "quality": "Low",
           "buffer": [
             390,
@@ -1163,10 +1165,10 @@
         "selection-pressure": {
           "fps": 4,
           "frameP95ms": 250,
-          "ticksPerSec": 34.5,
-          "msPerTick": 1.7,
-          "drawMs": 19.75,
-          "projected60HzFrameMs": 21.45,
+          "ticksPerSec": 45,
+          "msPerTick": 2.85,
+          "drawMs": 29.52,
+          "projected60HzFrameMs": 32.37,
           "quality": "Low",
           "buffer": [
             390,
@@ -1178,15 +1180,15 @@
     {
       "name": "performance, v7 Engine (WebGL 2 on SwiftShader), 4x CPU throttle",
       "pass": true,
-      "ms": 33437,
+      "ms": 100324,
       "detail": {
         "crystal-garden": {
           "fps": 4,
           "frameP95ms": 250,
-          "ticksPerSec": 26.5,
-          "msPerTick": 5.68,
-          "drawMs": 40.65,
-          "projected60HzFrameMs": 46.34,
+          "ticksPerSec": 40.3,
+          "msPerTick": 12.46,
+          "drawMs": 129.22,
+          "projected60HzFrameMs": 141.68,
           "quality": "Low",
           "buffer": [
             390,
@@ -1196,10 +1198,10 @@
         "healing-bridge": {
           "fps": 4,
           "frameP95ms": 250,
-          "ticksPerSec": 32.8,
-          "msPerTick": 3.7,
-          "drawMs": 27.92,
-          "projected60HzFrameMs": 31.62,
+          "ticksPerSec": 50.5,
+          "msPerTick": 6.35,
+          "drawMs": 59.26,
+          "projected60HzFrameMs": 65.61,
           "quality": "Low",
           "buffer": [
             390,
@@ -1209,10 +1211,10 @@
         "fire-lattice": {
           "fps": 4,
           "frameP95ms": 250,
-          "ticksPerSec": 21.3,
-          "msPerTick": 5.43,
-          "drawMs": 24.77,
-          "projected60HzFrameMs": 30.2,
+          "ticksPerSec": 37,
+          "msPerTick": 10.27,
+          "drawMs": 61.29,
+          "projected60HzFrameMs": 71.56,
           "quality": "Low",
           "buffer": [
             390,
@@ -1222,10 +1224,10 @@
         "replicator-soup": {
           "fps": 4,
           "frameP95ms": 250,
-          "ticksPerSec": 23.8,
-          "msPerTick": 8.29,
-          "drawMs": 42.31,
-          "projected60HzFrameMs": 50.6,
+          "ticksPerSec": 45,
+          "msPerTick": 12.17,
+          "drawMs": 134.15,
+          "projected60HzFrameMs": 146.32,
           "quality": "Low",
           "buffer": [
             390,
@@ -1235,10 +1237,10 @@
         "avalanche": {
           "fps": 4,
           "frameP95ms": 250,
-          "ticksPerSec": 28.3,
-          "msPerTick": 4.68,
-          "drawMs": 30.5,
-          "projected60HzFrameMs": 35.18,
+          "ticksPerSec": 58.8,
+          "msPerTick": 6.05,
+          "drawMs": 81.88,
+          "projected60HzFrameMs": 87.93,
           "quality": "Low",
           "buffer": [
             390,
@@ -1248,10 +1250,10 @@
         "selection-pressure": {
           "fps": 4,
           "frameP95ms": 250,
-          "ticksPerSec": 32.3,
-          "msPerTick": 7.82,
-          "drawMs": 61.99,
-          "projected60HzFrameMs": 69.81,
+          "ticksPerSec": 37.5,
+          "msPerTick": 16.6,
+          "drawMs": 121.12,
+          "projected60HzFrameMs": 137.72,
           "quality": "Low",
           "buffer": [
             390,
@@ -1263,15 +1265,15 @@
     {
       "name": "performance, v3 Living (WebGL 2 on SwiftShader), no throttle",
       "pass": true,
-      "ms": 33110,
+      "ms": 99216,
       "detail": {
         "crystal-garden": {
-          "fps": 5.5,
+          "fps": 4,
           "frameP95ms": 250,
-          "ticksPerSec": 56.8,
-          "msPerTick": 0.9,
-          "drawMs": 5.65,
-          "projected60HzFrameMs": 6.55,
+          "ticksPerSec": 164.5,
+          "msPerTick": 0.7,
+          "drawMs": 3.71,
+          "projected60HzFrameMs": 4.42,
           "quality": "Low",
           "buffer": [
             390,
@@ -1279,50 +1281,11 @@
           ]
         },
         "healing-bridge": {
-          "fps": 7.5,
-          "frameP95ms": 233.4,
-          "ticksPerSec": 58.8,
-          "msPerTick": 0.32,
-          "drawMs": 5.15,
-          "projected60HzFrameMs": 5.48,
-          "quality": "Low",
-          "buffer": [
-            390,
-            844
-          ]
-        },
-        "fire-lattice": {
-          "fps": 5,
+          "fps": 6.7,
           "frameP95ms": 250,
-          "ticksPerSec": 56.5,
-          "msPerTick": 0.48,
-          "drawMs": 3.56,
-          "projected60HzFrameMs": 4.03,
-          "quality": "Low",
-          "buffer": [
-            390,
-            844
-          ]
-        },
-        "replicator-soup": {
-          "fps": 5,
-          "frameP95ms": 250,
-          "ticksPerSec": 56.8,
-          "msPerTick": 0.99,
-          "drawMs": 2.82,
-          "projected60HzFrameMs": 3.81,
-          "quality": "Low",
-          "buffer": [
-            390,
-            844
-          ]
-        },
-        "avalanche": {
-          "fps": 8.6,
-          "frameP95ms": 216.7,
-          "ticksPerSec": 60,
-          "msPerTick": 0.6,
-          "drawMs": 1.59,
+          "ticksPerSec": 176.8,
+          "msPerTick": 0.19,
+          "drawMs": 2.01,
           "projected60HzFrameMs": 2.2,
           "quality": "Low",
           "buffer": [
@@ -1330,13 +1293,52 @@
             844
           ]
         },
-        "selection-pressure": {
+        "fire-lattice": {
           "fps": 4.6,
           "frameP95ms": 250,
-          "ticksPerSec": 57.8,
-          "msPerTick": 0.78,
-          "drawMs": 3.14,
-          "projected60HzFrameMs": 3.92,
+          "ticksPerSec": 160.5,
+          "msPerTick": 0.66,
+          "drawMs": 3.54,
+          "projected60HzFrameMs": 4.2,
+          "quality": "Low",
+          "buffer": [
+            390,
+            844
+          ]
+        },
+        "replicator-soup": {
+          "fps": 4.6,
+          "frameP95ms": 250,
+          "ticksPerSec": 165.8,
+          "msPerTick": 0.75,
+          "drawMs": 4.11,
+          "projected60HzFrameMs": 4.85,
+          "quality": "Low",
+          "buffer": [
+            390,
+            844
+          ]
+        },
+        "avalanche": {
+          "fps": 6.7,
+          "frameP95ms": 250,
+          "ticksPerSec": 175.3,
+          "msPerTick": 0.57,
+          "drawMs": 3.25,
+          "projected60HzFrameMs": 3.82,
+          "quality": "Low",
+          "buffer": [
+            390,
+            844
+          ]
+        },
+        "selection-pressure": {
+          "fps": 4,
+          "frameP95ms": 250,
+          "ticksPerSec": 157,
+          "msPerTick": 0.7,
+          "drawMs": 3.07,
+          "projected60HzFrameMs": 3.77,
           "quality": "Low",
           "buffer": [
             390,
@@ -1348,15 +1350,15 @@
     {
       "name": "performance, v3 Living (WebGL 2 on SwiftShader), 4x CPU throttle",
       "pass": true,
-      "ms": 33173,
+      "ms": 99465,
       "detail": {
         "crystal-garden": {
-          "fps": 4.6,
+          "fps": 4,
           "frameP95ms": 250,
-          "ticksPerSec": 52.3,
-          "msPerTick": 2.16,
-          "drawMs": 6.34,
-          "projected60HzFrameMs": 8.5,
+          "ticksPerSec": 164,
+          "msPerTick": 1.29,
+          "drawMs": 10.17,
+          "projected60HzFrameMs": 11.47,
           "quality": "Low",
           "buffer": [
             390,
@@ -1364,12 +1366,12 @@
           ]
         },
         "healing-bridge": {
-          "fps": 6.7,
-          "frameP95ms": 250,
-          "ticksPerSec": 59,
-          "msPerTick": 1.62,
-          "drawMs": 3.9,
-          "projected60HzFrameMs": 5.52,
+          "fps": 6,
+          "frameP95ms": 233.4,
+          "ticksPerSec": 178.8,
+          "msPerTick": 1.32,
+          "drawMs": 5.97,
+          "projected60HzFrameMs": 7.29,
           "quality": "Low",
           "buffer": [
             390,
@@ -1379,10 +1381,10 @@
         "fire-lattice": {
           "fps": 4,
           "frameP95ms": 250,
-          "ticksPerSec": 58.8,
-          "msPerTick": 1.7,
-          "drawMs": 5.53,
-          "projected60HzFrameMs": 7.23,
+          "ticksPerSec": 157,
+          "msPerTick": 1.38,
+          "drawMs": 6.79,
+          "projected60HzFrameMs": 8.17,
           "quality": "Low",
           "buffer": [
             390,
@@ -1392,10 +1394,10 @@
         "replicator-soup": {
           "fps": 4,
           "frameP95ms": 250,
-          "ticksPerSec": 58,
+          "ticksPerSec": 153.8,
           "msPerTick": 2.38,
-          "drawMs": 7.69,
-          "projected60HzFrameMs": 10.07,
+          "drawMs": 14.26,
+          "projected60HzFrameMs": 16.64,
           "quality": "Low",
           "buffer": [
             390,
@@ -1403,12 +1405,12 @@
           ]
         },
         "avalanche": {
-          "fps": 7.5,
-          "frameP95ms": 233.4,
-          "ticksPerSec": 57.5,
-          "msPerTick": 1.8,
-          "drawMs": 4.52,
-          "projected60HzFrameMs": 6.32,
+          "fps": 6,
+          "frameP95ms": 250,
+          "ticksPerSec": 176.3,
+          "msPerTick": 1.2,
+          "drawMs": 4.05,
+          "projected60HzFrameMs": 5.25,
           "quality": "Low",
           "buffer": [
             390,
@@ -1418,10 +1420,10 @@
         "selection-pressure": {
           "fps": 4,
           "frameP95ms": 250,
-          "ticksPerSec": 46.5,
-          "msPerTick": 2.58,
-          "drawMs": 9.56,
-          "projected60HzFrameMs": 12.14,
+          "ticksPerSec": 138.8,
+          "msPerTick": 2.69,
+          "drawMs": 15.96,
+          "projected60HzFrameMs": 18.65,
           "quality": "Low",
           "buffer": [
             390,
@@ -1433,15 +1435,15 @@
     {
       "name": "performance, v2 Enhanced (WebGL 2 on SwiftShader), no throttle",
       "pass": true,
-      "ms": 33138,
+      "ms": 99288,
       "detail": {
         "crystal-garden": {
-          "fps": 15,
-          "frameP95ms": 83.3,
-          "ticksPerSec": 59.8,
-          "msPerTick": 0.46,
-          "drawMs": 0.87,
-          "projected60HzFrameMs": 1.33,
+          "fps": 7.5,
+          "frameP95ms": 150.1,
+          "ticksPerSec": 179,
+          "msPerTick": 0.32,
+          "drawMs": 3.32,
+          "projected60HzFrameMs": 3.64,
           "quality": "Low",
           "buffer": [
             390,
@@ -1449,12 +1451,12 @@
           ]
         },
         "healing-bridge": {
-          "fps": 15,
-          "frameP95ms": 83.4,
-          "ticksPerSec": 59.8,
-          "msPerTick": 0.32,
-          "drawMs": 0.4,
-          "projected60HzFrameMs": 0.73,
+          "fps": 10,
+          "frameP95ms": 150,
+          "ticksPerSec": 179,
+          "msPerTick": 0.37,
+          "drawMs": 2.9,
+          "projected60HzFrameMs": 3.27,
           "quality": "Low",
           "buffer": [
             390,
@@ -1462,12 +1464,12 @@
           ]
         },
         "fire-lattice": {
-          "fps": 15,
-          "frameP95ms": 83.4,
-          "ticksPerSec": 60.8,
-          "msPerTick": 0.43,
-          "drawMs": 0.5,
-          "projected60HzFrameMs": 0.93,
+          "fps": 10,
+          "frameP95ms": 149.9,
+          "ticksPerSec": 179.5,
+          "msPerTick": 0.67,
+          "drawMs": 2.4,
+          "projected60HzFrameMs": 3.07,
           "quality": "Low",
           "buffer": [
             390,
@@ -1475,12 +1477,12 @@
           ]
         },
         "replicator-soup": {
-          "fps": 15,
-          "frameP95ms": 83.4,
-          "ticksPerSec": 60,
-          "msPerTick": 0.54,
-          "drawMs": 0.79,
-          "projected60HzFrameMs": 1.34,
+          "fps": 10,
+          "frameP95ms": 133.4,
+          "ticksPerSec": 179.3,
+          "msPerTick": 1.53,
+          "drawMs": 6.5,
+          "projected60HzFrameMs": 8.04,
           "quality": "Low",
           "buffer": [
             390,
@@ -1488,12 +1490,12 @@
           ]
         },
         "avalanche": {
-          "fps": 15,
-          "frameP95ms": 83.4,
-          "ticksPerSec": 60.5,
-          "msPerTick": 0.34,
-          "drawMs": 0.64,
-          "projected60HzFrameMs": 0.98,
+          "fps": 7.5,
+          "frameP95ms": 233.4,
+          "ticksPerSec": 179.8,
+          "msPerTick": 0.88,
+          "drawMs": 7.69,
+          "projected60HzFrameMs": 8.56,
           "quality": "Low",
           "buffer": [
             390,
@@ -1501,12 +1503,12 @@
           ]
         },
         "selection-pressure": {
-          "fps": 15,
-          "frameP95ms": 83.4,
-          "ticksPerSec": 60,
-          "msPerTick": 0.65,
-          "drawMs": 3.79,
-          "projected60HzFrameMs": 4.44,
+          "fps": 10,
+          "frameP95ms": 149.9,
+          "ticksPerSec": 180.8,
+          "msPerTick": 1.13,
+          "drawMs": 5.02,
+          "projected60HzFrameMs": 6.15,
           "quality": "Low",
           "buffer": [
             390,
@@ -1518,15 +1520,15 @@
     {
       "name": "performance, v2 Enhanced (WebGL 2 on SwiftShader), 4x CPU throttle",
       "pass": true,
-      "ms": 33486,
+      "ms": 99825,
       "detail": {
         "crystal-garden": {
-          "fps": 12,
-          "frameP95ms": 83.5,
-          "ticksPerSec": 59.3,
-          "msPerTick": 3.58,
-          "drawMs": 3.18,
-          "projected60HzFrameMs": 6.76,
+          "fps": 8.6,
+          "frameP95ms": 150.1,
+          "ticksPerSec": 180.3,
+          "msPerTick": 2.14,
+          "drawMs": 9.62,
+          "projected60HzFrameMs": 11.77,
           "quality": "Low",
           "buffer": [
             390,
@@ -1534,12 +1536,12 @@
           ]
         },
         "healing-bridge": {
-          "fps": 12,
-          "frameP95ms": 83.4,
-          "ticksPerSec": 59.5,
-          "msPerTick": 2.17,
-          "drawMs": 2.9,
-          "projected60HzFrameMs": 5.08,
+          "fps": 8.6,
+          "frameP95ms": 166.6,
+          "ticksPerSec": 180.5,
+          "msPerTick": 1.91,
+          "drawMs": 6.45,
+          "projected60HzFrameMs": 8.36,
           "quality": "Low",
           "buffer": [
             390,
@@ -1547,12 +1549,12 @@
           ]
         },
         "fire-lattice": {
-          "fps": 12,
-          "frameP95ms": 83.4,
-          "ticksPerSec": 59.8,
-          "msPerTick": 4.02,
-          "drawMs": 6.19,
-          "projected60HzFrameMs": 10.21,
+          "fps": 8.6,
+          "frameP95ms": 150,
+          "ticksPerSec": 181.3,
+          "msPerTick": 3.18,
+          "drawMs": 9.23,
+          "projected60HzFrameMs": 12.4,
           "quality": "Low",
           "buffer": [
             390,
@@ -1560,12 +1562,12 @@
           ]
         },
         "replicator-soup": {
-          "fps": 15,
-          "frameP95ms": 83.4,
-          "ticksPerSec": 59.8,
-          "msPerTick": 5.3,
-          "drawMs": 5.32,
-          "projected60HzFrameMs": 10.62,
+          "fps": 8.6,
+          "frameP95ms": 183.3,
+          "ticksPerSec": 180.5,
+          "msPerTick": 5.03,
+          "drawMs": 3.49,
+          "projected60HzFrameMs": 8.52,
           "quality": "Low",
           "buffer": [
             390,
@@ -1573,12 +1575,12 @@
           ]
         },
         "avalanche": {
-          "fps": 12,
-          "frameP95ms": 83.4,
-          "ticksPerSec": 60.5,
-          "msPerTick": 2.09,
-          "drawMs": 4.78,
-          "projected60HzFrameMs": 6.87,
+          "fps": 7.5,
+          "frameP95ms": 166.6,
+          "ticksPerSec": 181.8,
+          "msPerTick": 1.18,
+          "drawMs": 9.03,
+          "projected60HzFrameMs": 10.2,
           "quality": "Low",
           "buffer": [
             390,
@@ -1586,12 +1588,12 @@
           ]
         },
         "selection-pressure": {
-          "fps": 12,
-          "frameP95ms": 83.4,
-          "ticksPerSec": 60,
-          "msPerTick": 4.38,
-          "drawMs": 8.14,
-          "projected60HzFrameMs": 12.52,
+          "fps": 7.5,
+          "frameP95ms": 216.7,
+          "ticksPerSec": 179.5,
+          "msPerTick": 3.87,
+          "drawMs": 6.47,
+          "projected60HzFrameMs": 10.34,
           "quality": "Low",
           "buffer": [
             390,
@@ -1603,65 +1605,65 @@
     {
       "name": "performance, Classic (v1 renderer), no throttle",
       "pass": true,
-      "ms": 33110,
+      "ms": 99173,
       "detail": {
         "crystal-garden": {
-          "fps": 30,
-          "frameP95ms": 66.6,
-          "ticksPerSec": 61,
-          "msPerTick": 0.52,
-          "drawMs": 0.32,
-          "projected60HzFrameMs": 0.84,
+          "fps": 10,
+          "frameP95ms": 166.7,
+          "ticksPerSec": 179,
+          "msPerTick": 0.44,
+          "drawMs": 0.79,
+          "projected60HzFrameMs": 1.23,
           "quality": null,
           "buffer": null
         },
         "healing-bridge": {
-          "fps": 30,
-          "frameP95ms": 66.6,
-          "ticksPerSec": 60.3,
-          "msPerTick": 0.34,
-          "drawMs": 0.26,
-          "projected60HzFrameMs": 0.6,
+          "fps": 10,
+          "frameP95ms": 166.7,
+          "ticksPerSec": 180.3,
+          "msPerTick": 0.29,
+          "drawMs": 0.63,
+          "projected60HzFrameMs": 0.92,
           "quality": null,
           "buffer": null
         },
         "fire-lattice": {
-          "fps": 29.9,
-          "frameP95ms": 50.1,
-          "ticksPerSec": 59.8,
-          "msPerTick": 0.42,
-          "drawMs": 0.35,
-          "projected60HzFrameMs": 0.76,
+          "fps": 12,
+          "frameP95ms": 166.6,
+          "ticksPerSec": 179,
+          "msPerTick": 0.35,
+          "drawMs": 0.53,
+          "projected60HzFrameMs": 0.87,
           "quality": null,
           "buffer": null
         },
         "replicator-soup": {
-          "fps": 30,
-          "frameP95ms": 66.7,
-          "ticksPerSec": 60,
-          "msPerTick": 0.57,
-          "drawMs": 0.39,
-          "projected60HzFrameMs": 0.95,
+          "fps": 12,
+          "frameP95ms": 150,
+          "ticksPerSec": 179.3,
+          "msPerTick": 0.67,
+          "drawMs": 1.89,
+          "projected60HzFrameMs": 2.56,
           "quality": null,
           "buffer": null
         },
         "avalanche": {
-          "fps": 30,
-          "frameP95ms": 66.7,
-          "ticksPerSec": 60,
-          "msPerTick": 0.38,
-          "drawMs": 0.26,
-          "projected60HzFrameMs": 0.64,
+          "fps": 12,
+          "frameP95ms": 150.1,
+          "ticksPerSec": 180.5,
+          "msPerTick": 0.27,
+          "drawMs": 0.75,
+          "projected60HzFrameMs": 1.03,
           "quality": null,
           "buffer": null
         },
         "selection-pressure": {
-          "fps": 30,
-          "frameP95ms": 66.7,
-          "ticksPerSec": 59.8,
-          "msPerTick": 0.64,
-          "drawMs": 0.37,
-          "projected60HzFrameMs": 1.01,
+          "fps": 10,
+          "frameP95ms": 166.7,
+          "ticksPerSec": 180.3,
+          "msPerTick": 0.7,
+          "drawMs": 0.57,
+          "projected60HzFrameMs": 1.27,
           "quality": null,
           "buffer": null
         }
@@ -1670,65 +1672,65 @@
     {
       "name": "performance, Classic (v1 renderer), 4x CPU throttle",
       "pass": true,
-      "ms": 33300,
+      "ms": 99786,
       "detail": {
         "crystal-garden": {
-          "fps": 29.9,
-          "frameP95ms": 66.8,
-          "ticksPerSec": 60.5,
-          "msPerTick": 2.33,
-          "drawMs": 2.16,
-          "projected60HzFrameMs": 4.48,
+          "fps": 10,
+          "frameP95ms": 166.5,
+          "ticksPerSec": 180.8,
+          "msPerTick": 2.39,
+          "drawMs": 2.7,
+          "projected60HzFrameMs": 5.09,
           "quality": null,
           "buffer": null
         },
         "healing-bridge": {
-          "fps": 29.9,
-          "frameP95ms": 66.7,
-          "ticksPerSec": 60.3,
-          "msPerTick": 1.34,
-          "drawMs": 1.97,
-          "projected60HzFrameMs": 3.31,
+          "fps": 10,
+          "frameP95ms": 166.8,
+          "ticksPerSec": 180.5,
+          "msPerTick": 0.96,
+          "drawMs": 2.16,
+          "projected60HzFrameMs": 3.12,
           "quality": null,
           "buffer": null
         },
         "fire-lattice": {
-          "fps": 29.9,
-          "frameP95ms": 66.7,
-          "ticksPerSec": 60.3,
-          "msPerTick": 2.9,
-          "drawMs": 2.1,
-          "projected60HzFrameMs": 5,
+          "fps": 10,
+          "frameP95ms": 183.3,
+          "ticksPerSec": 180,
+          "msPerTick": 1.85,
+          "drawMs": 1.9,
+          "projected60HzFrameMs": 3.75,
           "quality": null,
           "buffer": null
         },
         "replicator-soup": {
-          "fps": 29.9,
-          "frameP95ms": 66.7,
-          "ticksPerSec": 60,
-          "msPerTick": 2.65,
-          "drawMs": 2.06,
-          "projected60HzFrameMs": 4.71,
+          "fps": 10,
+          "frameP95ms": 166.6,
+          "ticksPerSec": 181.3,
+          "msPerTick": 2.97,
+          "drawMs": 2.46,
+          "projected60HzFrameMs": 5.43,
           "quality": null,
           "buffer": null
         },
         "avalanche": {
-          "fps": 29.9,
-          "frameP95ms": 66.7,
-          "ticksPerSec": 60,
-          "msPerTick": 1.45,
-          "drawMs": 0.9,
-          "projected60HzFrameMs": 2.35,
+          "fps": 12,
+          "frameP95ms": 166.7,
+          "ticksPerSec": 180.5,
+          "msPerTick": 1.67,
+          "drawMs": 1.49,
+          "projected60HzFrameMs": 3.16,
           "quality": null,
           "buffer": null
         },
         "selection-pressure": {
-          "fps": 29.9,
-          "frameP95ms": 66.8,
-          "ticksPerSec": 60.8,
-          "msPerTick": 3.34,
-          "drawMs": 3.22,
-          "projected60HzFrameMs": 6.55,
+          "fps": 10,
+          "frameP95ms": 166.6,
+          "ticksPerSec": 180.3,
+          "msPerTick": 3.21,
+          "drawMs": 2.97,
+          "projected60HzFrameMs": 6.18,
           "quality": null,
           "buffer": null
         }
