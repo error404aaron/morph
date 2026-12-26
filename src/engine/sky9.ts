@@ -224,7 +224,8 @@ vec3 terrain9(vec3 d, vec3 eye, vec3 sky, float lod, out float cover) {
     vec3 snow = vec3(0.92, 0.96, 1.0) * lb * 0.55 * (u_sunA9.rgb * lam + amb * 0.8);
     land = mix(land, snow, smoothstep(u_terB9.w, u_terB9.w + 0.06, g.r) * smoothstep(0.5, 0.8, n.y));
     // v9.6 volcanic: lava glowing in the low channels between basalt flows, brighter in thin cracks
-    if (u_terF9.x > 0.0) land = mix(land, vec3(1.0, 0.3, 0.05) * lb * (1.6 + 1.2 * g.a), u_terF9.x * smoothstep(0.235, 0.19, g.r) * (0.55 + 0.45 * g.a)); // narrow flows, not pools
+    // (the ground's alpha holds the crack network for this landscape: lava shows in the seams, more in the low flows)
+    if (u_terF9.x > 0.0) land = mix(land, vec3(1.0, 0.3, 0.05) * lb * 2.2, u_terF9.x * g.a * (0.35 + 0.65 * smoothstep(0.36, 0.22, g.r)));
     c = mix(land, hz * 0.8, 1.0 - exp(-t * u_terD9.w / (u_ter9.z * 3.0))); // far ground meets the ridges' misty feet
     cover = 1.0;
   }
@@ -464,7 +465,10 @@ void main() {
     float h = groundH(st);
     float hx = groundH(st + vec2(e, 0.0)) - groundH(st - vec2(e, 0.0));
     float hz = groundH(st + vec2(0.0, e)) - groundH(st - vec2(0.0, e));
-    o = vec4(clamp(h, 0.0, 1.0), clamp(0.5 - hx * 6.0, 0.0, 1.0), clamp(0.5 - hz * 6.0, 0.0, 1.0), n2(st * 32.0, 32.0));
+    // alpha: colour variation; for volcanic ground the crack network instead (cells of cooled basalt, glowing seams)
+    float va = n2(st * 32.0, 32.0);
+    if (u_kind == 4) { float r; vec2 v = vor9(st * 22.0, 22.0, r); va = 1.0 - smoothstep(0.0, 0.07, v.y); }
+    o = vec4(clamp(h, 0.0, 1.0), clamp(0.5 - hx * 6.0, 0.0, 1.0), clamp(0.5 - hz * 6.0, 0.0, 1.0), va);
   }
 }`;
 
@@ -497,7 +501,7 @@ export const LANDSCAPES: Landscape[] = [
   // flat plateaus, abrupt faces, layered sandstone; terracotta, rust, burnt orange; rust-coloured dust
   { id: 'mesas', name: 'Mesas', low: [0.26, 0.11, 0.055], mid: [0.2, 0.085, 0.045], high: [0.32, 0.16, 0.07], slope: 3, snowLine: 9, strata: 6, height: 1.0, snowCap: 0, fracture: 0.3, haze: 1.0, air: [0.95, 0.6, 0.4], airAmt: 0.5 },
   // v9.6 (owner's roadmap): basalt formations, fractured ground, cooled and glowing lava flows; smoky air
-  { id: 'volcanic', name: 'Volcanic', low: [0.035, 0.032, 0.03], mid: [0.06, 0.055, 0.05], high: [0.09, 0.05, 0.035], slope: 3.4, snowLine: 9, strata: 0, height: 1.0, snowCap: 0, fracture: 0.55, haze: 1.2, air: [0.8, 0.55, 0.4], airAmt: 0.5, lava: 1, vacuum: 0 },
+  { id: 'volcanic', name: 'Volcanic', low: [0.025, 0.023, 0.022], mid: [0.05, 0.046, 0.043], high: [0.09, 0.05, 0.035], slope: 3.4, snowLine: 9, strata: 0, height: 1.0, snowCap: 0, fracture: 0.55, haze: 1.2, air: [0.72, 0.6, 0.54], airAmt: 0.28, lava: 1, vacuum: 0 },
   // frozen soil in frost polygons, exposed stone, snow patches, sparse low growth; cold pale air
   { id: 'tundra', name: 'Tundra', low: [0.07, 0.062, 0.05], mid: [0.095, 0.092, 0.088], high: [0.075, 0.085, 0.06], slope: 2.0, snowLine: 0.53, strata: 0, height: 0.6, snowCap: 0.35, fracture: 0.3, haze: 1.0, air: [0.7, 0.78, 0.92], airAmt: 0.55, lava: 0, vacuum: 0 },
   // open plains, gentle slopes, wind-swept grass; soft blue air
