@@ -150,7 +150,7 @@ neighbours; glints = small bright peaks.
 caught on the sheets and the count did. A pixel brighter than everything around it is now left alone (exp.2). Steps then fall by a
 quarter, not the predicted third. All of v10 still shows about 40% fewer small peaks than v9 in this window, most of them on the
 brass grains; counted on a crystal alone (zoom 4) v10 has slightly more: 7,812 against v9's 7,169.
-Side by side: frames/crystal-refraction-side-by-side.
+Side by side: frames/exp3-crystal-close-up.
 
 ## Suites on v10.9 (EMU)
 v10.9.0-exp.1: menu 11/11, touch 7/7, sky 5/5, weather 4/4, benchmark 4/4, Chromium 31/31, WebKit 15/15, v10 app 12/12, v10 beside
@@ -159,6 +159,19 @@ takes about a second here, and at the old waits 13 and 4 steps ran out of time. 
 does so with v10 off, because parts that read the last frame settle over a few frames (tested on its own: nothing visible moves
 after four frames). exp.2 changes one line of the composite; it was checked with
 the v10 app (13/13, benchmark included) and site (9/9) checks, the motion measure and fresh crystal frames.
+
+## Two faults from the coordinator's frame check (Dec 26, 10.3 to 10.6 exp.2, 10.7 to 10.9 exp.3)
+| Seen | Cause | Fix |
+|---|---|---|
+| Round green spots in a crystal's shadow | the colour was read cell by cell, and a stone's cells have gaps between them | how much colour comes from small mips (one soft patch), which colour from the nearest stone cells |
+| Smoky patches and a dark band on the bare plate (Bridge, Fire Lattice, Avalanche) | real in the build, not only on old sheets: with reflections on, the plate mirrored the *empty studio* about twice as strongly too | where the mirror ray meets no matter the plate keeps v9's own shading |
+
+Evenness of the bare plate (Healing Bridge, brightness across the plate, 0 to 255): v9 71.0 to 76.4, exp.2 69.3 to 78.5, now 73.2 to
+77.7. The earlier entry above that called the blotches fixed was only partly right.
+Checked on 10.9.0-exp.3 (EMU): v10 off = v9.9.0-exp.2 12/12 and v9 and v10 off = v8.2.15-rc.2 12/12 (v8 effects off); v10 app
+12/12 (without the benchmark), site 9/9; glints on a crystal 7,245 against v9's 7,169, in the wider window 249 as before; cost in
+Crystal Garden: reflections +35%, refraction +12%, all +39% (before: +28 to +38, +20, +60; noise about 15%). The older Chromium and
+WebKit suites were not repeated. Sheets: frames/exp3-*.jpg (24 scene frames and the crystal close-up, all opened).
 
 ## Findings for the knowledge base (EMU unless marked)
 1. **A height-field world already owns a G-buffer.** Reflections, occlusion, shadows and refraction can march the cached heights in
