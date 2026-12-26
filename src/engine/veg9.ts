@@ -36,6 +36,16 @@ export const VEG_SETS: VegSet[] = [
   { grass: [0.2, 0.15, 0.07], tip: [0.32, 0.26, 0.14], alt: [0.16, 0.12, 0.07], rock: [0.12, 0.08, 0.05], density: 0.2, rocks: 0.25, alt_: 0.4, height: 18, maxH: 0.55, maxSlope: 0.7 },
   // Mesas: desert shrubs (sage green, rust) and red boulders on the benches
   { grass: [0.07, 0.08, 0.05], tip: [0.13, 0.14, 0.09], alt: [0.14, 0.07, 0.04], rock: [0.22, 0.09, 0.05], density: 0.45, rocks: 0.3, alt_: 0.35, height: 20, maxH: 0.95, maxSlope: 0.8 },
+  // v9.6 Volcanic: almost bare; dark basalt boulders, a few ferns in sheltered spots
+  { grass: [0.04, 0.06, 0.03], tip: [0.07, 0.1, 0.05], alt: [0.05, 0.05, 0.045], rock: [0.035, 0.033, 0.032], density: 0.35, rocks: 0.85, alt_: 0.2, height: 10, maxH: 0.6, maxSlope: 0.7 },
+  // Tundra: low moss and lichen cushions, small frost-heaved stones
+  { grass: [0.06, 0.07, 0.045], tip: [0.1, 0.1, 0.07], alt: [0.1, 0.08, 0.05], rock: [0.1, 0.1, 0.1], density: 0.6, rocks: 0.3, alt_: 0.35, height: 7, maxH: 0.6, maxSlope: 0.75 },
+  // Grasslands: tall wind-swept grass with yellow flowers
+  { grass: [0.07, 0.1, 0.035], tip: [0.22, 0.24, 0.09], alt: [0.24, 0.19, 0.03], rock: [0.09, 0.088, 0.085], density: 1.0, rocks: 0.02, alt_: 0.12, height: 32, maxH: 1.0, maxSlope: 0.7 },
+  // Canyons: sparse shrubs on the benches, fallen boulders
+  { grass: [0.07, 0.08, 0.05], tip: [0.12, 0.13, 0.08], alt: [0.13, 0.08, 0.05], rock: [0.2, 0.09, 0.05], density: 0.3, rocks: 0.45, alt_: 0.3, height: 16, maxH: 0.95, maxSlope: 0.8 },
+  // Lunar: rocks only
+  { grass: [0.1, 0.1, 0.1], tip: [0.12, 0.12, 0.12], alt: [0.1, 0.1, 0.1], rock: [0.2, 0.2, 0.2], density: 0.4, rocks: 1.0, alt_: 0, height: 10, maxH: 1.0, maxSlope: 0.6 },
 ];
 
 export const VEG9_VS = `#version 300 es

@@ -109,7 +109,7 @@ export function fx9Defines(fx: number): string {
 }
 
 /** Uniform values for a look and key light (call per program that declares SKY9_UNIFORMS). */
-export function skyUniforms(look: SkyLook, lightDir: readonly number[], lightCol: readonly number[], storm = 0) {
+export function skyUniforms(look: SkyLook, lightDir: readonly number[], lightCol: readonly number[], storm = 0, vacuum = 0) {
   // v9.5 weather-dependent light: rain or snow greys and darkens the sky, dims the sun on the land and thickens the
   // haze (storm 0 = the look exactly, so the earlier images are unchanged with weather off)
   const w = Math.min(1, Math.max(0, storm));
@@ -117,11 +117,13 @@ export function skyUniforms(look: SkyLook, lightDir: readonly number[], lightCol
   const grey = (c: readonly number[], k: number) => { const l = lum(c) * k; return [c[0] + (l - c[0]) * w * 0.85, c[1] + (l - c[1]) * w * 0.85, c[2] + (l - c[2]) * w * 0.85]; };
   const z = grey(look.zenith, 1.6 - 0.9 * w), h = grey(look.horizon, 0.75), g = grey(look.ground, 0.8);
   const sd = 1 - 0.6 * w;
+  // v9.6 lunar: no air, so the sky goes almost black and loses its haze and aureole (the sun still lights the land)
+  if (vacuum > 0) { const kz = 1 - 0.93 * vacuum, kh = 1 - 0.9 * vacuum; for (let i = 0; i < 3; i++) { z[i] *= kz; h[i] *= kh; } }
   return {
     sun: new Float32Array(lightDir),
     A: new Float32Array([...z, look.falloff * (1 - 0.5 * w)]),
-    B: new Float32Array([...h, look.mie * (1 - 0.7 * w)]),
-    C: new Float32Array([...g, Math.min(1, look.haze + 0.6 * w)]),
+    B: new Float32Array([...h, look.mie * (1 - 0.7 * w) * (1 - vacuum)]),
+    C: new Float32Array([...g, Math.min(1, look.haze + 0.6 * w) * (1 - vacuum)]),
     S: new Float32Array([lightCol[0] * sd, lightCol[1] * sd, lightCol[2] * sd, look.mieG]),
   };
 }
@@ -172,6 +174,7 @@ uniform vec4 u_terA9; // low palette colour (valleys, sand, soil), slope relief 
 uniform vec4 u_terB9; // mid palette colour (rock, cliff faces), snow line on the valley floor (ground height; > 1 none)
 uniform vec4 u_terC9; // high palette colour (grass, accent band, ice), strata bands per unit height (0 none)
 uniform vec4 u_terD9; // ridge height scale, snow cap from this share of a ridge's height (0 none), fracture detail, haze depth
+uniform vec4 u_terF9; // v9.6: lava glow in low ground (0 none), (reserved) x3
 uniform vec4 u_terE9; // the landscape's air: haze tint (rgb, its hue only; brightness follows the look's horizon), how much it tints
 `;
 
@@ -220,6 +223,8 @@ vec3 terrain9(vec3 d, vec3 eye, vec3 sky, float lod, out float cover) {
     vec3 land = alb * (u_sunA9.rgb * lam * 1.25 + amb * 0.6);
     vec3 snow = vec3(0.92, 0.96, 1.0) * lb * 0.55 * (u_sunA9.rgb * lam + amb * 0.8);
     land = mix(land, snow, smoothstep(u_terB9.w, u_terB9.w + 0.06, g.r) * smoothstep(0.5, 0.8, n.y));
+    // v9.6 volcanic: lava glowing in the low channels between basalt flows, brighter in thin cracks
+    if (u_terF9.x > 0.0) land = mix(land, vec3(1.0, 0.3, 0.05) * lb * (1.6 + 1.2 * g.a), u_terF9.x * smoothstep(0.235, 0.19, g.r) * (0.55 + 0.45 * g.a)); // narrow flows, not pools
     c = mix(land, hz * 0.8, 1.0 - exp(-t * u_terD9.w / (u_ter9.z * 3.0))); // far ground meets the ridges' misty feet
     cover = 1.0;
   }
@@ -264,11 +269,11 @@ vec3 terrain9(vec3 d, vec3 eye, vec3 sky, float lod, out float cover) {
         float sn = smoothstep(sl, sl + hmax * 0.05, e) * (1.0 - smoothstep(1.2, 2.6, abs(slope)) * 0.75);
         rc = mix(rc, vec3(0.9, 0.95, 1.0) * lb * 0.6 * (u_sunA9.rgb * lit + amb * 0.9), sn);
       }
-      rc = mix(rc, hz * 0.95, hzK[k] * mix(1.0, 0.7, fy)); // atmospheric perspective: further and lower is hazier
+      rc = mix(rc, hz * 0.95, hzK[k] * mix(1.0, 0.7, fy) * min(1.0, u_terD9.w * 1.2)); // thin air (lunar) keeps far ridges crisp // atmospheric perspective: further and lower is hazier
       // mist at the ridges' feet, the same colour as the far ground; its depth wanders along the range and differs per
       // layer, so the feet fade unevenly instead of along one level line
       float mh = hmax * (0.06 + 0.22 * vn9(vec2(q.x * 0.04 + fk * 7.0, fk * 3.0)));
-      rc = mix(rc, hz * 0.8, exp(-e / mh)); // fully the far-ground colour at the horizon itself: no line where they meet
+      rc = mix(rc, hz * 0.8, exp(-e / mh) * min(1.0, u_terD9.w * 1.2)); // fully the far-ground colour at the horizon itself: no line where they meet
       c = rc;
       cover = 1.0;
     }
@@ -281,7 +286,7 @@ vec3 terrain9(vec3 d, vec3 eye, vec3 sky, float lod, out float cover) {
 export const TERRAIN9_BAKE_FS = `#version 300 es
 precision highp float;
 uniform int u_mode;
-uniform int u_kind; // v9.3 landscape: 0 highlands (9.2), 1 alpine, 2 dunes, 3 mesas
+uniform int u_kind; // v9.3 landscape: 0 highlands (9.2), 1 alpine, 2 dunes, 3 mesas; v9.6: 4 volcanic, 5 tundra, 6 grasslands, 7 canyons, 8 lunar
 uniform vec2 u_size;
 out vec4 o;
 // periodic value noise (lattice wraps at p), so both textures tile seamlessly
@@ -325,8 +330,32 @@ float groundH3(vec2 q) {
   float t = h * 3.0; // three broad tiers with soft risers: an eroded plain of benches, not contour rings
   return (floor(t) + smoothstep(0.55, 1.0, fract(t))) / 3.0 * 0.85 + 0.1 * n2(q * 24.0, 24.0);
 }
+// v9.6 cellular noise (periodic): distance to the nearest feature point (F1) and the gap to the second (F2 - F1)
+vec2 vor9(vec2 x, float p, out float rnd) {
+  vec2 i = floor(x), f = fract(x);
+  float d1 = 8.0, d2 = 8.0; rnd = 0.0;
+  for (int yy = -1; yy <= 1; yy++) for (int xx = -1; xx <= 1; xx++) {
+    vec2 g = vec2(float(xx), float(yy)), c = mod(i + g, p);
+    vec2 o = vec2(h2(c), h2(c + 19.0));
+    float d = length(g + o - f);
+    if (d < d1) { d2 = d1; d1 = d; rnd = h2(c + 37.0); } else if (d < d2) d2 = d;
+  }
+  return vec2(d1, d2 - d1);
+}
+// volcanic: rough fractured basalt in flows, lower channels (where lava glows)
+float groundH4(vec2 q) { return 0.3 + groundH1(q) * 0.35 - smoothstep(0.55, 0.78, n2(q * 5.0, 5.0) * 0.7 + n2(q * 10.0, 10.0) * 0.3) * 0.22; }
+// tundra: patterned ground, frost polygons with raised centres and troughs along their edges
+float groundH5(vec2 q) { float r; vec2 v = vor9(q * 26.0, 26.0, r); return 0.34 + groundH0(q) * 0.16 + 0.08 * smoothstep(0.0, 0.25, v.y) + 0.05 * r; }
+// grasslands: gentle open plain
+float groundH6(vec2 q) { return 0.3 + groundH0(q) * 0.35; }
+// canyons: benches with a river channel winding through
+float groundH7(vec2 q) { float c = abs(n2(q * 3.0, 3.0) * 0.8 + n2(q * 9.0, 9.0) * 0.2 - 0.5); return groundH3(q) * 0.9 - smoothstep(0.05, 0.0, c) * 0.25; }
+// lunar: craters at two scales (bowls with raised rims) on smooth regolith
+float crater9(vec2 q, float p) { float r; vec2 v = vor9(q * p, p, r); float rad = 0.18 + 0.3 * r; float d = v.x / rad; return r > 0.35 ? 0.12 * smoothstep(1.4, 1.0, d) * smoothstep(0.7, 1.0, d) - 0.16 * smoothstep(1.0, 0.0, d) : 0.0; }
+float groundH8(vec2 q) { return 0.45 + 0.08 * n2(q * 8.0, 8.0) + crater9(q, 9.0) + 0.5 * crater9(q + 0.37, 27.0); }
 float groundH(vec2 q) {
   if (u_kind == 2) return groundH2(q) + 0.012 * sin(q.y * 1800.0 + n2(q * 64.0, 64.0) * 6.0); // wind ripples on the sand
+  if (u_kind >= 4) return u_kind == 4 ? groundH4(q) : u_kind == 5 ? groundH5(q) : u_kind == 6 ? groundH6(q) : u_kind == 7 ? groundH7(q) : groundH8(q);
   return u_kind == 1 ? groundH1(q) : u_kind == 3 ? groundH3(q) : groundH0(q);
 }
 // v9.3 rework: the profile repeats RIDGE9_REPEAT times around the horizon, so the narrow portrait view (about 16
@@ -335,7 +364,8 @@ float groundH(vec2 q) {
 // phase of each layer per landscape, chosen so the fixed view (about 0.18 of a repeat either side of straight ahead)
 // frames a full feature on the near layer with a dip that shows the layers behind (scored offline, rk.py in the
 // cycle notes)
-const float RIDGE9_OFF[16] = float[16](0.52, 0.16, 0.22, 0.8,  0.01, 0.29, 0.66, 0.06,  0.73, 0.58, 0.24, 0.69,  0.74, 0.12, 0.14, 0.44);
+const float RIDGE9_OFF[36] = float[36](0.52, 0.16, 0.22, 0.8,  0.01, 0.29, 0.66, 0.06,  0.73, 0.58, 0.24, 0.69,  0.74, 0.12, 0.14, 0.44,
+  0.16, 0.62, 0.76, 0.62,  0.79, 0.93, 0.98, 0.94,  0.76, 0.96, 0.01, 0.24,  0.83, 0.24, 0.96, 0.08,  0.62, 0.18, 0.0, 0.23); // v9.6 rows: rk2.py
 float ridgeK(float x, int k) {
   float seed = float(k) * 23.0 + 3.0;
   x = fract(x + RIDGE9_OFF[u_kind * 4 + k]);
@@ -366,14 +396,57 @@ float ridgeK(float x, int k) {
     float crest = pow(smoothstep(0.0, 0.8, c), 1.4) * (1.0 - smoothstep(0.8, 1.0, c));
     return 0.08 + (0.4 + 0.6 * h1(mod(floor(w), f0) + seed)) * crest * 0.85;
   }
-  // mesas: flat plateaus with abrupt vertical faces and a scree slope at their feet, open plain between buttes
-  float f0 = float(6 - (k > 0 ? 1 : 0) - (k > 1 ? 1 : 0));
+  if (u_kind == 3) {
+    // mesas: flat plateaus with abrupt vertical faces and a scree slope at their feet, open plain between buttes
+    float f0 = float(6 - (k > 0 ? 1 : 0) - (k > 1 ? 1 : 0));
+    float s = 0.0, a = 0.6, f = 1.0;
+    for (int i = 0; i < 4; i++) { s += a * n1(x * f * f0 + seed, f0 * f); a *= 0.45; f *= 2.0; }
+    float cliff = smoothstep(0.52, 0.535, s);
+    float scree = smoothstep(0.42, 0.52, s);
+    float top = 0.62 + 0.3 * smoothstep(0.66, 0.68, s); // some buttes stand a tier higher
+    return 0.05 + scree * 0.18 + cliff * (top - 0.18);
+  }
+  if (u_kind == 4) {
+    // volcanic (v9.6): stratovolcano cones with concave flanks and a crater notch at the summit, over a low lava plain
+    float f0 = k < 2 ? 5.0 : k == 2 ? 4.0 : 3.0;
+    float h = 0.04 + 0.08 * n1(x * 8.0 + seed, 8.0);
+    float cx = x * f0, ci = floor(cx);
+    for (int j = -1; j <= 1; j++) {
+      float c = ci + float(j), cm = mod(c, f0);
+      float pos = c + 0.3 + 0.4 * h1(cm + seed);
+      float ht = 0.45 + 0.55 * h1(cm + seed + 11.0);
+      float w = 0.35 + 0.3 * h1(cm + seed + 5.0);
+      float dd = abs(cx - pos) / w;
+      h = max(h, ht * pow(max(1.0 - dd, 0.0), 1.7) - ht * 0.14 * smoothstep(0.12, 0.0, dd));
+    }
+    return h;
+  }
+  if (u_kind == 5 || u_kind == 6) {
+    // tundra: low rolling ground; grasslands: broader, gentler swells (heights kept low by the landscape's height)
+    float f0 = u_kind == 5 ? float(6 - (k > 1 ? 1 : 0)) : float(4 - (k > 2 ? 1 : 0));
+    float s = 0.0, a = 0.62, f = 1.0;
+    for (int i = 0; i < 4; i++) { s += a * n1(x * f * f0 + seed, f0 * f); a *= u_kind == 5 ? 0.42 : 0.32; f *= 2.0; }
+    return 0.1 + 0.6 * smoothstep(0.18, 0.88, s);
+  }
+  if (u_kind == 7) {
+    // canyons: a high, nearly level rim cut by deep gorges, a bench stepping down before each
+    float f0 = float(5 - (k > 1 ? 1 : 0));
+    float s = 0.0, a = 0.6, f = 1.0;
+    for (int i = 0; i < 4; i++) { s += a * n1(x * f * f0 + seed, f0 * f); a *= 0.45; f *= 2.0; }
+    float rim = 0.74 + 0.05 * n1(x * 40.0 + seed, 40.0);
+    return clamp(rim - smoothstep(0.43, 0.41, s) * 0.18 - smoothstep(0.37, 0.33, s) * 0.5, 0.05, 1.0);
+  }
+  // lunar: old rounded hills worn smooth, crater rims standing on the skyline
+  float f0 = float(5 - (k > 1 ? 1 : 0));
   float s = 0.0, a = 0.6, f = 1.0;
-  for (int i = 0; i < 4; i++) { s += a * n1(x * f * f0 + seed, f0 * f); a *= 0.45; f *= 2.0; }
-  float cliff = smoothstep(0.52, 0.535, s);
-  float scree = smoothstep(0.42, 0.52, s);
-  float top = 0.62 + 0.3 * smoothstep(0.66, 0.68, s); // some buttes stand a tier higher
-  return 0.05 + scree * 0.18 + cliff * (top - 0.18);
+  for (int i = 0; i < 3; i++) { s += a * n1(x * f * f0 + seed, f0 * f); a *= 0.4; f *= 2.0; }
+  float h = 0.1 + 0.45 * smoothstep(0.2, 0.85, s);
+  float cx = x * f0 * 2.0, ci = floor(cx), cm = mod(ci, f0 * 2.0);
+  if (h1(cm + seed + 3.0) > 0.45) {
+    float dd = abs(cx - ci - 0.5) / (0.3 + 0.15 * h1(cm + seed));
+    h += 0.14 * smoothstep(1.0, 0.75, dd) * smoothstep(0.35, 0.7, dd) - 0.08 * smoothstep(0.7, 0.2, dd);
+  }
+  return clamp(h, 0.02, 1.0);
 }
 void main() {
   vec2 st = gl_FragCoord.xy / u_size;
@@ -411,6 +484,8 @@ export interface Landscape {
   low: [number, number, number]; mid: [number, number, number]; high: [number, number, number];
   slope: number; snowLine: number; strata: number; height: number; snowCap: number; fracture: number; haze: number;
   air: [number, number, number]; airAmt: number;
+  /** v9.6: lava glow (volcanic), vacuum (lunar: near-black sky, no haze) */
+  lava?: number; vacuum?: number;
 }
 export const LANDSCAPES: Landscape[] = [
   // rolling hills, exposed rock, broad valleys; earthy brown, muted green, grey; soft blue-grey mist
@@ -421,4 +496,14 @@ export const LANDSCAPES: Landscape[] = [
   { id: 'dunes', name: 'Dunes', low: [0.3, 0.2, 0.09], mid: [0.36, 0.25, 0.11], high: [0.4, 0.3, 0.14], slope: 2.4, snowLine: 9, strata: 0, height: 0.7, snowCap: 0, fracture: 0.05, haze: 1.3, air: [0.95, 0.76, 0.45], airAmt: 0.6 },
   // flat plateaus, abrupt faces, layered sandstone; terracotta, rust, burnt orange; rust-coloured dust
   { id: 'mesas', name: 'Mesas', low: [0.26, 0.11, 0.055], mid: [0.2, 0.085, 0.045], high: [0.32, 0.16, 0.07], slope: 3, snowLine: 9, strata: 6, height: 1.0, snowCap: 0, fracture: 0.3, haze: 1.0, air: [0.95, 0.6, 0.4], airAmt: 0.5 },
+  // v9.6 (owner's roadmap): basalt formations, fractured ground, cooled and glowing lava flows; smoky air
+  { id: 'volcanic', name: 'Volcanic', low: [0.035, 0.032, 0.03], mid: [0.06, 0.055, 0.05], high: [0.09, 0.05, 0.035], slope: 3.4, snowLine: 9, strata: 0, height: 1.0, snowCap: 0, fracture: 0.55, haze: 1.2, air: [0.8, 0.55, 0.4], airAmt: 0.5, lava: 1, vacuum: 0 },
+  // frozen soil in frost polygons, exposed stone, snow patches, sparse low growth; cold pale air
+  { id: 'tundra', name: 'Tundra', low: [0.07, 0.062, 0.05], mid: [0.095, 0.092, 0.088], high: [0.075, 0.085, 0.06], slope: 2.0, snowLine: 0.53, strata: 0, height: 0.6, snowCap: 0.35, fracture: 0.3, haze: 1.0, air: [0.7, 0.78, 0.92], airAmt: 0.55, lava: 0, vacuum: 0 },
+  // open plains, gentle slopes, wind-swept grass; soft blue air
+  { id: 'grasslands', name: 'Grasslands', low: [0.06, 0.08, 0.03], mid: [0.1, 0.105, 0.05], high: [0.09, 0.11, 0.04], slope: 2.2, snowLine: 9, strata: 0, height: 0.6, snowCap: 0, fracture: 0.15, haze: 0.9, air: [0.65, 0.72, 0.85], airAmt: 0.45, lava: 0, vacuum: 0 },
+  // deep gorges, stratified cliffs, eroded rock; warm dusty air
+  { id: 'canyons', name: 'Canyons', low: [0.22, 0.13, 0.07], mid: [0.24, 0.1, 0.05], high: [0.3, 0.2, 0.12], slope: 3.2, snowLine: 9, strata: 8, height: 1.0, snowCap: 0, fracture: 0.3, haze: 1.0, air: [0.95, 0.65, 0.45], airAmt: 0.45, lava: 0, vacuum: 0 },
+  // impact craters, grey regolith, scattered rocks, a barren horizon under a black sky
+  { id: 'lunar', name: 'Lunar', low: [0.2, 0.195, 0.19], mid: [0.26, 0.255, 0.25], high: [0.3, 0.3, 0.3], slope: 3.0, snowLine: 9, strata: 0, height: 0.7, snowCap: 0, fracture: 0.2, haze: 0.08, air: [0.5, 0.5, 0.5], airAmt: 0, lava: 0, vacuum: 1 },
 ];
