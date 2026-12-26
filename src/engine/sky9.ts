@@ -227,6 +227,19 @@ float rshadow9(float phi, float e, int k) {
   return res;
 }
 #endif
+// v9.9: true where terrain9 will cover this direction (the valley floor, or a ridge layer), by the same tests it uses;
+// the caller then skips the analytic sky there, which those pixels never show (at full terrain strength)
+bool covered9(vec3 d) {
+  float e = d.y;
+#ifdef V9_GROUND
+  if (e < 0.0) return true;
+#endif
+  float hmax = 0.085 * u_terD9.x;
+  if (e < 0.0 || e >= hmax) return false;
+  float phi = (atan(d.x, -d.z) / TAU9 + 0.5) * RIDGE9_REPEAT;
+  vec4 rh = textureLod(u_ridge9, vec2(phi, 0.25), 0.0) * hmax;
+  return e < max(max(rh.x, rh.y), max(rh.z, rh.w));
+}
 vec3 terrain9(vec3 d, vec3 eye, vec3 sky, float lod, out float cover) {
   // each landscape has its own air (owner's spec: atmospheric character per type): the look's horizon colour takes
   // the landscape's haze hue at the same brightness (blue-grey mist, thin cool air, golden dust, rust dust)

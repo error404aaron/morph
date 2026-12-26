@@ -314,7 +314,11 @@ void main() {
   // terrain at its own resolution) stands in for it
   // with detail on, the sky above the land comes from the sky function itself: the cube holds the land at its own
   // (128 px) resolution, which showed as a dark halo above sharp silhouettes (v9.3 rework)
-  if (u_fx9.z > 0.5) s9 = terrain9(d9, u_eye9, d9.y > -0.03 && d9.y < 0.2 ? sky9(d9) : s9, -1.0, cv9); // only near the land
+  bool near9 = d9.y > -0.03 && d9.y < 0.2;
+#ifdef V9_DETAIL
+  if (near9 && u_ter9.w >= 1.0 && covered9(d9)) near9 = false; // v9.9: land covers it, so the sky (and clouds) are not shown
+#endif
+  if (u_fx9.z > 0.5) s9 = terrain9(d9, u_eye9, near9 ? sky9(d9) : s9, -1.0, cv9); // only near the land
   else cv9 = d9.y < 0.0 ? 1.0 : 0.0;
 #endif
   s9 += u_sunA9.rgb * u_fx9.y * smoothstep(0.99986, 0.99993, dot(d9, u_sun9)) * (1.0 - cv9);

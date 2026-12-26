@@ -1277,6 +1277,64 @@ export class EngineRenderer implements WorldRenderer {
       if (!this.skip.has('surface')) gl.drawElements(gl.TRIANGLES, mesh.count, mesh.type, 0);
       draws++; tris += mesh.count / 3;
     };
+    // v9.4 vegetation: instanced plants and rocks on the valley floor (see veg9.ts), alpha-tested with depth writes.
+    // v9.9: in the v7 order it draws before the backdrop, so the backdrop's (costly) terrain pixels under plants and rocks
+    // fail the depth test before shading; the picture is the same (the cards are opaque and nearer than the backdrop)
+    const drawVeg9 = () => {
+      this.veg9Count = 0;
+      if ((this.fx9 & FX9.veg) && (this.fx9 & FX9.terrain) && (this.fx9 & FX9.sky) && this.ground9Tex && this.s9[4] > 0 && !this.skip.has('veg')) {
+        if (!this.veg9Prog) this.veg9Prog = program(gl, VEG9_VS, VEG9_FS, 'veg9');
+        const p = this.veg9Prog, u = p.u, VS9 = VEG_SETS[this.landscape] ?? VEG_SETS[0];
+        // the floor the camera sees: corner and edge rays meet the ground plane (rays above the horizon stop at R)
+        const R = 7000, gy = TERRAIN9.groundY, I = v.inv, e = v.eye;
+        let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+        for (const [nx, ny] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, -1], [0, 1], [-1, 0], [1, 0]]) {
+          const un = (z: number) => { const W = I[3] * nx + I[7] * ny + I[11] * z + I[15]; return [(I[0] * nx + I[4] * ny + I[8] * z + I[12]) / W, (I[1] * nx + I[5] * ny + I[9] * z + I[13]) / W, (I[2] * nx + I[6] * ny + I[10] * z + I[14]) / W]; };
+          const a = un(-1), b = un(1), dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
+          let k = dy < -1e-6 ? (gy - e[1]) / dy : Infinity;
+          const hl = Math.hypot(dx, dz) || 1;
+          if (!(k * hl < R)) k = R / hl;
+          const px = e[0] + dx * k, pz = e[2] + dz * k;
+          x0 = Math.min(x0, px); x1 = Math.max(x1, px); z0 = Math.min(z0, pz); z1 = Math.max(z1, pz);
+        }
+        const shed = this.ebrOn && !this.off7.has('shed9');
+        const NMAX = shed ? 3000 : 6000;
+        let cell = 22;
+        const area = Math.max(1, (x1 - x0) * (z1 - z0));
+        if (area / (cell * cell) > NMAX) cell = Math.sqrt(area / NMAX);
+        const gx0 = Math.floor(x0 / cell) * cell, gz0 = Math.floor(z0 / cell) * cell;
+        const nxC = Math.max(1, Math.ceil((x1 - gx0) / cell)), nzC = Math.max(1, Math.ceil((z1 - gz0) / cell));
+        const n = Math.min(nxC * nzC, NMAX);
+        this.veg9Count = n;
+        gl.useProgram(p.prog);
+        this.setSky9(u);
+        gl.uniformMatrix4fv(u.u_viewProj, false, v.viewProj);
+        gl.uniform3fv(u.u_eye, v.eye);
+        gl.uniform3fv(u.u_camR, camR);
+        gl.uniform4f(u.u_grid9, gx0, gz0, cell, nxC);
+        gl.uniform4f(u.u_veg9, this.time, this.s9[3], Math.min(1, this.s9[4]), R);
+        gl.uniform4f(u.u_vegA9, VS9.grass[0], VS9.grass[1], VS9.grass[2], VS9.rocks);
+        gl.uniform4f(u.u_vegB9, VS9.tip[0], VS9.tip[1], VS9.tip[2], VS9.alt_);
+        gl.uniform4f(u.u_vegC9, VS9.alt[0], VS9.alt[1], VS9.alt[2], VS9.height);
+        gl.uniform4f(u.u_vegD9, VS9.rock[0], VS9.rock[1], VS9.rock[2], VS9.density);
+        gl.uniform2f(u.u_vegE9, VS9.maxH, VS9.maxSlope);
+        // v9.8: plants and rocks in the ground's sun shadow (not under load); fewer blades on far plants
+        gl.uniform2f(u.u_vegF9, (this.fx9 & FX9.shadows) && !shed ? 1 : 0, (this.fx9 & FX9.detail) ? 1 : 0);
+        // the plate's screen rectangle (its corners projected, shrunk 2% for the frame's bevel)
+        { const M = v.viewProj; let ax = Infinity, ay = Infinity, bx = -Infinity, by = -Infinity;
+          for (const [wx, wy] of [[0, 0], [this.gw, 0], [0, -this.gh], [this.gw, -this.gh]]) {
+            const cw = M[3] * wx + M[7] * wy + M[11] * PICK_Z9 + M[15];
+            const nx = (M[0] * wx + M[4] * wy + M[8] * PICK_Z9 + M[12]) / cw, ny = (M[1] * wx + M[5] * wy + M[9] * PICK_Z9 + M[13]) / cw;
+            ax = Math.min(ax, nx); bx = Math.max(bx, nx); ay = Math.min(ay, ny); by = Math.max(by, ny);
+          }
+          const sx = (bx - ax) * 0.02, sy = (by - ay) * 0.02;
+          gl.uniform4f(u.u_occ9, ax + sx, ay + sy, bx - sx, by - sy); }
+        gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND);
+        gl.bindVertexArray(this.quad);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
+        draws++; tris += n * 2;
+      }
+    };
     if (!v7 || this.off7.has('order')) {
       // v6 order: background, relief, microstructures
       drawBg(false);
@@ -1295,6 +1353,7 @@ export class EngineRenderer implements WorldRenderer {
       tp = this.mark('micro', tp);
       gl.depthFunc(gl.LESS);
       drawSurface();
+      drawVeg9();
       gl.depthFunc(gl.LEQUAL);
       gl.depthMask(false);
       drawBg(true);
@@ -1357,60 +1416,7 @@ export class EngineRenderer implements WorldRenderer {
       }
       gl.disable(gl.BLEND);
     }
-    // v9.4 vegetation: instanced plants and rocks on the valley floor (see veg9.ts), alpha-tested with depth writes
-    this.veg9Count = 0;
-    if ((this.fx9 & FX9.veg) && (this.fx9 & FX9.terrain) && (this.fx9 & FX9.sky) && this.ground9Tex && this.s9[4] > 0 && !this.skip.has('veg')) {
-      if (!this.veg9Prog) this.veg9Prog = program(gl, VEG9_VS, VEG9_FS, 'veg9');
-      const p = this.veg9Prog, u = p.u, VS9 = VEG_SETS[this.landscape] ?? VEG_SETS[0];
-      // the floor the camera sees: corner and edge rays meet the ground plane (rays above the horizon stop at R)
-      const R = 7000, gy = TERRAIN9.groundY, I = v.inv, e = v.eye;
-      let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
-      for (const [nx, ny] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, -1], [0, 1], [-1, 0], [1, 0]]) {
-        const un = (z: number) => { const W = I[3] * nx + I[7] * ny + I[11] * z + I[15]; return [(I[0] * nx + I[4] * ny + I[8] * z + I[12]) / W, (I[1] * nx + I[5] * ny + I[9] * z + I[13]) / W, (I[2] * nx + I[6] * ny + I[10] * z + I[14]) / W]; };
-        const a = un(-1), b = un(1), dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
-        let k = dy < -1e-6 ? (gy - e[1]) / dy : Infinity;
-        const hl = Math.hypot(dx, dz) || 1;
-        if (!(k * hl < R)) k = R / hl;
-        const px = e[0] + dx * k, pz = e[2] + dz * k;
-        x0 = Math.min(x0, px); x1 = Math.max(x1, px); z0 = Math.min(z0, pz); z1 = Math.max(z1, pz);
-      }
-      const shed = this.ebrOn && !this.off7.has('shed9');
-      const NMAX = shed ? 3000 : 6000;
-      let cell = 22;
-      const area = Math.max(1, (x1 - x0) * (z1 - z0));
-      if (area / (cell * cell) > NMAX) cell = Math.sqrt(area / NMAX);
-      const gx0 = Math.floor(x0 / cell) * cell, gz0 = Math.floor(z0 / cell) * cell;
-      const nxC = Math.max(1, Math.ceil((x1 - gx0) / cell)), nzC = Math.max(1, Math.ceil((z1 - gz0) / cell));
-      const n = Math.min(nxC * nzC, NMAX);
-      this.veg9Count = n;
-      gl.useProgram(p.prog);
-      this.setSky9(u);
-      gl.uniformMatrix4fv(u.u_viewProj, false, v.viewProj);
-      gl.uniform3fv(u.u_eye, v.eye);
-      gl.uniform3fv(u.u_camR, camR);
-      gl.uniform4f(u.u_grid9, gx0, gz0, cell, nxC);
-      gl.uniform4f(u.u_veg9, this.time, this.s9[3], Math.min(1, this.s9[4]), R);
-      gl.uniform4f(u.u_vegA9, VS9.grass[0], VS9.grass[1], VS9.grass[2], VS9.rocks);
-      gl.uniform4f(u.u_vegB9, VS9.tip[0], VS9.tip[1], VS9.tip[2], VS9.alt_);
-      gl.uniform4f(u.u_vegC9, VS9.alt[0], VS9.alt[1], VS9.alt[2], VS9.height);
-      gl.uniform4f(u.u_vegD9, VS9.rock[0], VS9.rock[1], VS9.rock[2], VS9.density);
-      gl.uniform2f(u.u_vegE9, VS9.maxH, VS9.maxSlope);
-      // v9.8: plants and rocks in the ground's sun shadow (not under load); fewer blades on far plants
-      gl.uniform2f(u.u_vegF9, (this.fx9 & FX9.shadows) && !shed ? 1 : 0, (this.fx9 & FX9.detail) ? 1 : 0);
-      // the plate's screen rectangle (its corners projected, shrunk 2% for the frame's bevel)
-      { const M = v.viewProj; let ax = Infinity, ay = Infinity, bx = -Infinity, by = -Infinity;
-        for (const [wx, wy] of [[0, 0], [this.gw, 0], [0, -this.gh], [this.gw, -this.gh]]) {
-          const cw = M[3] * wx + M[7] * wy + M[11] * PICK_Z9 + M[15];
-          const nx = (M[0] * wx + M[4] * wy + M[8] * PICK_Z9 + M[12]) / cw, ny = (M[1] * wx + M[5] * wy + M[9] * PICK_Z9 + M[13]) / cw;
-          ax = Math.min(ax, nx); bx = Math.max(bx, nx); ay = Math.min(ay, ny); by = Math.max(by, ny);
-        }
-        const sx = (bx - ax) * 0.02, sy = (by - ay) * 0.02;
-        gl.uniform4f(u.u_occ9, ax + sx, ay + sy, bx - sx, by - sy); }
-      gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND);
-      gl.bindVertexArray(this.quad);
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
-      draws++; tris += n * 2;
-    }
+    if (!v7 || this.off7.has('order')) drawVeg9(); // (v7 order: drawn before the backdrop, above)
     // v9.3 weather: instanced rain streaks or snow flakes, depth-tested against the scene, no depth writes
     if ((this.fx9 & (FX9.rain | FX9.snow)) && this.s9[2] > 0 && !this.skip.has('weather')) {
       if (!this.wx9Prog) this.wx9Prog = program(gl, WEATHER9_VS, WEATHER9_FS, 'weather9');
