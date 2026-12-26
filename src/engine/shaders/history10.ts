@@ -53,7 +53,11 @@ vec4 reflect10(vec2 g, float h, vec3 R, float rough, float near) {
       float a = tp, b = t;
       for (int k = 0; k < 3; k++) { float m = 0.5 * (a + b); vec3 qm = vec3(g, h + 0.02) + d * m; if (hgt10(qm.xy) > qm.z) b = m; else a = m; }
       vec3 H = vec3(g, h) + d * b;
-      float w; vec3 c = hist10(vec3(H.x, -H.y, hgt10(H.xy)), rough * b * 14.0, w);
+      // the picture shows matter from above, so its side walls are a thin dark rim in it: read a little further in, where the
+      // same body shows its colour (more so the lower the ray struck)
+      vec2 q = H.xy + d.xy / max(hl, 1e-3) * (0.35 + 0.65 * smoothstep(0.6, 0.0, H.z - h));
+      if (hgt10(q) < H.z) q = H.xy;
+      float w; vec3 c = hist10(vec3(q.x, -q.y, hgt10(q)), rough * b * 14.0, w);
       return vec4(c, w * smoothstep(1.0, 0.8, float(i) / float(N)) * (near > 0.0 ? smoothstep(near * 0.4, near, b) : 1.0));
     }
     tp = t; t += dt;
