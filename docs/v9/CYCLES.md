@@ -584,3 +584,32 @@ artifacts/v9/cost-v94.json (exp.1), cost-v94e2.json (exp.2).
   whether to split the bake shader.
 - Finding (EMU): software-rendered WebKit builds shader code at first draw, so first-load time measures shader size;
   clear the shader cache (XDG cache folder) before timing, or the numbers are not comparable.
+
+## 9.9 look fixes (v9.9.0-exp.2, Dec 26, thread "Build MORPH v10 rendering architecture")
+
+The coordinator opened the 9.9 sheets and listed five faults. All five were real. Visual only; the simulation is untouched.
+
+| Seen | Cause | Fix |
+|---|---|---|
+| Lunar: brown cloud bands | clouds were drawn whatever the landscape, and only 90% of the warm horizon colour was removed | no clouds without air; horizon and zenith go neutral and near black |
+| Alpine: tallest peak cut flat | the profile rose above 1 and was clamped; its rounded top also sat in the framed view | profile scaled so no summit reaches 1 (max 0.95), stronger jagged detail near summits, near layer turned so a sharp summit is framed, landscape height raised to match |
+| Grasslands: grass ends on a line | the card grid was rounded up to whole rows, then the count cut at 6000, which dropped the nearest rows | whole rows only (a few per cent over 6000), and rows just below the bottom edge added, since tall grass there reaches into the picture |
+| Canyons and Mesas floors alike | Canyons used the mesas' plain with a river cut in, and near-equal colours | own floor: a level plateau cut by a winding gorge and side canyons with stepped, banded walls; paler buff and cream rock |
+| Tundra and Grasslands: no land on the horizon in today's view | every ridge is drawn at 48% height in today's view to keep tall summits inside its strip; these low lands then stayed under the plate's edge | low landscapes keep 80 to 90% of their height there (also Lunar); decided on the frames: a low line of land shows |
+Also fixed on the way: volcano craters had a bump where the notch should be.
+
+### Cold first load in software WebKit
+Same machine, fresh profile and shader cache, time to tick 30 (scripts/v9-webkit-cold.mjs, EMU, one or two runs each):
+9.3 exp.3 9.3 s, 9.5 10.5 s, 9.9 exp.1 31.0 s, 9.9 exp.2 12.9 and 13.6 s.
+- The ridge profile is now worked out in JavaScript (src/engine/ridge9.ts, about 10 ms per landscape in Node) with the same
+  integer hash and uploaded as half float, instead of a shader that ran the profile sixty times per texel.
+- The valley-floor bake is compiled for one landscape at a time (a constant in place of a uniform), not all nine at once.
+- Ridges of Highlands, Dunes, Mesas, Tundra and Canyons keep their shapes (compared by eye with exp.1 in today's view).
+- (The earlier record's 56 to 77 s came from a slower machine; only figures from one machine compare.)
+
+### Exactness (EMU)
+New frame tool scripts/v10-shot.mjs: the app's loop is stopped and the visual state settled with a fixed clock and a reset
+visual random sequence, so v8-off frames repeat exactly between runs (the earlier tool compared animated states).
+- v9 off, v8 effects off, against v8.2.15-rc.2: 24/24 frames identical (6 scenes, 4 qualities).
+- v9 off, all eight v8 effects on: 8/24 identical, the rest 1 to 39 colour values of 1.3 to 5.3 million (max step 23), v8's
+  known run-to-run noise in crystal edges.

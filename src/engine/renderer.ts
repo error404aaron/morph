@@ -26,7 +26,8 @@ import { WEATHER9_VS, WEATHER9_FS } from './weather9';
 import { VEG9_VS, VEG9_FS, VEG_SETS } from './veg9';
 import { PICK_Z as PICK_Z9 } from './camera3d';
 const FX9_WX = 32 | 64 | 128; // FX9.rain | FX9.snow | FX9.veg: parts drawn by their own programs, never compiled into the scene's
-import { FX9, fx9Defines, skyUniforms, SKY_LOOKS, SKY9_BAKE_FS, TERRAIN9, TERRAIN9_BAKE_FS, LANDSCAPES } from './sky9';
+import { FX9, fx9Defines, skyUniforms, SKY_LOOKS, SKY9_BAKE_FS, TERRAIN9, terrain9BakeFS, LANDSCAPES } from './sky9';
+import { ridgeProfile, RIDGE9_W } from './ridge9';
 
 export interface EngineLevel {
   name: string;
@@ -289,7 +290,7 @@ export class EngineRenderer implements WorldRenderer {
     gl.uniform4fv(u.u_skyC9, k.C); gl.uniform4fv(u.u_sunA9, k.S);
     this.fx9u[0] = this.s9[0]; this.fx9u[1] = look.sun; this.fx9u[2] = this.ter9Detail ? 1 : 0; this.fx9u[3] = this.off7.has('cov9') ? 0 : 1; // (test switch: 9.9 sky skip)
     // v9.5 clouds: cover from the slider, more under weather; the clock drifts them
-    gl.uniform4f(u.u_cl9, this.time, (this.fx9 & FX9.clouds) ? Math.min(0.95, this.s9[5] + 0.55 * storm) : 0, storm, this.s9[3]);
+    gl.uniform4f(u.u_cl9, this.time, (this.fx9 & FX9.clouds) && !((this.fx9 & FX9.terrain) && L9.vacuum) ? Math.min(0.95, this.s9[5] + 0.55 * storm) : 0, storm, this.s9[3]);
     gl.uniform4fv(u.u_fx9, this.fx9u);
     if (u.u_ter9) {
       this.ter9u[0] = TERRAIN9.groundY; this.ter9u[1] = TERRAIN9.tile; this.ter9u[2] = TERRAIN9.haze; this.ter9u[3] = this.s9[1];
@@ -300,7 +301,7 @@ export class EngineRenderer implements WorldRenderer {
       gl.uniform4f(u.u_terC9, L.high[0], L.high[1], L.high[2], L.strata);
       // v9.3: today's view shows only about -0.4 to +2.9 degrees above the plate, so ridges are drawn at 48% height there
       // (summits and plateau tops with sky above them); the wider view shows up to about +5.9 degrees and full height
-      gl.uniform4f(u.u_terD9, L.height * (0.48 + 0.52 * this.view.vista), L.snowCap, L.fracture, L.haze);
+      gl.uniform4f(u.u_terD9, L.height * ((L.near ?? 0.48) + (1 - (L.near ?? 0.48)) * this.view.vista), L.snowCap, L.fracture, L.haze);
       gl.uniform4f(u.u_terE9, L.air[0], L.air[1], L.air[2], L.airAmt);
       gl.uniform4f(u.u_terF9, L.lava ?? 0, L.strataK ?? 0, L.erosion ?? 0, (this.fx9 & FX9.shadows) ? 1 : 0); // v9.8 shadows (compiled in only when on)
       if (this.ridge9Tex && this.ground9Tex) {
@@ -1297,6 +1298,8 @@ export class EngineRenderer implements WorldRenderer {
           const px = e[0] + dx * k, pz = e[2] + dz * k;
           x0 = Math.min(x0, px); x1 = Math.max(x1, px); z0 = Math.min(z0, pz); z1 = Math.max(z1, pz);
         }
+        // plants rooted just below the bottom edge still reach into the picture (9.9 exp.2)
+        z1 += VS9.height * 2.5;
         const shed = this.ebrOn && !this.off7.has('shed9');
         const NMAX = shed ? 3000 : 6000;
         let cell = 22;
@@ -1304,7 +1307,9 @@ export class EngineRenderer implements WorldRenderer {
         if (area / (cell * cell) > NMAX) cell = Math.sqrt(area / NMAX);
         const gx0 = Math.floor(x0 / cell) * cell, gz0 = Math.floor(z0 / cell) * cell;
         const nxC = Math.max(1, Math.ceil((x1 - gx0) / cell)), nzC = Math.max(1, Math.ceil((z1 - gz0) / cell));
-        const n = Math.min(nxC * nzC, NMAX);
+        // whole rows only: cutting the count at NMAX dropped the nearest rows, which ended the grass on a line above the
+        // bottom edge (9.9 exp.2); rounding up may draw a few per cent more than NMAX
+        const n = nxC * nzC;
         this.veg9Count = n;
         gl.useProgram(p.prog);
         this.setSky9(u);
@@ -1683,32 +1688,29 @@ export class EngineRenderer implements WorldRenderer {
     if (this.ridge9Tex) gl.deleteTexture(this.ridge9Tex);
     if (this.ground9Tex) gl.deleteTexture(this.ground9Tex);
     this.ter9Kind = kind;
-    const prog = program(gl, QUAD_VS, TERRAIN9_BAKE_FS, 'terrain9-bake');
+    const prog = program(gl, QUAD_VS, terrain9BakeFS(kind), 'terrain9-bake');
     const fb = gl.createFramebuffer()!;
-    const make = (w: number, h: number, mips: number, wrapS: number, wrapT: number) => {
+    const make = (w: number, h: number, mips: number, wrapS: number, wrapT: number, fmt: number) => {
       const t = gl.createTexture()!;
       gl.bindTexture(gl.TEXTURE_2D, t);
-      gl.texStorage2D(gl.TEXTURE_2D, mips, gl.RGBA8, w, h);
+      gl.texStorage2D(gl.TEXTURE_2D, mips, fmt, w, h);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mips > 1 ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrapS);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrapT);
       return t;
     };
-    this.ridge9Tex = make(4096, 2, 1, gl.REPEAT, gl.CLAMP_TO_EDGE);
-    this.ground9Tex = make(512, 512, 10, gl.REPEAT, gl.REPEAT);
+    this.ridge9Tex = make(RIDGE9_W, 2, 1, gl.REPEAT, gl.CLAMP_TO_EDGE, gl.RGBA16F); // half float: filterable in core WebGL 2
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, RIDGE9_W, 2, gl.RGBA, gl.FLOAT, ridgeProfile(kind));
+    this.ground9Tex = make(512, 512, 10, gl.REPEAT, gl.REPEAT, gl.RGBA8);
     gl.useProgram(prog.prog);
     gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
     gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.disable(gl.SCISSOR_TEST);
     gl.bindVertexArray(this.quad);
-    for (const [mode, tex, w, h] of [[0, this.ridge9Tex, 4096, 2], [1, this.ground9Tex, 512, 512]] as const) {
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
-      gl.viewport(0, 0, w, h);
-      gl.uniform1i(prog.u.u_mode, mode);
-      gl.uniform1i(prog.u.u_kind, kind);
-      gl.uniform2f(prog.u.u_size, w, h);
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    }
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.ground9Tex, 0);
+    gl.viewport(0, 0, 512, 512);
+    gl.uniform2f(prog.u.u_size, 512, 512);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     gl.bindVertexArray(null);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.bindTexture(gl.TEXTURE_2D, this.ground9Tex);

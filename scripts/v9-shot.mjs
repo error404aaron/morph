@@ -40,7 +40,7 @@ for (const exp of (process.env.EXPS || 'crystal-garden,healing-bridge,fire-latti
       console.log('probe', exp, view, JSON.stringify(await page.evaluate(() => { const v = window.__morph.renderer.view, I = v.inv, H = 1688; const el = (row) => { const ny = 1 - 2 * row / H; const u = (z) => { const X = I[0] * 0 + I[4] * ny + I[8] * z + I[12], Y = I[1] * 0 + I[5] * ny + I[9] * z + I[13], Z = I[2] * 0 + I[6] * ny + I[10] * z + I[14], W = I[3] * 0 + I[7] * ny + I[11] * z + I[15]; return [X / W, Y / W, Z / W]; }; const a = u(-1), b = u(1); const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], L = Math.hypot(...d); return +(Math.asin(d[1] / L) * 180 / Math.PI).toFixed(2); }; return { r0: el(0), r100: el(100), r170: el(170), r250: el(250), r400: el(400) }; }))); }
   await page.evaluate((view) => { const r = window.__morph.renderer, c = r.view.camera; c.reset(true); r.view.vista = view === 'vista' ? 1 : 0; if (view === 'zoom') c.zoomAt(3, c.gw * 0.5, c.gh * 0.3, true); }, view);
   for (const { n: name, fx, fx9, look, sky, land, wx, s: st } of LOOKS) {
-    const d = await page.evaluate(async ([fx, st, fx9, look, sky, land, wx]) => {
+    const d = await page.evaluate(async ([fx, st, fx9, look, sky, land, wx, reps]) => {
       const m = window.__morph, r = m.renderer, w = m.engine.world, now = 1000;
       r.skip.add('particles');
       r.fx8 = fx; r.s8?.set(st); r.time = 0; r.fx9 = fx9; r.skyLook = look; r.s9[0] = sky; r.landscape = land; if (wx) { const [i, w] = wx.split('/').map(Number); r.s9[2] = i; r.s9[3] = w; }
@@ -49,13 +49,13 @@ for (const exp of (process.env.EXPS || 'crystal-garden,healing-bridge,fire-latti
       r.vs.update = () => false; if (r.dyn6) r.dyn6.update = () => {};
       r.invalidate7?.(); r.draw(w, now, 0); r.readFrame();
       const ts = [];
-      for (let k = 0; k < 5; k++) { const t0 = performance.now(); r.draw(w, now, 0); r.readFrame(); ts.push(performance.now() - t0); }
+      for (let k = 0; k < reps; k++) { const t0 = performance.now(); r.draw(w, now, 0); r.readFrame(); ts.push(performance.now() - t0); }
       const px = r.readFrame();
       r.vs.update = vsU; if (r.dyn6) r.dyn6.update = phU; r.skip.delete('particles');
       ts.sort((a, b) => a - b);
       let bin = ''; for (let i = 0; i < px.length; i += 0x8000) bin += String.fromCharCode.apply(null, px.subarray(i, i + 0x8000));
-      return { w: r.canvas.width, h: r.canvas.height, ms: ts[2], b64: btoa(bin) };
-    }, [fx, st, fx9, look, sky, land, wx]);
+      return { w: r.canvas.width, h: r.canvas.height, ms: ts[ts.length >> 1], b64: btoa(bin) };
+    }, [fx, st, fx9, look, sky, land, wx, Number(process.env.REPS || 5)]);
     writeFileSync(join(OUT, `${exp}-${view}-${name}.rgba`), Buffer.from(d.b64, 'base64'));
     meta.rows.push({ exp, view, name, fx, fx9, look, sky, w: d.w, h: d.h, medianDrawMs: +d.ms.toFixed(1) });
     console.log(exp, view, name, d.w + 'x' + d.h, d.ms.toFixed(1), 'ms');

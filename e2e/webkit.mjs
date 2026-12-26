@@ -74,7 +74,7 @@ await wd('POST', `${S}/window/rect`, { width: 390, height: 844 });
 await R.check('app loads without errors', async () => {
   await js('window.__errs = []; return 1');
   await wd('POST', `${S}/url`, { url: BASE });
-  await waitFor('return !!(window.__morph && window.__morph.debug().tick > 30)');
+  await waitFor('return !!(window.__morph && window.__morph.debug().tick > 30)', Number(process.env.FIRST_LOAD_MS || 15000));
   await js("window.__errs = []; addEventListener('error', (e) => window.__errs.push(String(e.message))); addEventListener('unhandledrejection', (e) => window.__errs.push(String(e.reason))); return 1");
   const vp = await js('return [innerWidth, innerHeight, devicePixelRatio, navigator.userAgent]');
   R.meta.viewport = vp;
