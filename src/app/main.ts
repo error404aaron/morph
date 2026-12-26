@@ -12,6 +12,7 @@ import { GLRenderer } from '../render/glRenderer';
 import { LivingRenderer, V3_LEVELS } from '../render/v3/livingRenderer';
 import { EngineRenderer, ENGINE_LEVELS, FX8 } from '../engine/renderer';
 import { FX9, SKY_LOOKS, LANDSCAPES } from '../engine/sky9';
+import { FX10_ROWS, FX10_ALL, S10_DEF } from '../engine/fx10';
 import { nearestRank } from './stats';
 import { QualityController, LEVELS, type QualityMode } from '../render/quality';
 import type { WorldRenderer } from '../render/types';
@@ -34,7 +35,8 @@ const AUTO_CAP_MS = 20000;
  */
 const PREF_NS = typeof location !== 'undefined' && /^\/morph\/(index\.html)?$/.test(location.pathname) ? 'morph.main.'
   // v9.1: the /morph/v9/ preview keeps its effect settings and run logs apart from /morph/v8/ (v8 finding 66)
-  : typeof location !== 'undefined' && /^\/morph\/v9\//.test(location.pathname) ? 'morph.v9p.' : 'morph.';
+  : typeof location !== 'undefined' && /^\/morph\/v9\//.test(location.pathname) ? 'morph.v9p.'
+  : typeof location !== 'undefined' && /^\/morph\/v10\//.test(location.pathname) ? 'morph.v10p.' : 'morph.'; // v10: likewise
 // v8.2.15: where the sustained run keeps its progress (one run, overwritten by the next)
 const SUSTAIN_KEY = PREF_NS + 'v8.sustain';
 // v8.2.15-rc.1: the last touch test
@@ -127,6 +129,21 @@ function readFx9(): Fx9Pref {
     }
   } catch { /* defaults */ }
   return { ...FX9_DEF };
+}
+// v10 graphics: one switch per part, a strength where it means something, and the parts the saved settings knew (parts added
+// since then start at their defaults). All off draws the v9 image exactly.
+const PREF_FX10 = PREF_NS + 'v10.fx';
+function readFx10(): { fx: number; s: number[] } {
+  const d = { fx: FX10_ALL, s: S10_DEF.slice() };
+  try {
+    const j = JSON.parse(readPref(PREF_FX10) ?? 'null');
+    if (j && typeof j.fx === 'number' && Array.isArray(j.s)) {
+      const known = Number(j.k) || 0;
+      for (const r of FX10_ROWS) if (r.idx !== undefined && known & r.bit) d.s[r.idx] = Math.min((r.max ?? 100) / 100, Math.max(0, Number(j.s[r.idx]) || 0));
+      return { fx: (j.fx | (FX10_ALL & ~known)) & FX10_ALL, s: d.s };
+    }
+  } catch { /* defaults */ }
+  return d;
 }
 function readFx8(): { fx: number; s: number[] } {
   const d = { fx: FX8_ALL, s: FX8_ROWS.map((r) => r.def / 100) };
@@ -273,7 +290,9 @@ class App {
         g.s8.set(f8.s);
         const f9 = readFx9();
         g.fx9 = f9.fx; g.s9[0] = f9.s; g.s9[1] = f9.t; g.skyLook = f9.look; g.landscape = f9.land; g.s9[2] = f9.wi; g.s9[3] = f9.ww; g.view.vista = f9.vw; g.s9[4] = f9.g; g.s9[5] = f9.c; // v9.3: wider view, off by default (owner's choice to change)
+        const f10 = readFx10(); g.fx10 = f10.fx; g.s10.set(f10.s);
         g.forceDensity = readPref(PREF_MESH8) === 'fine' ? undefined : 1; // v8.2.5: Light is the default (owner Dec 20 23:55)
+        g.prime(); // v10.9: one set of shaders, with the effects chosen above; a compile error lands in the catch below
         g.onLost = () => this.onGpuLost(g, 'engine');
         g.onRestored = () => {
           window.clearTimeout(this.restoreTimer);
@@ -542,6 +561,11 @@ class App {
       <div class="row-between"><span>Wind <span class="muted small" id="wind9v"></span></span></div>
       <input class="range" id="wx9-wind" type="range" min="0" max="100" step="5" aria-label="Wind strength" />
       <div class="seg" id="look9">${SKY_LOOKS.map((l, i) => `<button data-l="${i}">${l.name}</button>`).join('')}</div>
+      <h3>v10 graphics</h3>
+      <div class="row-between"><span>All v10 parts <span class="muted small">off: the v9 picture</span></span><button class="switch" id="fx10-all" role="switch" aria-checked="true" aria-label="All v10 parts"></button></div>
+      ${FX10_ROWS.map((r) => `<div class="row-between"><span>${r.name} <span class="muted small" id="fx10v-${r.bit}">${r.note ?? ''}</span></span><button class="switch" id="fx10-${r.bit}" role="switch" aria-checked="true" aria-label="${r.name}"></button></div>
+      ${r.idx !== undefined ? `<input class="range" id="fx10s-${r.bit}" type="range" min="0" max="${r.max ?? 100}" step="5" aria-label="${r.name} strength" />` : ''}`).join('')}
+      <p class="muted small" id="fx10-note"></p>
       <div class="row-between"><span>Surface mesh</span><div class="seg" id="mesh8" style="min-width:150px"><button data-m="fine">Fine</button><button data-m="light">Light</button></div></div>
       <div class="row-between"><span>Heat overlay</span><button class="switch" id="heat-view" role="switch" aria-checked="false" aria-label="Heat overlay"></button></div>
       <h3>Run</h3>
@@ -606,6 +630,12 @@ class App {
     const saveFx9 = (r: EngineRenderer) => writePref(PREF_FX9, JSON.stringify({ fx: r.fx9, s: +r.s9[0].toFixed(2), t: +r.s9[1].toFixed(2), look: r.skyLook, land: r.landscape, wi: +r.s9[2].toFixed(2), ww: +r.s9[3].toFixed(2), vw: r.view.vista ? 1 : 0, g: +r.s9[4].toFixed(2), c: +r.s9[5].toFixed(2), sh: 1 }));
     const eng = (): EngineRenderer | null => (this.renderer.kind === 'engine' ? (this.renderer as EngineRenderer) : null);
     // the sky switch turns its parts on and off together; terrain and its valley floor need the sky
+    const saveFx10 = (r: EngineRenderer) => writePref(PREF_FX10, JSON.stringify({ fx: r.fx10, s: Array.from(r.s10, (x) => +x.toFixed(2)), k: FX10_ALL }));
+    $('#fx10-all', sheet).addEventListener('click', () => { const r = eng(); if (!r) return; r.fx10 = r.fx10 ? 0 : FX10_ALL; saveFx10(r); this.syncMenu(); });
+    for (const row of FX10_ROWS) {
+      $(`#fx10-${row.bit}`, sheet).addEventListener('click', () => { const r = eng(); if (!r) return; r.fx10 ^= row.bit; saveFx10(r); this.syncMenu(); });
+      if (row.idx !== undefined) $(`#fx10s-${row.bit}`, sheet).addEventListener('input', (e) => { const r = eng(); if (!r) return; r.s10[row.idx!] = Number((e.target as HTMLInputElement).value) / 100; saveFx10(r); this.syncMenu(); });
+    }
     $('#fx9-sky', sheet).addEventListener('click', () => { const r = eng(); if (!r) return; r.fx9 = r.fx9 & FX9.sky ? r.fx9 & FX9_WX : FX9_MASK | (r.fx9 & FX9_WX); saveFx9(r); this.syncMenu(); });
     // v9.3: landscape, weather (independent of the sky switch), intensity and wind
     $('#v9-cl', sheet).addEventListener('click', () => { const r = eng(); if (!r || !(r.fx9 & FX9.sky)) return; r.fx9 ^= FX9.clouds; saveFx9(r); this.syncMenu(); });
@@ -753,6 +783,20 @@ class App {
       $('#wx9v').textContent = wx ? `${wa.value}%` : 'off';
       $('#wind9v').textContent = wx ? `${ww.value}%` : '';
       document.querySelectorAll<HTMLButtonElement>('#look9 [data-l]').forEach((b) => { b.setAttribute('aria-pressed', String(!!r && Number(b.dataset.l) === r.skyLook)); b.disabled = !on; });
+    }
+    {
+      const r = kind === 'engine' ? (this.renderer as EngineRenderer) : null;
+      const can = !!r && r.fx10Can;
+      const all = $('#fx10-all') as HTMLButtonElement; all.setAttribute('aria-checked', String(can && r!.fx10 !== 0)); all.disabled = !can;
+      $('#fx10-note').textContent = r && !can ? 'v10 parts need Studio lighting (under v8 rendering) switched on.' : '';
+      for (const row of FX10_ROWS) {
+        const on = can && (r!.fx10 & row.bit) !== 0;
+        const sw = $(`#fx10-${row.bit}`) as HTMLButtonElement; sw.setAttribute('aria-checked', String(on)); sw.disabled = !can;
+        if (row.idx === undefined) continue;
+        const sl = $(`#fx10s-${row.bit}`) as HTMLInputElement, pct = r ? Math.round(r.s10[row.idx] * 100) : row.def ?? 100;
+        sl.value = String(pct); sl.disabled = !on;
+        $(`#fx10v-${row.bit}`).textContent = on ? `${pct}%` : 'off';
+      }
     }
     ($('#bench-btn') as HTMLButtonElement).disabled = kind !== 'engine';
     ($('#bench8-btn') as HTMLButtonElement).disabled = kind !== 'engine';
@@ -1375,8 +1419,9 @@ class App {
     await this.autosave();
     this.closeSheets();
     const r = this.renderer as EngineRenderer;
-    const saved = { engine: this.engine, playing: this.playing, speedIdx: this.speedIdx, mode: this.quality.mode, v7: r.v7, fx8: r.fx8, mesh: r.forceDensity, ebrArmed: r.ebrArmed, fx9: r.fx9, vista: r.view.vista };
+    const saved = { engine: this.engine, playing: this.playing, speedIdx: this.speedIdx, mode: this.quality.mode, v7: r.v7, fx8: r.fx8, mesh: r.forceDensity, ebrArmed: r.ebrArmed, fx9: r.fx9, fx10: r.fx10, vista: r.view.vista };
     r.view.vista = 0; // v9.3: benchmarks keep v8's view so the columns stay comparable
+    r.fx10 = 0; // v10: likewise, its own columns only
     r.fx9 = 0; // v9.1: the benchmarks measure v7/v8 exactly as before; v9 environment columns come with 9.5
     const meshName = r.forceDensity === 1 ? 'Light' : 'Fine';
     // v8: the effects as set in the menu (all four if every one is off, so the comparison still means something)
@@ -1396,7 +1441,7 @@ class App {
     // v8.2.3 "Profile v8 frame": on iOS a 1x1 readPixels does not wait for the GPU, so a per-phase timing measures only
     // CPU submission. Instead, take one part of the frame away at a time and read the frame interval: what it saves is
     // that part's real cost (all eight effects, fixed High, adaptive held off, each run twice, mirrored)
-    const RUNS: { label: string; v7: boolean; fx: number; fx9?: number; auto: boolean; scale?: number; skip?: string[]; mesh?: 'fine' | 'light'; dbg?: number; live?: boolean; paused?: boolean }[] = opts.env9
+    const RUNS: { label: string; v7: boolean; fx: number; fx9?: number; fx10?: number; auto: boolean; scale?: number; skip?: string[]; mesh?: 'fine' | 'light'; dbg?: number; live?: boolean; paused?: boolean }[] = opts.env9
       ? [
           // v9.2 consolidated device check: v8 against v9 (sky and terrain on), v9 without terrain (the terrain's cost at
           // fixed High), and Auto as in normal use for both
@@ -1482,6 +1527,7 @@ class App {
           r.v7 = run.v7;
           r.fx8 = run.fx;
           r.fx9 = run.fx9 ?? 0;
+          r.fx10 = run.fx10 ?? 0;
           this.engine = new Engine(ex.id, 1);
           for (let i = 0; i < 300; i++) this.engine.tick();
           r.snap();
@@ -1550,7 +1596,7 @@ class App {
       this.engine = saved.engine;
       r.v7 = saved.v7;
       r.fx8 = saved.fx8;
-      r.fx9 = saved.fx9; r.view.vista = saved.vista;
+      r.fx9 = saved.fx9; r.fx10 = saved.fx10; r.view.vista = saved.vista;
       r.forceDensity = saved.mesh;
       r.dbg8 = 0;
       r.profile = false; r.phaseSum = null;

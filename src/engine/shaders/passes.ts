@@ -369,12 +369,63 @@ uniform vec4 u_sub; // EBR: xy = part of the scene drawn this frame, zw = clamp 
 #ifdef V8_HAZE
 uniform vec3 u_sun; // v8 B: screen position of the key light (uv) and haze strength
 #endif
+#ifdef V10_EDGE
+uniform vec2 u_texel10;
+#endif
 in vec2 v_uv;
 out vec4 o;
 ${TONEMAP}
+#ifdef V10_VOL
+uniform vec2 u_airPx10;
+uniform sampler2D u_air10; // 10.5 scattered light rgb, share let through
+#endif
+#ifdef V10_EDGE
+// 10.7 edge smoothing: find how bright the four corner neighbours are, and where a steep step runs through the pixel, average
+// along the step (the idea of Lottes' FXAA, 2009; own short form in linear light, brightness compressed so that highlights do
+// not decide). Pixels without a step return as they were.
+vec3 edge10(vec2 uv, vec3 c) {
+  vec2 px = u_texel10;
+  vec3 W = vec3(0.3, 0.59, 0.11);
+  vec3 a = texture(u_scene, min(uv + px * vec2(-1.0, -1.0), u_sub.zw)).rgb, b = texture(u_scene, min(uv + px * vec2(1.0, -1.0), u_sub.zw)).rgb;
+  vec3 d = texture(u_scene, min(uv + px * vec2(-1.0, 1.0), u_sub.zw)).rgb, e = texture(u_scene, min(uv + px, u_sub.zw)).rgb;
+  vec4 l = vec4(dot(a, W), dot(b, W), dot(d, W), dot(e, W)); l = l / (l + 0.25);
+  float m = dot(c, W); m = m / (m + 0.25);
+  float lo = min(m, min(min(l.x, l.y), min(l.z, l.w))), hi = max(m, max(max(l.x, l.y), max(l.z, l.w)));
+  if (hi - lo < max(0.045, hi * 0.13)) return c;
+  vec2 dir = vec2(-((l.x + l.y) - (l.z + l.w)), (l.x + l.z) - (l.y + l.w));
+  float red = max((l.x + l.y + l.z + l.w) * 0.03, 0.008);
+  dir = clamp(dir / (min(abs(dir.x), abs(dir.y)) + red), -6.0, 6.0) * px;
+  vec3 A = 0.5 * (texture(u_scene, min(uv - dir / 6.0, u_sub.zw)).rgb + texture(u_scene, min(uv + dir / 6.0, u_sub.zw)).rgb);
+  vec3 B = A * 0.5 + 0.25 * (texture(u_scene, min(uv - dir * 0.5, u_sub.zw)).rgb + texture(u_scene, min(uv + dir * 0.5, u_sub.zw)).rgb);
+  float lb = dot(B, W); lb = lb / (lb + 0.25);
+  return lb < lo || lb > hi ? A : B;
+}
+#endif
+#ifdef V10_P3
+// 10.8: from the display-encoded sRGB value to Display P3 (same transfer curve, wider primaries). With no widening the colour
+// is exactly the sRGB one; widening lets strongly coloured light leave the sRGB triangle, by its own saturation only.
+vec3 toP3(vec3 e) {
+  e = clamp(e, 0.0, 1.0);
+  vec3 lin = mix(e / 12.92, pow((e + 0.055) / 1.055, vec3(2.4)), step(0.04045, e));
+  float mx = max(lin.r, max(lin.g, lin.b)), mn = min(lin.r, min(lin.g, lin.b));
+  float sat = mx > 1e-4 ? (mx - mn) / mx : 0.0;
+  float Y = dot(lin, vec3(0.2126, 0.7152, 0.0722));
+  lin = Y + (lin - Y) * (1.0 + 0.32 * u_fx10b.w * smoothstep(0.35, 0.95, sat));
+  vec3 p = vec3(dot(lin, vec3(0.822462, 0.177538, 0.0)), dot(lin, vec3(0.033194, 0.966806, 0.0)), dot(lin, vec3(0.017083, 0.072397, 0.910520)));
+  p = clamp(p, 0.0, 1.0);
+  return mix(p * 12.92, 1.055 * pow(p, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, p));
+}
+#endif
 float h12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 void main() {
   vec3 c = texture(u_scene, min(v_uv * u_sub.xy, u_sub.zw)).rgb;
+#ifdef V10_EDGE
+  if (u_fx10b.z > 0.0) c = edge10(v_uv * u_sub.xy, c);
+#endif
+#ifdef V10_VOL
+  { // four reads spread the small target's step pattern evenly (it was drawn with a different offset in each pixel)
+    vec2 q = u_airPx10 * 0.75; vec4 ar = 0.25 * (texture(u_air10, v_uv + q) + texture(u_air10, v_uv - q) + texture(u_air10, v_uv + vec2(q.x, -q.y)) + texture(u_air10, v_uv + vec2(-q.x, q.y))); c = c * ar.a + ar.rgb; }
+#endif
 #ifdef V8_BLOOM
   // v8 controlled bloom: a smaller core and a wider, softer halo
   vec3 b = texture(u_bloom1, v_uv).rgb * 0.5 + texture(u_bloom2, v_uv).rgb * 1.15;
@@ -405,6 +456,9 @@ void main() {
 #else
   c = aces(c * u_exposure);
   c = toSRGB(c);
+#endif
+#ifdef V10_P3
+  c = toP3(c);
 #endif
   c += (h12(gl_FragCoord.xy) - 0.5) / 255.0;
   o = vec4(c, 1.0);

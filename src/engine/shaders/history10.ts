@@ -1,0 +1,63 @@
+/**
+ * v10 history (10.3 reflections of matter, 10.6 refraction, 10.7 temporal smoothing). The scene is drawn into two targets in
+ * turn, so the last frame can be read while this one is drawn, with no copy and no extra pass. The surface shader finds
+ * *where* to look by marching its reflected or refracted ray through the cached heights (the matter's own G-buffer, in grid
+ * space), and reads *what is there* from the last frame. Needs CACHE_SAMPLE (cacheUV, u_cacheA) and FIELD.
+ */
+export const HISTORY10 = `
+#if defined(V10_SSR) || defined(V10_REFR) || defined(V10_TAA)
+uniform sampler2D u_hist10;    // last frame's scene, linear HDR
+uniform mat4 u_prevVP10;       // its view and projection
+uniform vec4 u_histSub10;      // xy the part of the target it covered, zw 1 / target size; x = 0 when there is no last frame
+// the last frame's colour of the world point P; w 0 outside the picture (fading in over its outer 6%)
+vec3 hist10(vec3 P, float rad, out float w) {
+  vec4 c = u_prevVP10 * vec4(P, 1.0);
+  vec2 s = c.xy / c.w * 0.5 + 0.5;
+  vec2 e = min(s, 1.0 - s);
+  w = u_histSub10.x > 0.0 ? smoothstep(0.0, 0.06, min(e.x, e.y)) : 0.0;
+  if (w <= 0.0) return vec3(0.0);
+  vec2 lim = u_histSub10.xy - u_histSub10.zw;
+  vec2 uv = min(s * u_histSub10.xy, lim);
+  vec3 h = textureLod(u_hist10, uv, 0.0).rgb;
+  if (rad > 0.6) {
+    // a rough surface gathers light from around the hit: four more reads on a small ring
+    vec2 r = u_histSub10.zw * min(rad, 14.0);
+    h = (h * 2.0 + textureLod(u_hist10, clamp(uv + r * vec2(0.9, 0.4), vec2(0.0), lim), 0.0).rgb + textureLod(u_hist10, clamp(uv + r * vec2(-0.4, 0.9), vec2(0.0), lim), 0.0).rgb
+       + textureLod(u_hist10, clamp(uv + r * vec2(-0.9, -0.4), vec2(0.0), lim), 0.0).rgb + textureLod(u_hist10, clamp(uv + r * vec2(0.4, -0.9), vec2(0.0), lim), 0.0).rgb) / 6.0;
+  }
+  return min(h, vec3(12.0));
+}
+float hgt10(vec2 g) { return textureLod(u_cacheA, cacheUV(g), 0.0).r; }
+#endif
+#ifdef V10_SSR
+vec4 g_mir10 = vec4(0.0); // what the plate mirrors at this pixel: colour, and how much of the ray it stops
+vec4 g_met10 = vec4(0.0); // the same for smooth metal
+// March a reflected ray (world R from grid point g at height h) over the cached heights. Returns colour and weight.
+vec4 reflect10(vec2 g, float h, vec3 R, float rough) {
+  vec3 d = vec3(R.x, -R.y, R.z); // grid space
+  float top = u_maxDepth + 1.2 - h;
+  if (d.z <= 0.02 && top <= 0.0) return vec4(0.0);
+  float hl = length(d.xy);
+  float T = min(top / max(d.z, 0.05), 11.0 / max(hl, 1e-3)); // leaves the tallest matter, or 11 cells away
+  if (hl * T < 0.3) return vec4(0.0); // straight up: nothing beside the ray to mirror
+  // one coarse read says whether any matter stands along the ray (large bare areas stop here)
+  if (textureLod(u_field, (g + d.xy * T * 0.5) / u_grid, 3.0).r + textureLod(u_field, g / u_grid, 2.0).r < 0.004) return vec4(0.0);
+  const int N = 12;
+  float dt = T / float(N), t = dt * 0.5, tp = 0.0;
+  for (int i = 0; i < N; i++) {
+    vec3 q = vec3(g, h + 0.02) + d * t;
+    float dh = hgt10(q.xy) - q.z;
+    if (dh > 0.0) {
+      // hit between tp and t: two halvings, then read the picture there
+      float a = tp, b = t;
+      for (int k = 0; k < 3; k++) { float m = 0.5 * (a + b); vec3 qm = vec3(g, h + 0.02) + d * m; if (hgt10(qm.xy) > qm.z) b = m; else a = m; }
+      vec3 H = vec3(g, h) + d * b;
+      float w; vec3 c = hist10(vec3(H.x, -H.y, hgt10(H.xy)), rough * b * 14.0, w);
+      return vec4(c, w * smoothstep(1.0, 0.8, float(i) / float(N)));
+    }
+    tp = t; t += dt;
+  }
+  return vec4(0.0);
+}
+#endif
+`;

@@ -10,7 +10,7 @@ import { M } from '../sim/materials';
 import type { World } from '../sim/world';
 import type { WorldRenderer } from '../render/types';
 import { QualityController } from '../render/quality';
-import { program, type GL, type Program } from '../render/gl/util';
+import { program, startPrograms, type GL, type PendingPrograms, type Program } from '../render/gl/util';
 import { Viewport3D } from './camera3d';
 import { VisualState, EV_ASSEMBLE, EV_FRAGMENT } from './adapter';
 import { STYLES, STYLE_INDEX, materialUniforms, type StyleId, type StyleDef } from './materials';
@@ -28,6 +28,9 @@ import { PICK_Z as PICK_Z9 } from './camera3d';
 const FX9_WX = 32 | 64 | 128; // FX9.rain | FX9.snow | FX9.veg: parts drawn by their own programs, never compiled into the scene's
 import { FX9, fx9Defines, skyUniforms, SKY_LOOKS, SKY9_BAKE_FS, TERRAIN9, terrain9BakeFS, LANDSCAPES } from './sky9';
 import { ridgeProfile, RIDGE9_W } from './ridge9';
+import { FX10, FX10_POST, FX10_LIGHT, FX10_HIST, FX10_SHED, SHED10, fx10Defines, S10_DEF, shFromFaces } from './fx10';
+import { light10FS } from './shaders/light10';
+import { air10FS } from './shaders/air10';
 
 export interface EngineLevel {
   name: string;
@@ -157,6 +160,7 @@ export class EngineRenderer implements WorldRenderer {
   }
   // GPU
   private P: Record<string, Program> = {};
+  private built = false; // v10.9: false until the first set exists (made with the settings in force, not in the constructor)
   private texField!: WebGLTexture;
   private texAttr!: WebGLTexture;
   private texOcc!: WebGLTexture;
@@ -244,6 +248,150 @@ export class EngineRenderer implements WorldRenderer {
   meshPer8 = 0;
   private env8Key = '';
   private env8Progs = new Map<string, Program>();
+  /** v10 parts (bit mask of FX10, see fx10.ts and docs/v10/ARCHITECTURE.md). 0 = the v9 image exactly. They build on v8's
+   *  studio cube, so with v8's Studio lighting off they are off too (fx10On). */
+  fx10 = 0;
+  private fx10Built = 0;
+  /** v10 strengths (S10 order) */
+  readonly s10 = new Float32Array(S10_DEF);
+  get fx10Can(): boolean { return (this.fx8 & FX8.env) !== 0 && this.hdr && this.v7 && this.style.id === 'materials'; }
+  get fx10On(): number { return this.fx10Can ? this.fx10 & ~(this.p3Can ? 0 : FX10.p3) & ~(this.useCache ? 0 : FX10.vol | FX10_LIGHT | FX10_HIST) : 0; }
+  /** 10.8: the browser can present Display P3 from WebGL and the screen is wide enough to show it (forceP3: tests) */
+  forceP3 = false;
+  get p3Can(): boolean { return 'drawingBufferColorSpace' in this.gl && (this.forceP3 || (typeof matchMedia === 'function' && matchMedia('(color-gamut: p3)').matches)); }
+  /** 10.7: 1 while the view moves, falling to 0 within a few frames of it stopping (a still view is never smoothed) */
+  private move10 = 0;
+  /** 10.5: quarter-size target for the light in the air, and the composites that read it */
+  private airT: Tgt | null = null;
+  private air10Prog: Program | null = null;
+  private comp10 = new Map<string, Program>();
+  /** The composite with the v10 parts that live in it; with none of them on, the scene set's own composite is used. */
+  private compFor(on: number): Program {
+    const m = on & FX10_POST;
+    if (!m) return this.P.comp;
+    const key = `${this.fx8Built}|${this.hdr}|${m}`;
+    let p = this.comp10.get(key);
+    if (!p) {
+      const d = fx8Defines(this.fx8Built) + fx10Defines(m);
+      p = program(this.gl, QUAD_VS, COMPOSITE_FS.replace('precision highp sampler2D;\n', 'precision highp sampler2D;\n' + d), 'composite10');
+      this.comp10.set(key, p);
+    }
+    return p;
+  }
+  /** 10.5: march the thin air over the plate at a quarter of the scene's size. Reads the surface cache, writes airT. */
+  private drawAir10(w: number, h: number): boolean {
+    const gl = this.gl, c = this.cache;
+    if (!c || this.eff10[5] <= 0) return false;
+    const W = Math.max(1, Math.round(w / 4)), H = Math.max(1, Math.round(h / 4));
+    if (!this.airT || this.airT.w !== W || this.airT.h !== H) { this.freeT(this.airT); this.airT = this.makeT(W, H, false); }
+    if (!this.airT) return false;
+    if (!this.air10Prog) this.air10Prog = program(gl, QUAD_VS, air10FS(), 'air10');
+    const p = this.air10Prog, u = p.u;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.airT.fb);
+    gl.viewport(0, 0, W, H);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.useProgram(p.prog);
+    gl.uniformMatrix4fv(u.u_inv, false, this.view.inv);
+    gl.uniform3fv(u.u_eye, this.view.eye);
+    gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, c.a); gl.uniform1i(u.u_cacheA, 5);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.texField); gl.uniform1i(u.u_field, 0);
+    const hx = 0.5 / this.level.cache;
+    gl.uniform4f(u.u_cacheRect, -PAD - hx, -PAD - hx, this.gw + PAD + hx, this.gh + PAD + hx);
+    gl.uniform2f(u.u_grid, this.gw, this.gh);
+    gl.uniform3fv(u.u_lightDir, this.style.light.dir);
+    gl.uniform3fv(u.u_lightCol, this.style.light.color);
+    const look = SKY_LOOKS[this.skyLook] ?? SKY_LOOKS[0], sky = (this.fx9 & FX9.sky) !== 0;
+    if (sky) gl.uniform3f(u.u_skyAmb, look.horizon[0] * 0.5, look.horizon[1] * 0.5, look.horizon[2] * 0.5); else gl.uniform3f(u.u_skyAmb, 0.05, 0.055, 0.065);
+    gl.uniform1f(u.u_time, this.time);
+    gl.uniform1f(u.u_amt, this.eff10[5]);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    return true;
+  }
+  /** 10.9: strengths as drawn: the chosen ones, eased to 0 over about a third of a second for the parts Auto has given up (and
+   *  for all of them on a busy frame of a device that has missed frames), so nothing pops */
+  readonly eff10 = new Float32Array(S10_DEF);
+  private shedF10 = [1, 1];
+  get shed10(): number { return this.off7.has('shed10') ? 0 : this.ebrOn ? SHED10.length : this.quality.shed; }
+  private easeShed10(sec: number): void {
+    const n = this.shed10;
+    for (let k = 0; k < SHED10.length; k++) {
+      const to = k < n ? 0 : 1, d = sec * 3;
+      this.shedF10[k] = to > this.shedF10[k] ? Math.min(to, this.shedF10[k] + d) : Math.max(to, this.shedF10[k] - d);
+    }
+    this.eff10.set(this.s10);
+    for (let k = 0; k < SHED10.length; k++) for (const i of SHED10[k]) this.eff10[i] *= this.shedF10[k];
+  }
+  private setFx10(u: Program['u']): void {
+    const gl = this.gl;
+    if (u.u_fx10a) gl.uniform4fv(u.u_fx10a, this.eff10.subarray(0, 4));
+    if (u.u_fx10b) gl.uniform4f(u.u_fx10b, this.eff10[4] * this.move10, this.eff10[5], this.eff10[6], this.eff10[7]);
+    if (u.u_sh10) gl.uniform3fv(u.u_sh10, this.sh10);
+  }
+  /** 10.2, 10.4: the cache light target C (shadow, occlusion, open direction), same size as the surface cache; made when a
+   *  part that needs it is on, and redrawn on the same tiles as the cache */
+  private light10: { fb: WebGLFramebuffer; c: WebGLTexture; w: number; h: number } | null = null;
+  private light10Valid = false;
+  private p3Now = false;
+  private light10Prog: Program | null = null;
+  /** texels of C redrawn last frame, as a share of the whole (0 when nothing changed) */
+  light10Share = 0;
+  private ensureLight10(): void {
+    const c = this.cache;
+    if (!c || (this.light10 && this.light10.w === c.w && this.light10.h === c.h)) return;
+    this.freeLight10();
+    const gl = this.gl, t = gl.createTexture()!;
+    gl.activeTexture(gl.TEXTURE12); gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, c.w, c.h);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    const fb = gl.createFramebuffer()!;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    this.light10 = { fb, c: t, w: c.w, h: c.h };
+    this.light10Valid = false;
+  }
+  private freeLight10(): void {
+    if (!this.light10) return;
+    this.gl.deleteFramebuffer(this.light10.fb); this.gl.deleteTexture(this.light10.c);
+    this.light10 = null; this.light10Valid = false;
+  }
+  /** Redraw C on the given rectangles (cache texels; null = all of it). */
+  private drawLight10(rects: number[] | null): number {
+    const gl = this.gl, L = this.light10!, c = this.cache!;
+    if (!this.light10Prog) this.light10Prog = program(gl, CACHE_VS, light10FS(), 'light10');
+    const p = this.light10Prog, u = p.u;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, L.fb);
+    gl.viewport(0, 0, L.w, L.h);
+    gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
+    gl.activeTexture(gl.TEXTURE12); gl.bindTexture(gl.TEXTURE_2D, null); // C is the target now
+    gl.useProgram(p.prog);
+    gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, c.a); gl.uniform1i(u.u_cacheA, 5);
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this.texOcc); gl.uniform1i(u.u_occ, 2);
+    const hx = 0.5 / this.level.cache;
+    gl.uniform4f(u.u_cacheRect, -PAD - hx, -PAD - hx, this.gw + PAD + hx, this.gh + PAD + hx);
+    gl.uniform2f(u.u_grid, this.gw, this.gh);
+    gl.uniform3fv(u.u_lightDir, this.style.light.dir);
+    gl.uniform1f(u.u_maxDepth, this.style.maxDepth);
+    gl.bindVertexArray(this.quad);
+    let n = 0;
+    if (!rects || !this.light10Valid) {
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); n = 1; this.light10Share = 1;
+    } else {
+      let a = 0;
+      gl.enable(gl.SCISSOR_TEST);
+      for (let i = 0; i < rects.length; i += 4) { gl.scissor(rects[i], rects[i + 1], rects[i + 2], rects[i + 3]); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); n++; a += rects[i + 2] * rects[i + 3]; }
+      gl.disable(gl.SCISSOR_TEST);
+      this.light10Share = a / (L.w * L.h);
+    }
+    this.light10Valid = true;
+    return n;
+  }
+  /** 10.1 ambient light as spherical harmonics, found from the studio cube when it is baked */
+  private sh10 = new Float32Array(27);
+  private sh10Key = '';
+  sh10Bakes = 0;
   /** v9 effects (bit mask of FX9). 0 = the v8 image exactly: no v9 code is compiled in. */
   fx9 = 0;
   private fx9Built = 0;
@@ -354,6 +502,12 @@ export class EngineRenderer implements WorldRenderer {
   private partVao!: WebGLVertexArrayObject;
   private partBuf!: WebGLBuffer;
   private scene: Tgt | null = null;
+  /** v10 history: the second scene target (the two are drawn in turn while a part that reads the last frame is on), the last
+   *  frame's view and the part of the target it covered */
+  private sceneB: Tgt | null = null;
+  private readonly histVP = new Float32Array(16);
+  private readonly histSub = new Float32Array(4);
+  private histOn = false;
   private bloomA: Tgt[] = [];
   private bloomB: Tgt[] = [];
   private mats: { A: Float32Array; B: Float32Array; E: Float32Array };
@@ -414,7 +568,10 @@ export class EngineRenderer implements WorldRenderer {
     const fl = gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float');
     this.hdr = !!fl;
     this.direct = !this.hdr;
-    this.buildPrograms();
+    // v10.9: no set is built here. v4 to v9 built one now (every effect off, no cache), then another with the chosen effects at
+    // the first frame: the first was never drawn. The first frame, or prime(), builds the one that is needed.
+    this.built = false; this.P = {}; this.pend = null;
+    this.useCache = this.hdr && this.cacheEnabled;
     const mkTex = (w: number, h: number, internal: number, format: number, linear: boolean, mip: boolean, type: number = gl.UNSIGNED_BYTE) => {
       const t = gl.createTexture()!;
       gl.bindTexture(gl.TEXTURE_2D, t);
@@ -502,9 +659,9 @@ export class EngineRenderer implements WorldRenderer {
     gl.vertexAttribPointer(2, 4, gl.FLOAT, false, PART_FLOATS * 4, 16);
     gl.vertexAttribDivisor(2, 1);
     gl.bindVertexArray(null);
-    this.scene = null;
+    this.scene = null; this.sceneB = null; this.histSub[0] = 0;
     this.syncFb = null;
-    this.env8Tex = null; this.env8Fb = null; this.env8Prog = null; this.env8Key = ''; this.env8Progs.clear(); this.sky9Tex = null; this.sky9Fb = null; this.sky9Prog = null; this.sky9Key = ''; this.sky9Progs.clear(); this.ridge9Tex = null; this.ground9Tex = null; this.ter9Kind = -1; this.wx9Prog = null; this.veg9Prog = null;
+    this.env8Tex = null; this.env8Fb = null; this.env8Prog = null; this.env8Key = ''; this.sh10Key = ''; this.light10 = null; this.light10Valid = false; this.light10Prog = null; this.p3Now = false; this.airT = null; this.air10Prog = null; this.comp10.clear(); this.env8Progs.clear(); this.sky9Tex = null; this.sky9Fb = null; this.sky9Prog = null; this.sky9Key = ''; this.sky9Progs.clear(); this.ridge9Tex = null; this.ground9Tex = null; this.ter9Kind = -1; this.wx9Prog = null; this.veg9Prog = null;
     this.bnc8Tex = null; this.bnc8Fb = null; this.bnc8Prog = null; this.bnc8Dirty = true;
     this.cell8Tex = null;
     this.bloomA = [];
@@ -516,50 +673,69 @@ export class EngineRenderer implements WorldRenderer {
     return this.dynamics && (this.style.phys ?? 0) > 0;
   }
 
-  private buildPrograms(): void {
+  /** v10.9: a set being built in the background, and a switch for tests that must draw the new set on the very next frame */
+  private pend: { key: string; p: PendingPrograms<string> } | null = null;
+  syncBuild = false;
+  /** v10.9: build the first set now, so that a compile error reaches the caller. Call after choosing the effects. */
+  prime(): void { if (!this.built) this.buildPrograms(); }
+  /** Build (or fetch) the set for the current switches. With `later`, returns false while the browser is still compiling it,
+   *  and the old set stays in use, so switching a v10 part never freezes the picture. */
+  private buildPrograms(later = false): boolean {
     const gl = this.gl;
     const st = STYLE_INDEX[this.style.id];
     const c = this.useCache;
     const dy = this.physOn;
-    this.dynBuilt = dy;
-    this.v7Built = this.v7;
-    this.v7Shader = this.v7 && !this.off7.has('shader');
-    this.fx8Built = this.fx8;
-    this.fx9Built = this.fx9 & ~FX9_WX;
-    this.cacheValid = false;
-    this.texValid = false;
+    const f10 = this.fx10On, v7Shader = this.v7 && !this.off7.has('shader');
     // v6 dynamics compile in with one define, so with them off the shaders are the v5 shaders exactly; the v7
     // performance path is one more define, so with it off the shaders are the v6 shaders exactly
-    const defs = (dy ? '#define DYN 1\n' : '') + (this.v7Shader ? '#define V7 1\n' : '') + fx8Defines(this.fx8) + (this.fx8 && this.hdr && !this.off7.has('cell8') ? '#define CELL8 1\n' : '');
+    const defs = (dy ? '#define DYN 1\n' : '') + (v7Shader ? '#define V7 1\n' : '') + fx8Defines(this.fx8) + (this.fx8 && this.hdr && !this.off7.has('cell8') ? '#define CELL8 1\n' : '');
     // v9: one more set of defines, so with every v9 effect off each shader is the v8 shader exactly
     const defs8 = defs;
     // weather compiles into its own program only, so switching it never recompiles the scene shaders
-    const defs9 = defs + fx9Defines(this.fx9 & ~FX9_WX);
+    // v10: one more set, so with every v10 part off each shader is the v9 shader exactly
+    const defs9 = defs + fx9Defines(this.fx9 & ~FX9_WX) + fx10Defines(f10 & ~FX10_POST);
     const D8 = (src: string) => (defs8 ? src.replace('precision highp sampler2D;\n', 'precision highp sampler2D;\n' + defs8) : src);
     const D = (src: string) => (defs9 ? src.replace('precision highp sampler2D;\n', 'precision highp sampler2D;\n' + defs9) : src);
     // v7: compiled sets are kept (a few), so switching the v6/v7 path or dynamics back and forth does not recompile
     const key = `${st}|${c}|${this.direct}|${defs9}`;
     const have = this.progSets.get(key);
-    if (have) { this.P = have; return; }
+    if (this.pend && this.pend.key !== key) { this.pend.p.drop(); this.pend = null; } // switched again meanwhile
+    if (!have && later && this.pend && !this.pend.p.ready()) return false;
+    const src = have || this.pend ? null : {
+      surface: [D(surfaceVS(st, c)), D(surfaceFS(st, this.direct, c)), 'surface'],
+      cache: [CACHE_VS, D(cacheFS(st)), 'cache'],
+      ...(c && st === 3 ? { shell: [D(SHELL_VS), D(SHELL_FS), 'shell'] } : {}),
+      nano: [D(NANO_VS), D(NANO_FS), 'nano'],
+      spark: [PART_VS, D(SPARK_FS), 'spark'],
+      shard: [PART_VS, D(SHARD_FS), 'shard'],
+      bg: [QUAD_VS, D8(BG_FS), 'bg'],
+      bgFar: [D(BG_VS), D(BG_FS), 'bg-far'],
+      bright: [QUAD_VS, D(BRIGHT_FS), 'bright'],
+      blur: [QUAD_VS, D(BLUR_FS), 'blur'],
+      comp: [QUAD_VS, D(COMPOSITE_FS), 'composite'],
+    } as Record<string, [string, string, string]>;
+    if (src) this.pend = { key, p: startPrograms(gl, src) };
+    if (!have && later && !this.pend!.p.ready()) return false;
+    this.built = true;
+    this.dynBuilt = dy;
+    this.v7Built = this.v7;
+    this.v7Shader = v7Shader;
+    this.fx8Built = this.fx8;
+    this.fx9Built = this.fx9 & ~FX9_WX;
+    this.fx10Built = f10 & ~FX10_POST;
+    this.mats = materialUniforms(this.style, (f10 & FX10.pbr) !== 0);
+    this.cacheValid = false;
+    this.texValid = false;
+    if (have) { this.P = have; return true; }
     if (this.progSets.size >= 4) {
       const [k0, old] = this.progSets.entries().next().value as [string, typeof this.P];
       this.progSets.delete(k0);
       if (old !== this.P) for (const p of Object.values(old)) gl.deleteProgram(p.prog);
     }
-    this.P = {
-      surface: program(gl, D(surfaceVS(st, c)), D(surfaceFS(st, this.direct, c)), 'surface'),
-      cache: program(gl, CACHE_VS, D(cacheFS(st)), 'cache'),
-      ...(c && st === 3 ? { shell: program(gl, D(SHELL_VS), D(SHELL_FS), 'shell') } : {}),
-      nano: program(gl, D(NANO_VS), D(NANO_FS), 'nano'),
-      spark: program(gl, PART_VS, D(SPARK_FS), 'spark'),
-      shard: program(gl, PART_VS, D(SHARD_FS), 'shard'),
-      bg: program(gl, QUAD_VS, D8(BG_FS), 'bg'),
-      bgFar: program(gl, D(BG_VS), D(BG_FS), 'bg-far'),
-      bright: program(gl, QUAD_VS, D(BRIGHT_FS), 'bright'),
-      blur: program(gl, QUAD_VS, D(BLUR_FS), 'blur'),
-      comp: program(gl, QUAD_VS, D(COMPOSITE_FS), 'composite'),
-    };
+    const pd = this.pend!; this.pend = null;
+    this.P = pd.p.finish();
     this.progSets.set(key, this.P);
+    return true;
   }
 
   private reliefMesh(per: number): MeshGL {
@@ -642,7 +818,7 @@ export class EngineRenderer implements WorldRenderer {
     const cw = Math.max(1, Math.round(v.cssW * pr));
     const ch = Math.max(1, Math.round(v.cssH * pr));
     if (this.canvas.width !== cw || this.canvas.height !== ch) { this.canvas.width = cw; this.canvas.height = ch; }
-    this.freeT(this.scene);
+    this.freeT(this.scene); this.freeT(this.sceneB); this.sceneB = null; this.histSub[0] = 0;
     this.bloomA.forEach((t) => this.freeT(t));
     this.bloomB.forEach((t) => this.freeT(t));
     this.scene = null; this.bloomA = []; this.bloomB = [];
@@ -676,6 +852,7 @@ export class EngineRenderer implements WorldRenderer {
     if (!c) return;
     const gl = this.gl;
     gl.deleteFramebuffer(c.fb); gl.deleteTexture(c.a); gl.deleteTexture(c.b);
+    this.freeLight10();
     this.cache = null;
   }
 
@@ -708,7 +885,7 @@ export class EngineRenderer implements WorldRenderer {
       else { gl.deleteFramebuffer(fb); gl.deleteTexture(a); gl.deleteTexture(b); }
     }
     this.cacheValid = false;
-    if (ok !== this.useCache) { this.useCache = ok; this.buildPrograms(); }
+    if (ok !== this.useCache) { this.useCache = ok; if (this.built) this.buildPrograms(); }
   }
 
   /**
@@ -970,6 +1147,14 @@ export class EngineRenderer implements WorldRenderer {
       if (u.u_bounce8 && this.bnc8Tex) { gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_2D, this.bnc8Tex); gl.uniform1i(u.u_bounce8, 10); }
       if (u.u_cell8) { if (!this.cell8Tex) this.bakeCell8(); gl.activeTexture(gl.TEXTURE11); gl.bindTexture(gl.TEXTURE_2D, this.cell8Tex); gl.uniform1i(u.u_cell8, 11); }
     }
+    if (this.fx10Built) {
+      this.setFx10(u);
+      if (u.u_hist10) {
+        gl.uniformMatrix4fv(u.u_prevVP10, false, this.histVP); gl.uniform4fv(u.u_histSub10, this.histSub);
+        gl.activeTexture(gl.TEXTURE13); gl.bindTexture(gl.TEXTURE_2D, this.sceneB ? this.sceneB.tex : this.texField); gl.uniform1i(u.u_hist10, 13);
+      }
+      if (u.u_cacheC && this.light10) { gl.activeTexture(gl.TEXTURE12); gl.bindTexture(gl.TEXTURE_2D, this.light10.c); gl.uniform1i(u.u_cacheC, 12); }
+    }
     gl.uniform1f(u.u_detail, lvl.detail);
     gl.uniform1i(u.u_shadowSteps, lvl.shadowSteps);
     gl.uniform4fv(u.u_mA, this.mats.A);
@@ -1016,9 +1201,15 @@ export class EngineRenderer implements WorldRenderer {
     if (jumped) { this.shards.clear(); this.sparks.clear(); } else this.spawnEvents(w);
     if (this.quality.fine !== this.v7) { this.quality.fine = this.v7; this.quality.scaleIdx = 0; }
     this.quality.v8 = this.v7 && this.fx8 !== 0 && !this.off7.has('ng8');
-    if (this.physOn !== this.dynBuilt || this.v7 !== this.v7Built || (this.v7 && !this.off7.has('shader')) !== this.v7Shader || this.fx8 !== this.fx8Built || (this.fx9 & ~FX9_WX) !== this.fx9Built) this.buildPrograms();
+    this.quality.v10 = this.v7 && (this.fx10On & FX10_SHED) !== 0 && !this.off7.has('shed10');
+    if (this.fx10On) this.easeShed10(sec);
+    const only10 = this.built && !this.syncBuild; // a v10 part alone switched: build behind the running picture
+    if (!this.built || this.physOn !== this.dynBuilt || this.v7 !== this.v7Built || (this.v7 && !this.off7.has('shader')) !== this.v7Shader || this.fx8 !== this.fx8Built || (this.fx9 & ~FX9_WX) !== this.fx9Built) this.buildPrograms();
+    else if ((this.fx10On & ~FX10_POST) !== this.fx10Built) this.buildPrograms(only10);
+    else if (this.pend) { this.pend.p.drop(); this.pend = null; } // switched back before it was ready
     if ((this.fx9 & (FX9.sky | FX9.terrain)) === (FX9.sky | FX9.terrain)) this.bakeTerrain9();
     if (this.fx8 & FX8.env) this.bakeEnv8();
+    if (this.fx10On & FX10.pbr) this.bakeSh10();
     if (this.fx9 & FX9.sky) this.bakeSky9();
     if (this.physOn) {
       const tq = performance.now();
@@ -1152,6 +1343,10 @@ export class EngineRenderer implements WorldRenderer {
       const p = this.P.cache;
       this.why7.full = !this.v7 || cacheAll ? 1 : 0;
       this.why7.tiles = 0;
+      const want10 = (this.fx10On & FX10_LIGHT) !== 0;
+      if (want10) this.ensureLight10(); else this.light10Valid = false;
+      const rects10: number[] = [];
+      this.light10Share = 0;
       if (!this.v7 || cacheAll) {
         this.b2aCarry.fill(0); // a full pass refreshes every tile, including any held back by B2a
         this.why7.b2a = 0;
@@ -1189,6 +1384,7 @@ export class EngineRenderer implements WorldRenderer {
             while (y2 + 1 < ty && same(y2 + 1)) y2++;
             const X0 = px(xx, c.w, tx), X1 = px(x2 + 1, c.w, tx), Y0 = px(yy, c.h, ty), Y1 = px(y2 + 1, c.h, ty);
             gl.scissor(X0, Y0, X1 - X0, Y1 - Y0);
+            if (want10) rects10.push(X0, Y0, X1 - X0, Y1 - Y0);
             gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
             draws0++;
             for (let r = yy; r <= y2; r++) for (let k = xx; k <= x2; k++) { td[r * tx + k] = 0; n++; }
@@ -1199,6 +1395,8 @@ export class EngineRenderer implements WorldRenderer {
         this.cacheShare = this.cacheShare * 0.9 + (n / (tx * ty)) * 0.1;
         this.why7.tiles = n;
       } else this.cacheShare *= 0.9;
+      // v10: light the tiles whose heights were just redrawn (all of them after a full pass, or when C is new)
+      if (want10 && this.light10) { const full = !this.v7 || cacheAll; if (full || !this.light10Valid || rects10.length) draws0 += this.drawLight10(full ? null : rects10); }
       this.cacheValid = true;
       tp = this.mark('cache', tp);
     }
@@ -1207,6 +1405,19 @@ export class EngineRenderer implements WorldRenderer {
     // (not while shedding: the plate skips bounce then; the bake stays dirty and runs once shedding ends)
     if ((this.fx8 & FX8.bounce) && !this.shed8 && (this.bnc8Dirty || this.bake8Always || !this.bnc8Tex)) { this.bakeBounce8(); draws0++; tp = this.mark('bake8', tp); }
     // ---- scene
+    // v10: draw into the other target and keep the last one readable
+    const wantH = (this.fx10On & FX10_HIST) !== 0 && this.scene !== null;
+    if (wantH) {
+      if (!this.sceneB) { this.sceneB = this.makeT(this.scene!.w, this.scene!.h, true); this.histSub[0] = 0; }
+      if (this.sceneB) { const t = this.scene; this.scene = this.sceneB; this.sceneB = t; }
+    } else if (this.sceneB) { this.freeT(this.sceneB); this.sceneB = null; this.histSub[0] = 0; }
+    this.histOn = wantH && this.sceneB !== null;
+    if (this.fx10On & FX10.taa) {
+      let d = 0; const a = this.histVP, b = this.view.viewProj;
+      for (let i = 0; i < 16; i++) d = Math.max(d, Math.abs(a[i] - b[i]));
+      this.move10 = d > 1e-5 ? 1 : this.move10 > 0.1 ? this.move10 * 0.6 : 0;
+    } else this.move10 = 0;
+    if (jumped) this.histSub[0] = 0; // another scene: nothing to carry over
     const tgt = this.scene;
     gl.bindFramebuffer(gl.FRAMEBUFFER, tgt ? tgt.fb : null);
     // EBR (v7.0.4): on a busy frame draw the scene into the lower-left part of its target; the composite scales it up
@@ -1486,11 +1697,15 @@ export class EngineRenderer implements WorldRenderer {
         pass(this.P.blur, e2.tex, e1, (u) => gl.uniform2f(u.u_dir, 2 / e1.w, 0));
         pass(this.P.blur, e1.tex, e2, (u) => gl.uniform2f(u.u_dir, 0, 2 / e1.h));
       }
+      const f10 = this.fx10On, air = (f10 & FX10.vol) !== 0 && this.drawAir10(tgt.w, tgt.h);
+      if (air) draws++; else if (this.airT && !(f10 & FX10.vol)) { this.freeT(this.airT); this.airT = null; }
+      const wide = (f10 & FX10.p3) !== 0;
+      if (this.p3Now !== wide) { this.p3Now = wide; (gl as unknown as { drawingBufferColorSpace: string }).drawingBufferColorSpace = wide ? 'display-p3' : 'srgb'; }
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, this.canvas.width, this.canvas.height);
       // B1: the composite rewrites every pixel of the canvas; the canvas depth buffer is never used on this path
       if (b1) { gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); }
-      const c = this.P.comp;
+      const c = this.compFor(air ? f10 : f10 & ~FX10.vol);
       gl.useProgram(c.prog);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tgt.tex); gl.uniform1i(c.u.u_scene, 0);
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, useBloom ? this.bloomA[1].tex : tgt.tex); gl.uniform1i(c.u.u_bloom1, 1);
@@ -1499,6 +1714,11 @@ export class EngineRenderer implements WorldRenderer {
       gl.uniform1f(c.u.u_exposure, this.style.exposure);
       gl.uniform4f(c.u.u_sub, sw / tgt.w, sh / tgt.h, (sw - 0.5) / tgt.w, (sh - 0.5) / tgt.h);
       if (this.fx8) this.setFx8(c.u);
+      if (c !== this.P.comp) {
+        this.setFx10(c.u);
+        if (c.u.u_texel10) gl.uniform2f(c.u.u_texel10, 1 / tgt.w, 1 / tgt.h);
+        if (c.u.u_air10 && this.airT) { gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, this.airT.tex); gl.uniform1i(c.u.u_air10, 3); if (c.u.u_airPx10) gl.uniform2f(c.u.u_airPx10, 1 / this.airT.w, 1 / this.airT.h); }
+      }
       if (this.fx8 & FX8.haze) {
         // v8 B: where the key light sits on screen (projected far along its direction from the plate centre)
         const L = this.style.light.dir, K = 400, m = v.viewProj;
@@ -1511,6 +1731,7 @@ export class EngineRenderer implements WorldRenderer {
       if (b1) gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH]);
       draws++;
     }
+    if (this.histOn && tgt) { this.histVP.set(v.viewProj); this.histSub[0] = sw / tgt.w; this.histSub[1] = sh / tgt.h; this.histSub[2] = 1 / tgt.w; this.histSub[3] = 1 / tgt.h; }
     gl.bindVertexArray(null);
     tp = this.mark('post', tp);
     this.gpuT?.frameEnd();
@@ -1635,6 +1856,33 @@ export class EngineRenderer implements WorldRenderer {
     }
     gl.bindVertexArray(null);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+
+  /** 10.1: ambient light. The studio cube's own bake shader is run once more at 16 px a side without the key light (that one
+   *  is lit directly), read back and projected on spherical harmonics. Only when the cube itself changed. */
+  private bakeSh10(): void {
+    if (this.sh10Key === this.env8Key && this.sh10Key) return;
+    this.sh10Key = this.env8Key;
+    const gl = this.gl, N = 16, p = this.env8Prog!, u = p.u;
+    const tex = gl.createTexture()!, fb = gl.createFramebuffer()!;
+    gl.activeTexture(gl.TEXTURE15);
+    gl.bindTexture(gl.TEXTURE_2D, tex); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, N, N);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.disable(gl.SCISSOR_TEST);
+    gl.useProgram(p.prog); // the other uniforms still hold the values bakeEnv8 set
+    gl.uniform3f(u.u_lightCol, 0, 0, 0);
+    gl.viewport(0, 0, N, N); gl.uniform1f(u.u_size, N); gl.uniform1f(u.u_rough, 0.5);
+    gl.bindVertexArray(this.quad);
+    const faces: Uint8Array[] = [];
+    for (let f = 0; f < 6; f++) {
+      gl.uniform1i(u.u_face, f); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      const px = new Uint8Array(N * N * 4); gl.readPixels(0, 0, N, N, gl.RGBA, gl.UNSIGNED_BYTE, px); faces.push(px);
+    }
+    gl.bindVertexArray(null); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.bindTexture(gl.TEXTURE_2D, null); gl.deleteFramebuffer(fb); gl.deleteTexture(tex);
+    this.sh10.set(shFromFaces(faces, N));
+    this.sh10Bakes++;
   }
 
   /** v9.1: bake the sky into a 128 px RGBM cube (backdrop only: one level, linear) when the look, the key light or

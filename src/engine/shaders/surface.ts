@@ -5,6 +5,7 @@
  */
 import { HEADER, FIELD, SHADING, TONEMAP } from './common';
 import { SHADOW_H } from './cache';
+import { HISTORY10 } from './history10';
 
 export const CACHE_SAMPLE = `
 uniform sampler2D u_cacheA;
@@ -85,6 +86,28 @@ vec4 g_fl = vec4(0.0); // energy, thermal front, heal, melt
 #ifdef V8_BOUNCE
 uniform sampler2D u_bounce8;
 #endif
+#ifdef V10_PBR
+#define POLISH10 mix(0.03, 0.16, smoothstep(0.42, 0.72, smg))
+#else
+#define POLISH10 0.04
+#endif
+#if defined(V10) && defined(CACHE)
+${HISTORY10}
+#endif
+#if defined(CACHE) && (defined(V10_MICRO) || defined(V10_AO))
+float g_crease10 = 0.0;
+void readLight10(vec2 uv, inout float sh, inout float ao) {
+  vec4 C = cacheB(u_cacheC, uv);
+#ifdef V10_MICRO
+  sh = mix(sh, C.r, u_fx10a.x);
+#endif
+#ifdef V10_AO
+  ao = mix(ao, C.g, u_fx10a.y);
+  vec2 b = C.ba * 2.0 - 1.0;
+  g_bent10 = vec3(b, sqrt(max(1.0 - dot(b, b), 0.0)));
+#endif
+}
+#endif
 vec3 plateColor(vec2 g, vec3 V, float sh, float ao) {
   float ins = inside(g);
   vec2 e = max(-g, g - u_grid);
@@ -103,6 +126,10 @@ vec3 plateColor(vec2 g, vec3 V, float sh, float ao) {
 #else
   float br = vnoise(vec2(g.x * 0.35, g.y * 9.0)) * 0.6 + vnoise(vec2(g.x * 1.7, g.y * 31.0)) * 0.4;
   float rough = clamp(u_plate.z + (br - 0.5) * 0.1, 0.05, 1.0);
+#ifdef V10_PBR
+  // 10.1: handling marks: broad, faint smudges make the lacquer's polish uneven, as on any real polished plate
+  float smg = vnoise(g * 0.11 + 5.0) * 0.65 + vnoise(g * vec2(0.42, 0.3) + 21.0) * 0.35;
+#endif
 
   vec3 alb = vec3(u_plate.x) * (0.92 + br * 0.16);
   vec3 col = pbr(vec3(0.0, 0.0, 1.0), V, alb, u_plate.y, rough, sh, ao) * u_plate.w;
@@ -115,13 +142,39 @@ vec3 plateColor(vec2 g, vec3 V, float sh, float ao) {
     col += textureLod(u_bounce8, g / u_grid, 0.0).rgb * u_lightCol * 0.45 * u_fx8b.w * mix(0.7, 1.0, sh);
   }
 #endif
+#ifdef V10_REFR
+  // 10.6: a stone's shadow is not grey. Light that went through it lands coloured, gathered by the facets into bright lines
+  if (u_fx10a.w > 0.0 && sh < 0.98) {
+    vec2 l2 = vec2(u_lightDir.x, -u_lightDir.y) / u_lightDir.z;
+    float wc = 0.0; vec3 cc = vec3(0.0);
+    for (int k = 0; k < 3; k++) {
+      vec2 q = g + l2 * (0.7 + 0.95 * float(k)); // toward the light, at rising heights
+      float cw = textureLod(u_cls, q / u_grid, 0.0).g;
+      if (cw > 0.3) { cc += CRYSTALS[int(texelFetch(u_attr, clamp(ivec2(q), ivec2(0), ivec2(u_grid) - 1), 0).b * 255.0 + 0.5) & 3] * cw; wc += cw; }
+    }
+    if (wc > 0.0) {
+      vec2 cq = g * 0.9 + vec2(vnoise(g * 0.7), vnoise(g * 0.7 + 7.0)) * 1.3;
+      float ca = 1.0 - abs(vnoise(cq) * 2.0 - 1.0), cb = 1.0 - abs(vnoise(cq * 1.9 + 3.0) * 2.0 - 1.0);
+      float lines = pow(ca, 6.0) * 1.6 + pow(cb, 8.0) * 0.9;
+      col += cc / wc * u_lightCol * min(wc, 1.0) * (1.0 - sh) * (0.10 + 0.55 * lines) * u_fx10a.w * 0.55;
+    }
+  }
+#endif
 #ifdef V8_PLATE
   {
     // v8 mirror plate: a clear lacquer on the plate with its own sharp reflection of the studio
     // (strength = polish); the brushed metal stays visible underneath
     float Fc = 0.04 + 0.96 * pow(1.0 - max(V.z, 0.0), 5.0);
     vec3 R = reflect(-V, vec3(0.0, 0.0, 1.0));
-    col = col * (1.0 - Fc * u_fx8.w) + envStudio(R, 0.04) * Fc * u_fx8.w * 0.8 * mix(0.6, 1.0, sh) * ao;
+#ifdef V10_SSR
+    // 10.3: a deeper polish (dark polished metal, about 30% straight on), and matter standing on the plate shows in it
+    Fc = 0.3 + 0.7 * pow(1.0 - max(V.z, 0.0), 5.0);
+    float k10 = Fc * u_fx8.w;
+    vec3 env10 = envStudio(R, POLISH10) * 0.2 * mix(0.6, 1.0, sh) * ao;
+    col = col * (1.0 - k10 * 0.7) + mix(env10, g_mir10.rgb, g_mir10.a * u_fx10a.z) * k10;
+#else
+    col = col * (1.0 - Fc * u_fx8.w) + envStudio(R, POLISH10) * Fc * u_fx8.w * 0.8 * mix(0.6, 1.0, sh) * ao;
+#endif
   }
 #endif
   return col * exp(-far * 0.045) * mix(0.4, 1.0, ins);
@@ -236,6 +289,12 @@ vec3 shadeMetalV5(vec2 g, vec3 N, vec3 V, vec3 alb, float metal, float rough, fl
   float brush = vnoise(vec2(bq.x * 0.4, bq.y * 14.0)) * 0.6 + vnoise(vec2(bq.x * 2.1, bq.y * 40.0)) * 0.4;
   float rgh = clamp(rough + ((pv - 0.5) * 0.16 + (brush - 0.5) * 0.08) * wWall + (vnoise(g * 6.0) - 0.5) * 0.05 * u_detail, 0.04, 1.0);
   vec3 a = alb * mix(1.0, 0.86 + 0.24 * pv, wWall);
+#ifdef V10_PBR
+  // 10.1: raised edges are rubbed smooth and bright; flats keep their brushed grain and a little oxide
+  float wear = smoothstep(0.08, 0.4, 1.0 - N.z) * wWall;
+  rgh = clamp(rgh - 0.1 * wear + 0.06 * (1.0 - wear) * wWall * vnoise(g * 0.35 + 9.0), 0.04, 1.0);
+  a = alb * mix(1.0, mix(0.8 + 0.2 * pv, 1.0, wear), wWall);
+#endif
   // temper colours where metal heats, before it glows
   vec3 tint = mix(vec3(1.0), vec3(0.9, 0.6, 0.85), smoothstep(0.1, 0.5, heatS) * 0.6);
 #ifdef V8_MAT
@@ -262,6 +321,14 @@ vec3 shadeMetalV5(vec2 g, vec3 N, vec3 V, vec3 alb, float metal, float rough, fl
     tint = mix(tint, thinFilm8(max(dot(N, V), 0.0), 0.35 + 0.9 * heatS) * 1.15, ox * 0.7);
   }
   vec3 m = pbr(N, V, a * tint, metal, rgh, sh, ao);
+#if defined(V10_SSR) && defined(CACHE)
+  // 10.3: nearby matter in the metal, in place of the studio it hides
+  if (g_met10.a > 0.0) {
+    vec3 ess10 = envBRDFApprox(a * tint, rgh, max(dot(N, V), 1e-3));
+    m += (g_met10.rgb - envStudio(reflect(-V, N), rgh) * mix(0.55, 1.0, sh)) * ess10 * g_met10.a * u_fx10a.z * (1.0 - smoothstep(0.4, 0.75, rgh));
+    m = max(m, vec3(0.0));
+  }
+#endif
   g_bent8 = vec3(0.0);
 #else
   vec3 m = pbr(N, V, a * tint, metal, rgh, sh, ao);
@@ -309,6 +376,33 @@ vec3 shadeCrystalV5(vec2 g, vec3 N, vec3 V, float h, vec3 alb, float sh, float a
   vec2 dB = vec2(Tb.x, -Tb.y) / max(-Tb.z, 0.25);
   vec3 bG = plateColor(g + dG * depth, V, sh, ao);
   vec3 bB = plateColor(g + dB * depth, V, sh, ao);
+#if defined(V10_REFR) && defined(CACHE)
+  // 10.6: follow the bent ray to where it leaves the stone. Out through a side, it lands on what really stands there (the
+  // last frame's plate, beads, neighbours), and each colour lands a little apart; through the floor it sees the plate as before
+  if (u_fx10a.w > 0.0) {
+    vec3 seen; float ws = 0.0;
+    {
+      vec3 tg = Tg; vec2 dg = dG; float zl = depth; // where the ray leaves the stone's side, if it does
+      float hit = 0.0;
+      for (int k = 1; k <= 5; k++) {
+        float f = float(k) / 5.0;
+        vec2 q = g + dg * depth * f;
+        float zq = h - depth * f;
+        if (textureLod(u_cls, q / u_grid, 0.0).g < 0.35 || hgt10(q) < zq - 0.05) { hit = 1.0; zl = zq; break; }
+      }
+      if (hit > 0.0) {
+        // out in the air the ray flattens (it bends back on leaving): it lands further out than a straight line would
+        vec2 pr = g + vec2(Tg.x, -Tg.y) / tz * depth * 1.35, pb = g + dB * depth * 1.5;
+        float w1, w2;
+        vec3 c1 = hist10(vec3(pr.x, -pr.y, hgt10(pr)), 0.0, w1), c2 = hist10(vec3(pb.x, -pb.y, hgt10(pb)), 0.0, w2);
+        // only where the landing point is outside the stone, or the stone would be seen through itself
+        float o1 = 1.0 - smoothstep(0.1, 0.4, textureLod(u_cls, pr / u_grid, 0.0).g);
+        seen = vec3(c1.r, mix(c1.g, c2.g, 0.5), c2.b); ws = min(w1, w2) * o1 * u_fx10a.w;
+      }
+    }
+    bG = mix(bG, seen / 1.2, ws); bB = mix(bB, seen / 1.2, ws);
+  }
+#endif
   vec3 behind = vec3(bG.r, mix(bG.g, bB.g, 0.5), bB.b) * 2.4;
   // light bounced off the stone's floor and back out through the facets: each facet sees a different part
   // of the studio, which is what makes a cut stone flash as the view moves
@@ -423,6 +517,11 @@ vec3 shadeCrystalV5(vec2 g, vec3 N, vec3 V, float h, vec3 alb, float sh, float a
 #ifdef CELL8
 uniform highp sampler2D u_cell8;
 #endif
+#ifdef V10_PBR
+#define AMB10 ambient10
+#else
+#define AMB10 envDiffuse
+#endif
 vec3 shadeBioV5(vec2 g, vec3 N, vec3 V, vec4 F, float h, vec3 alb, float energy, float sh, float ao, float heatS) {
   float NoV = max(dot(N, V), 1e-3);
   vec2 cq = g * 0.62;
@@ -459,7 +558,7 @@ vec3 shadeBioV5(vec2 g, vec3 N, vec3 V, vec4 F, float h, vec3 alb, float energy,
   // per colour (wider wrap for red), and thin parts glow with key light passing through from behind
   vec3 wr = mix(vec3(0.6), vec3(1.05, 0.62, 0.38), u_fx8b.z);
   vec3 wrapC = max((vec3(dot(N, L)) + wr) / (1.0 + wr), 0.0);
-  vec3 body = mix(a * 1.05, deep, th * 0.7) * (wrapC * u_lightCol * 1.25 * mix(0.45, 1.0, sh) + envDiffuse(N) * 1.5) * ao;
+  vec3 body = mix(a * 1.05, deep, th * 0.7) * (wrapC * u_lightCol * 1.25 * mix(0.45, 1.0, sh) + AMB10(N) * 1.5) * ao;
   if (u_fx8b.z > 0.0) {
     float back = pow(clamp(dot(V, normalize(-L + N * 0.35)), 0.0, 1.0), 3.0);
     vec3 sss = mix(a, a * a * vec3(1.3, 0.7, 0.55) * 2.0, 0.5);
@@ -468,7 +567,7 @@ vec3 shadeBioV5(vec2 g, vec3 N, vec3 V, vec4 F, float h, vec3 alb, float energy,
     body += sss * u_lightCol * (back * 1.4 + 0.55) * (1.0 - th) * u_fx8b.z;
   }
 #else
-  vec3 body = mix(a * 1.05, deep, th * 0.7) * (wrap * u_lightCol * 1.25 * mix(0.45, 1.0, sh) + envDiffuse(N) * 1.5) * ao;
+  vec3 body = mix(a * 1.05, deep, th * 0.7) * (wrap * u_lightCol * 1.25 * mix(0.45, 1.0, sh) + AMB10(N) * 1.5) * ao;
 #endif
   // light passing through the thin parts of the body
   float trans = (1.0 - th) * 0.35;
@@ -495,8 +594,15 @@ vec3 shadeBioV5(vec2 g, vec3 N, vec3 V, vec4 F, float h, vec3 alb, float energy,
   body += mix(a, vec3(1.0), 0.25) * wall * (0.09 + energy * 1.1 * (0.3 + pulse)) * u_detail;
   // wet clear coat
   vec3 Hh = normalize(L + V);
+#ifdef V10_PBR
+  // 10.1: a water film (reflectance 0.02 to 0.04) over the tissue: what it reflects does not reach the body
+  float Fw = 0.028 + 0.972 * pow(1.0 - NoV, 5.0);
+  body = body * (1.0 - Fw) + envStudio(reflect(-V, N), 0.06) * Fw * mix(0.6, 1.0, sh)
+       + u_lightCol * D_GGX(max(dot(N, Hh), 0.0), 0.05) * vis10(NoV, max(dot(N, L), 0.0), 0.05) * Fw * max(dot(N, L), 0.0) * 1.1 * sh;
+#else
   body += u_lightCol * D_GGX(max(dot(N, Hh), 0.0), 0.07) * 0.08 * sh;
   body += envStudio(reflect(-V, N), 0.08) * (0.03 + 0.97 * pow(1.0 - NoV, 5.0)) * 0.9;
+#endif
   float alpha = mix(0.45, 0.98, smoothstep(0.0, 0.55, th));
   vec3 behind = plateColor(g + vec2(N.x, -N.y) * 0.8 * (1.0 - th), V, sh, ao) * 1.3 + a * 0.05;
   vec3 m = mix(behind * mix(vec3(1.0), a, 0.5), body, alpha);
@@ -614,12 +720,18 @@ void main() {
     vec2 cuv0 = cacheUV(gp);
     vec4 CA0 = cacheB(u_cacheA, cuv0);
     float h0 = CA0.r, sh0 = CA0.a, ao0 = texture(u_cacheB, cuv0).r;
+#if defined(V10_MICRO) || defined(V10_AO)
+    readLight10(cuv0, sh0, ao0);
+#endif
 #else
     float h0 = heightF(g, F);
     float ao0 = fieldAO(gp, h0);
     float sh0 = u_shadowSteps > 0 ? softShadow(vec3(gp, h0 + 0.06)) : 1.0;
 #endif
     vec3 V0 = normalize(u_eye - vec3(gp.x, -gp.y, h0));
+#if defined(V10_SSR) && defined(CACHE)
+    if (u_fx10a.z > 0.0) g_mir10 = reflect10(gp, h0, reflect(-V0, vec3(0.0, 0.0, 1.0)), 0.1);
+#endif
 #ifdef V8
     vec3 pc = (u_dbg8 & 2) != 0 ? vec3(0.05) * ao0 : plateColor(gp, V0, sh0, ao0);
 #else
@@ -643,13 +755,31 @@ void main() {
   {
     float grw = F.a / max(F.r, 1e-3);
     if (grw > 0.02 && u_iso.z > 0.0) {
+#ifdef V10_MICRO
+      float gk10 = grw * shapeOf(F.r) * inside(g);
+      vec3 gd10 = grainDetail(g, gk10);
+      vec2 gg = gd10.yz;
+      g_crease10 = smoothstep(0.35, -0.4, gd10.x / max(gk10 * u_iso.z, 1e-3)) * clamp(gk10 * 1.5, 0.0, 1.0);
+#else
       vec2 gg = grainDetail(g, grw * shapeOf(F.r) * inside(g)).yz;
+#endif
       vec2 gb = vec2(-N.x, N.y) / max(N.z, 0.05) + gg;
       N = normalize(vec3(-gb.x, gb.y, 1.0));
     }
   }
   float ao = CB.r;
   float sh = CA.a;
+#if defined(V10_MICRO) || defined(V10_AO)
+  readLight10(cuv, sh, ao);
+#endif
+#ifdef V10_MICRO
+  {
+    // 10.2: the creases between packed grains are finer than the cache; the grain's own height (from the same call as its
+    // slope) shades them, most where the light comes in low
+    ao *= 1.0 - 0.45 * g_crease10 * u_fx10a.x;
+    sh *= 1.0 - 0.6 * g_crease10 * (1.0 - 0.5 * max(dot(N, u_lightDir), 0.0)) * u_fx10a.x;
+  }
+#endif
 #else
   float h = heightF(g, F);
   // gradient from three samples on a triangle centred on g (least-squares plane fit): one fewer
@@ -806,6 +936,13 @@ void main() {
   // (v7 tried skipping the plate where mw = 1; mix(plate, m, 1) is not bit-exact m on every GPU, so the plate
   // is always shaded to keep the image identical to v6)
   float glowL = fieldLin(g, 3.2).b;
+#if defined(V10_SSR) && defined(CACHE)
+  if (u_fx10a.z > 0.0) {
+    if (mw < 1.0) g_mir10 = reflect10(gp, h, reflect(-V, vec3(0.0, 0.0, 1.0)), 0.1);
+    float wm10 = mw * max(1.0 - wCrystal - wRepl - wMesh, 0.0);
+    if (wm10 > 0.05) g_met10 = reflect10(gp, h, reflect(-V, N0), rough);
+  }
+#endif
   vec3 plate = plateColor(gp, V, sh, ao);
   plate += vec3(1.0, 0.38, 0.1) * glowL * 0.3;
   vec3 col = plate;
@@ -837,6 +974,15 @@ void main() {
 #endif
     m += blackbody(heatS) * smoothstep(0.05, 0.9, heatS) * 0.35;
     col = mix(plate, m, mw);
+#if defined(V10_TAA) && defined(CACHE)
+    // 10.7: while the view moves, reflected light is averaged with what this very point of matter showed last frame, held
+    // within what the pixel and its neighbours show now, so glints glide instead of flickering. Still views are untouched.
+    if (u_fx10b.x > 0.0) {
+      float wt; vec3 hc = hist10(P, 0.0, wt);
+      vec3 sp = abs(col) * 0.35 + 0.05;
+      col = mix(col, clamp(hc, col - sp, col + sp * 1.6), 0.55 * wt * u_fx10b.x);
+    }
+#endif
   }
   o = vec4(finishCol(col, g, F), 1.0);
 }`;

@@ -13,20 +13,25 @@ mkdirSync(OUT, { recursive: true });
 const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
 const srv = createServer((q, s) => { let f = join(DIR, decodeURIComponent(new URL(q.url, 'http://x').pathname)); if (existsSync(f) && statSync(f).isDirectory()) f = join(f, 'index.html'); if (!f.startsWith(DIR) || !existsSync(f)) return s.writeHead(404).end(); s.writeHead(200, { 'content-type': T[extname(f)] ?? 'application/octet-stream' }); s.end(readFileSync(f)); });
 await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+// the emulator's browser sometimes dies or hangs: stop when nothing has happened for a while, so the caller can run it again
+let alive = Date.now(); setInterval(() => { if (Date.now() - alive > 40000) { console.log('stalled'); process.exit(3); } }, 1000);
+process.on('uncaughtException', (e) => { console.log('stopped', String(e.message).split('\n')[0]); process.exit(3); });
 const browser = await chromium.launch({ executablePath: await sc.executablePath(), args: sc.args });
+browser.on('disconnected', () => { console.log('browser gone'); process.exit(3); }); // the emulator's browser dies at start now and then: fail at once, so the caller can run it again
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
 const page = await ctx.newPage();
 const QS = spec.qs ?? [spec.q ?? 2];
 let bad = 0;
-page.on('pageerror', (e) => { bad++; console.log('pageerror', e.message); });
+let ready = false;
+page.on('pageerror', (e) => { bad++; console.log('pageerror', e.message); if (!ready) process.exit(1); });
 page.on('console', (m) => { if (m.type() === 'error' || /shader|compile|GL_INVALID/i.test(m.text())) { bad++; console.log('console', m.text().slice(0, 1500)); } });
 await page.goto(`http://127.0.0.1:${srv.address().port}/?renderer=engine`);
-await page.waitForFunction(() => !!window.__morph, null, { timeout: 120000 });
+await page.waitForFunction(() => !!window.__morph, null, { timeout: 120000 }); ready = true;
 await page.evaluate(() => { const r = window.__morph.renderer; window.__draw = r.draw.bind(r); r.draw = () => {}; });
 for (const exp of spec.exps) {
   await page.evaluate(([exp, q, n]) => {
     const m = window.__morph; m.loadExperiment(exp, 1); m.playing = false; for (let i = 0; i < n; i++) m.engine.tick();
-    m.syncControls(); m.setQuality(q); const r = m.renderer; r.v7 = true; r.off7.add('ebr'); r.snap?.();
+    m.syncControls(); m.setQuality(q); const r = m.renderer; r.syncBuild = true; r.v7 = true; r.off7.add('ebr'); r.snap?.();
     const w = m.engine.world; r.vs.lastTick = -1; r.time = 0; r.dyn6.rnd = 0x9e3779b9; r.dyn6.parity = 0; if (r.vs.parity !== undefined) r.vs.parity = 0;
     for (let i = 0; i < 40; i++) { const j = r.vs.update(w, 16); if (r.physOn) r.dyn6.update(w, r.vs, 16, j, r.vs.touch); }
     window.__upd = [r.vs.update, r.dyn6.update];
@@ -40,7 +45,7 @@ for (const exp of spec.exps) {
         const r = window.__morph.renderer, w = window.__morph.engine.world;
         r.skip.add('particles');
         r.fx8 = L.fx8 ?? 1839; r.s8.set([1, 1, 1, 0.7, 1, 1, 1, 1]); r.forceDensity = 1; r.fx9 = L.fx9 ?? 0; r.skyLook = L.sky ?? 1; r.s9?.set([1, 1, L.wx?.[0] ?? 0, L.wx?.[1] ?? 0, 1, 0.35]);
-        if ('fx10' in r) r.fx10 = L.fx10 ?? 0;
+        if ('fx10' in r) { r.fx10 = L.fx10 ?? 0; r.s10.fill(1); r.move10 = 0; }
         r.landscape = L.land ?? 0;
         for (const k of [...r.off7]) if (k !== 'ebr') r.off7.delete(k);
         for (const k of L.off ?? []) r.off7.add(k);
@@ -55,8 +60,9 @@ for (const exp of spec.exps) {
       }, [L]);
       writeFileSync(join(OUT, `${exp}-${view}-${name}${QS.length > 1 ? `-q${q}` : ''}.rgba`), Buffer.from(d.b, 'base64'));
       if (d.err) { bad++; console.log('GL error', d.err); }
+      alive = Date.now();
       console.log(exp, view, name, 'q' + q, `${d.w}x${d.h}`, Date.now() - t0, 'ms');
     }
   }
 }
-await browser.close(); srv.close(); process.exit(bad ? 1 : 0);
+process.exit(bad ? 1 : 0);

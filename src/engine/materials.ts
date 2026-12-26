@@ -143,11 +143,12 @@ export const STYLES: Record<StyleId, StyleDef> = {
 };
 
 /** Flatten a style's material table into uniform arrays (8 slots). */
-export function materialUniforms(s: StyleDef): { A: Float32Array; B: Float32Array; E: Float32Array } {
+import { METALS10 } from './fx10';
+export function materialUniforms(s: StyleDef, pbr10 = false): { A: Float32Array; B: Float32Array; E: Float32Array } {
   const A = new Float32Array(32), B = new Float32Array(32), E = new Float32Array(24);
   s.mats.forEach((m, i) => {
     if (!m) return;
-    A.set([...m.albedo, m.metal], i * 4);
+    A.set([...(pbr10 && s.id === 'materials' && METALS10[i] ? METALS10[i] : m.albedo), m.metal], i * 4);
     B.set([m.rough, m.emit, m.special, m.sss], i * 4);
     E.set(m.emitColor, i * 3);
   });

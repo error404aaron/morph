@@ -1,5 +1,7 @@
 /** Shared GLSL for the MORPH Engine: field reconstruction, physically based shading, studio environment, shadows. */
 
+import { PBR10 } from '../fx10';
+import { LIGHT10_USE } from './light10';
 import { SKY9_UNIFORMS, SKY9_FN, TERRAIN9_UNIFORMS, TERRAIN9_FN, TERRAIN9_EYE_ABOVE } from '../sky9';
 
 export const HEADER = `#version 300 es
@@ -304,7 +306,16 @@ float V_Smith(float NoV, float NoL, float a) {
   return 0.25 / ((NoV * (1.0 - k) + k) * (NoL * (1.0 - k) + k));
 }
 
+#ifdef V10
+${LIGHT10_USE}
+#endif
+#ifdef V10_PBR
+${PBR10}
+#endif
 vec3 pbr(vec3 N, vec3 V, vec3 albedo, float metal, float rough, float shadow, float ao) {
+#ifdef V10_PBR
+  return pbr10(N, V, albedo, metal, rough, shadow, ao);
+#endif
   rough = clamp(rough, 0.04, 1.0);
   float a = rough * rough;
   vec3 L = u_lightDir;

@@ -42,6 +42,35 @@ export function program(gl: GL, vs: string, fs: string, name: string, attribs: s
   return { prog: p, u };
 }
 
+/** v10.9: a set of programs built in two passes: first every compile and link is started, and only then is any result asked
+ *  for. Asking makes the browser wait for that one program, so asking late lets a driver with several compiler threads use
+ *  them. `ready` (KHR_parallel_shader_compile) says whether finish() would wait. */
+export interface PendingPrograms<K extends string> { ready: () => boolean; finish: () => Record<K, Program>; drop: () => void }
+export function startPrograms<K extends string>(gl: GL, src: Record<K, [vs: string, fs: string, name: string]>): PendingPrograms<K> {
+  const ext = gl.getExtension('KHR_parallel_shader_compile') as { COMPLETION_STATUS_KHR: number } | null;
+  const all = (Object.entries(src) as [K, [string, string, string]][]).map(([k, [vs, fs, name]]) => {
+    const p = gl.createProgram()!, mk = (type: number, text: string) => { const sh = gl.createShader(type)!; gl.shaderSource(sh, text); gl.compileShader(sh); gl.attachShader(p, sh); return sh; };
+    const v = mk(gl.VERTEX_SHADER, vs), f = mk(gl.FRAGMENT_SHADER, fs);
+    gl.linkProgram(p);
+    return { k, p, v, f, name };
+  });
+  return {
+    ready: () => !ext || all.every((a) => gl.getProgramParameter(a.p, ext.COMPLETION_STATUS_KHR) === true || gl.isContextLost()),
+    drop: () => { for (const a of all) { gl.deleteShader(a.v); gl.deleteShader(a.f); gl.deleteProgram(a.p); } },
+    finish: () => {
+      const out = {} as Record<K, Program>;
+      for (const a of all) {
+        if (!gl.getProgramParameter(a.p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(`${a.name}: ${gl.getShaderInfoLog(a.v) || gl.getShaderInfoLog(a.f) || gl.getProgramInfoLog(a.p)}`);
+        gl.deleteShader(a.v); gl.deleteShader(a.f);
+        const u: Program['u'] = {}, n = gl.getProgramParameter(a.p, gl.ACTIVE_UNIFORMS) as number;
+        for (let i = 0; i < n; i++) { const info = gl.getActiveUniform(a.p, i); if (info) u[info.name.replace(/\[0\]$/, '')] = gl.getUniformLocation(a.p, info.name); }
+        out[a.k] = { prog: a.p, u };
+      }
+      return out;
+    },
+  };
+}
+
 export function texture(gl: GL, w: number, h: number, linear: boolean, data: ArrayBufferView | null = null, internal: number = gl.RGBA8, format: number = gl.RGBA): WebGLTexture {
   const t = gl.createTexture();
   if (!t) throw new Error('createTexture failed');

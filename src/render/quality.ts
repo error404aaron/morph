@@ -39,11 +39,15 @@ const SCALE_COOLDOWN8 = 1000;
 // v8.2.11: a level's 100% step is skipped when it draws the same pixels as the level above at its lowest resolution
 // (Medium at 1.6 = High at 80%), so that step only gave up detail and rebuilt the surface cache (EMU: same cost)
 const SKIP_TOP8 = [false, true, false, false];
+// v10.9: while v10 parts are on, two steps come before any resolution step: 1 gives up what is marched per pixel (reflections
+// of matter, crystal refraction), 2 also the light in the air and the smoothing in motion. Halving the pixels saved the
+// owner's phone far less than half the time (device, Dec 23), so work per pixel goes before the number of pixels.
+export const SHED_STEPS = 2;
 
 export class QualityController {
   level: number;
   mode: QualityMode = 'auto';
-  changes: { at: number; from: number; to: number; p90: number; scale?: number; thermal?: boolean }[] = [];
+  changes: { at: number; from: number; to: number; p90: number; scale?: number; thermal?: boolean; shed?: number }[] = [];
   /** v7: resolution steps within a level and the sustained-load guard. Off = the v2-v6 behaviour. */
   fine = false;
   /** Index into SCALES (fine mode only; 0 otherwise). */
@@ -61,6 +65,9 @@ export class QualityController {
   v8 = false;
   /** v8.2.11: changes made (any kind), for the benchmark's steps-while-measuring count. */
   changeCount = 0;
+  /** v10.9: set each frame by the renderer while v10 parts that can be shed are on; shed = how many steps are given up. */
+  v10 = false;
+  shed = 0;
   /** v8.2.12: windows judged since the last change, after the step-down wait, that kept the level (0 after a change). */
   held = 0;
 
@@ -74,6 +81,7 @@ export class QualityController {
     this.bufMs = 0;
     this.lastChange = now;
     this.scaleIdx = 0;
+    this.shed = 0;
     this.thermal = false;
     this.holdUntil = 0;
     this.held = 0;
@@ -139,6 +147,14 @@ export class QualityController {
    * is not retried within that window, so the quality does not flap.
    */
   private fineStep(p90: number, now: number, since: number): boolean {
+    if (!this.v10) this.shed = 0;
+    if (this.v10 && this.shed < SHED_STEPS && p90 > SLOW_MS && since > SCALE_COOLDOWN8) {
+      if (since > SUSTAINED_MS) { this.thermal = true; this.holdUntil = now + THERMAL_BLOCK_MS; }
+      this.failedAt.set(1000 + this.shed, now);
+      const f = (this.fails.get(1000 + this.shed) ?? []).filter((t) => now - t < FLAP_WINDOW_MS); f.push(now); this.fails.set(1000 + this.shed, f);
+      this.shed++;
+      return this.change(this.level, now, p90, this.scaleIdx);
+    }
     const cool = this.v8 && this.scaleIdx < SCALES.length - 1 ? SCALE_COOLDOWN8 : DOWN_COOLDOWN;
     if (p90 > SLOW_MS && since > cool && (this.level > 0 || this.scaleIdx < SCALES.length - 1)) {
       const sustained = since > SUSTAINED_MS;
@@ -156,6 +172,13 @@ export class QualityController {
       let to = this.level, si = this.scaleIdx - 1;
       if (this.v8 && si === 0 && SKIP_TOP8[to]) si = -1; // Medium 90% climbs straight to High 80% (same pixels as Medium 100%)
       if (si < 0) {
+        if (this.level >= AUTO_START && this.shed > 0 && since > UP_AFTER) {
+          // full resolution holds: take a shed step back, unless it failed lately
+          const k = 1000 + this.shed - 1, last = this.failedAt.get(k), f = (this.fails.get(k) ?? []).filter((t) => now - t < FLAP_WINDOW_MS);
+          if (f.length >= 2 || (last !== undefined && now - last < BLOCK_UP_MS)) return false;
+          this.shed--;
+          return this.change(this.level, now, p90, 0);
+        }
         if (this.level >= AUTO_START || since <= UP_AFTER) return false;
         to = this.level + 1; si = SCALES.length - 1;
       }
@@ -169,8 +192,8 @@ export class QualityController {
   }
 
   private change(to: number, now: number, p90: number, scaleIdx = 0): boolean {
-    const e: { at: number; from: number; to: number; p90: number; scale?: number; thermal?: boolean } = { at: Math.round(now), from: this.level, to, p90: Math.round(p90 * 10) / 10 };
-    if (this.fine) { e.scale = SCALES[scaleIdx]; if (this.thermal) e.thermal = true; }
+    const e: { at: number; from: number; to: number; p90: number; scale?: number; thermal?: boolean; shed?: number } = { at: Math.round(now), from: this.level, to, p90: Math.round(p90 * 10) / 10 };
+    if (this.fine) { e.scale = SCALES[scaleIdx]; if (this.thermal) e.thermal = true; if (this.v10) e.shed = this.shed; }
     this.changeCount++;
     this.held = 0;
     this.changes.push(e);
