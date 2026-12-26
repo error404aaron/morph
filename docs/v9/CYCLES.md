@@ -620,3 +620,8 @@ WebKit 15/15, unit 69/69. Two of these took a second run on the same build: the 
 expected-effects setting, and one Chromium step (a screenshot in the offline test) had run out of time. The second Chromium
 run was stopped once that step had passed; the other 30 are from the first, full run.
 Frames: nine landscapes, two views, three scenes = 54, all opened (MORPH/v9/proto-9.9-exp2).
+
+### Cost of v9.9.0-exp.2 (EMU, measured on Dec 26 in the first v10 cost runs, all v10 parts off)
+All v9 parts on against all off, still scenes, 390 x 844 at High, paired inside one run: +29% Crystal Garden, +16% Healing Bridge,
+-5% Selection Pressure, mean about +13% (single readings wander by about 15% on this machine). exp.1 was +12 to +19%, so the look
+fixes did not change the cost by more than the noise.
