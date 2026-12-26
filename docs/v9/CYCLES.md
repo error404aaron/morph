@@ -376,3 +376,25 @@ artifacts/v9/cost-v94.json (exp.1), cost-v94e2.json (exp.2).
 - P25c: clouds cost at most +3% over 9.4 on EMU (only the strip near the horizon runs the noise).
 - P25d: rain with storm light costs no more than rain alone did in 9.3 (+5 to +13%), i.e. the storm light is free
   (uniforms only).
+
+### Cost (EMU, SwiftShader, 9 interleaved rounds, frozen High frame, % over v8; artifacts/v9/cost-v95.json)
+| scene | 9.4 all on | 9.5 all on (clouds) | 9.4 + rain | 9.5 + rain (storm light) |
+|---|---|---|---|---|
+| Crystal Garden | +14% | +19% | +18% | +20% |
+| Healing Bridge | +14% | +18% | +19% | +20% |
+| Selection Pressure | +15% | +20% | +20% | +18% |
+
+### Results (EMU unless marked)
+- P25a held: all v9 off = v8, 24/24 (artifacts/v9/xbuild-v95-fx0.json).
+- P25b held within one level: clouds and weather off, 9.4 build vs 9.5 build at High with all eight v8 effects: 4 of 6
+  scenes identical; Crystal Garden 15 and Avalanche 6 colour channels differ by 1 level out of 5.3 million (rounding in
+  the reworked sky uniforms; not visible). artifacts/v9/xbuild-v95-vs-v94-fx155.json.
+- P25c missed: clouds cost +4 to +5 points over 9.4, not at most +3. The noise runs on every pixel of the horizon strip,
+  including the part the ridges cover (fixed in 9.9: the sky is skipped where land covers it).
+- P25d held: storm light with rain costs -2 to +2 points over 9.4 rain; rain itself +4 to +5 points.
+- Checks: menu 11/11, touch 7/7, sky 5/5, weather 4/4, bench 4/4 (default 411), upgrade from 9.3 exp.3 4/4,
+  coexistence with /morph/ and offline 14/14, Chromium 31/31, unit 69/69.
+- Frames (both views, 3 scenes, 4 landscapes) opened: clouds sit as banks above the ridges; rain greys and darkens sky
+  and land; nothing missing or broken.
+- Finding (EMU): an analytic sky term evaluated before the terrain test is paid on pixels the terrain then covers;
+  test coverage first (one texture read) and skip the sky there.
