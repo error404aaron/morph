@@ -149,14 +149,16 @@ neighbours; glints = small bright peaks.
 **P10.7: missed on glints at first.** The first smooth edges (exp.1) wiped out three quarters of the glints, which the eye had not
 caught on the sheets and the count did. A pixel brighter than everything around it is now left alone (exp.2). Steps then fall by a
 quarter, not the predicted third. All of v10 still shows about 40% fewer small peaks than v9 in this window, most of them on the
-brass grains; the crystals' own flashes are compared side by side in frames/crystal-refraction-side-by-side.
+brass grains; counted on a crystal alone (zoom 4) v10 has slightly more: 7,812 against v9's 7,169.
+Side by side: frames/crystal-refraction-side-by-side.
 
 ## Suites on v10.9 (EMU)
 v10.9.0-exp.1: menu 11/11, touch 7/7, sky 5/5, weather 4/4, benchmark 4/4, Chromium 31/31, WebKit 15/15, v10 app 12/12, v10 beside
 production and v9 9/9, unit 80/80. Chromium and WebKit needed their fixed waits stretched three times: a software-drawn v10 frame
 takes about a second here, and at the old waits 13 and 4 steps ran out of time. The weather check compares two still frames; it now
 does so with v10 off, because parts that read the last frame settle over a few frames (tested on its own: nothing visible moves
-after four frames). exp.2 changes one line of the composite; it was checked with the v10 app and site checks and the motion measure.
+after four frames). exp.2 changes one line of the composite; it was checked with
+the v10 app (13/13, benchmark included) and site (9/9) checks, the motion measure and fresh crystal frames.
 
 ## Findings for the knowledge base (EMU unless marked)
 1. **A height-field world already owns a G-buffer.** Reflections, occlusion, shadows and refraction can march the cached heights in
