@@ -420,6 +420,26 @@ artifacts/v9/cost-v94.json (exp.1), cost-v94e2.json (exp.2).
   because haze now scales the ridges' atmospheric perspective (its thin air keeps far ridges crisper).
 - P26c: each new landscape costs within 4 points of Highlands on EMU (same shader paths; lava and craters are baked).
 
+### Cost (EMU, 9 interleaved rounds, frozen High frame, all v9 parts on (411), % over v8; artifacts/v9/cost-v96.json)
+| scene | Highlands | Volcanic | Tundra | Grasslands | Canyons | Lunar |
+|---|---|---|---|---|---|---|
+| Crystal Garden | +18% | +9% | +13% | +16% | +5% | +7% |
+| Healing Bridge | +22% | +22% | +17% | +26% | +23% | +20% |
+| Selection Pressure | +13% | +14% | +12% | +16% | +12% | +21% |
+
+### Results (EMU unless marked)
+- P26a held: all v9 off = v8 (24 of 24 colour-identical; one Replicator Soup Low frame was flagged by its hash with 0
+  channels differing on the byte compare: a harness oddity, not a pixel difference). artifacts/v9/xbuild-v96-fx0.json.
+- P26b not run as a separate cross-build compare; the 9.7 and 9.8 builds were compared with the earlier build at
+  matching settings instead (identical, see 9.8).
+- P26c partly held: 10 of 15 cells within 4 points of Highlands; the rest are cheaper (Crystal Garden: Volcanic -9,
+  Canyons -13, Lunar -11, Tundra -5; sparser vegetation) except Lunar on Selection Pressure +8. The spread between
+  scenes (Highlands +13 to +22) is as large as the prediction's band, so EMU cannot rank landscapes more finely.
+- Checks: menu 11/11, touch 7/7, sky 5/5, weather 4/4, bench 4/4 (411), upgrade from 9.3 exp.3 4/4, coexistence with
+  /morph/ and offline 14/14, Chromium 31/31, unit 69/69.
+- Frames: 5 landscapes x 2 views x 3 scenes, all opened (MORPH/v9/proto-9.6): lava in seams, frost polygons, grass
+  plain, canyon rim and river benches, lunar craters and black sky; nothing missing or broken.
+
 ## 9.7 Terrain geometry, erosion patterns and geological stratification (Dec 26)
 
 ### What changed (all scenery; the simulation is untouched, nothing erodes over time)

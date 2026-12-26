@@ -1,0 +1,236 @@
+{
+ "note": "SwiftShader, frozen High frame (seed 1, 300 ticks, paused), particles off, EBR off; 9 interleaved rounds; median draw+readback ms; relative only, never device numbers",
+ "rows": [
+  {
+   "exp": "crystal-garden",
+   "name": "v8",
+   "fx": 1839,
+   "fx9": 0,
+   "look": 1,
+   "ms": 1566.3,
+   "min": 1379.9,
+   "max": 1804.4,
+   "vsFirst": 0
+  },
+  {
+   "exp": "crystal-garden",
+   "name": "Hi",
+   "fx": 1839,
+   "fx9": 411,
+   "look": 1,
+   "ms": 1842.7,
+   "min": 1642.6,
+   "max": 2248.3,
+   "vsFirst": 17.6
+  },
+  {
+   "exp": "crystal-garden",
+   "name": "Vol",
+   "fx": 1839,
+   "fx9": 411,
+   "look": 1,
+   "ms": 1711.5,
+   "min": 1616.5,
+   "max": 2051.3,
+   "vsFirst": 9.3
+  },
+  {
+   "exp": "crystal-garden",
+   "name": "Tun",
+   "fx": 1839,
+   "fx9": 411,
+   "look": 1,
+   "ms": 1772.9,
+   "min": 1672.6,
+   "max": 1986.7,
+   "vsFirst": 13.2
+  },
+  {
+   "exp": "crystal-garden",
+   "name": "Gra",
+   "fx": 1839,
+   "fx9": 411,
+   "look": 1,
+   "ms": 1816.4,
+   "min": 1663.5,
+   "max": 2016.7,
+   "vsFirst": 16
+  },
+  {
+   "exp": "crystal-garden",
+   "name": "Can",
+   "fx": 1839,
+   "fx9": 411,
+   "look": 1,
+   "ms": 1648.2,
+   "min": 1618.9,
+   "max": 1984.3,
+   "vsFirst": 5.2
+  },
+  {
+   "exp": "crystal-garden",
+   "name": "Lun",
+   "fx": 1839,
+   "fx9": 411,
+   "look": 1,
+   "ms": 1679.9,
+   "min": 1630.4,
+   "max": 2044.3,
+   "vsFirst": 7.3
+  },
+  {
+   "exp": "healing-bridge",
+   "name": "v8",
+   "fx": 1839,
+   "fx9": 0,
+   "look": 1,
+   "ms": 1487.9,
+   "min": 1366.6,
+   "max": 1804.3,
+   "vsFirst": 0
+  },
+  {
+   "exp": "healing-bridge",
+   "name": "Hi",
+   "fx": 1839,
+   "fx9": 411,
+   "look": 1,
+   "ms": 1814.6,
+   "min": 1644.6,
+   "max": 2053.4,
+   "vsFirst": 22
+  },
+  {
+   "exp": "healing-bridge",
+   "name": "Vol",
+   "fx": 1839,
+   "fx9": 411,
+   "look": 1,
+   "ms": 1819,
+   "min": 1665.4,
+   "max": 1918.8,
+   "vsFirst": 22.3
+  },
+  {
+   "exp": "healing-bridge",
+   "name": "Tun",
+   "fx": 1839,
+   "fx9": 411,
+   "look": 1,
+   "ms": 1738.1,
+   "min": 1672.5,
+   "max": 2116.1,
+   "vsFirst": 16.8
+  },
+  {
+   "exp": "healing-bridge",
+   "name": "Gra",
+   "fx": 1839,
+   "fx9": 411,
+   "look": 1,
+   "ms": 1878,
+   "min": 1745.4,
+   "max": 2097.4,
+   "vsFirst": 26.2
+  },
+  {
+   "exp": "healing-bridge",
+   "name": "Can",
+   "fx": 1839,
+   "fx9": 411,
+   "look": 1,
+   "ms": 1827.5,
+   "min": 1732.3,
+   "max": 1946,
+   "vsFirst": 22.8
+  },
+  {
+   "exp": "healing-bridge",
+   "name": "Lun",
+   "fx": 1839,
+   "fx9": 411,
+   "look": 1,
+   "ms": 1783.2,
+   "min": 1672.7,
+   "max": 2166,
+   "vsFirst": 19.8
+  },
+  {
+   "exp": "selection-pressure",
+   "name": "v8",
+   "fx": 1839,
+   "fx9": 0,
+   "look": 1,
+   "ms": 1867.3,
+   "min": 1670,
+   "max": 2096.5,
+   "vsFirst": 0
+  },
+  {
+   "exp": "selection-pressure",
+   "name": "Hi",
+   "fx": 1839,
+   "fx9": 411,
+   "look": 1,
+   "ms": 2104.9,
+   "min": 1883,
+   "max": 2523.3,
+   "vsFirst": 12.7
+  },
+  {
+   "exp": "selection-pressure",
+   "name": "Vol",
+   "fx": 1839,
+   "fx9": 411,
+   "look": 1,
+   "ms": 2120,
+   "min": 1892.1,
+   "max": 2354,
+   "vsFirst": 13.5
+  },
+  {
+   "exp": "selection-pressure",
+   "name": "Tun",
+   "fx": 1839,
+   "fx9": 411,
+   "look": 1,
+   "ms": 2093,
+   "min": 1881.5,
+   "max": 2173.4,
+   "vsFirst": 12.1
+  },
+  {
+   "exp": "selection-pressure",
+   "name": "Gra",
+   "fx": 1839,
+   "fx9": 411,
+   "look": 1,
+   "ms": 2158.4,
+   "min": 1967.3,
+   "max": 2550.6,
+   "vsFirst": 15.6
+  },
+  {
+   "exp": "selection-pressure",
+   "name": "Can",
+   "fx": 1839,
+   "fx9": 411,
+   "look": 1,
+   "ms": 2083.8,
+   "min": 1941.4,
+   "max": 2271.2,
+   "vsFirst": 11.6
+  },
+  {
+   "exp": "selection-pressure",
+   "name": "Lun",
+   "fx": 1839,
+   "fx9": 411,
+   "look": 1,
+   "ms": 2268.1,
+   "min": 1924.6,
+   "max": 2416.3,
+   "vsFirst": 21.5
+  }
+ ]
+}
