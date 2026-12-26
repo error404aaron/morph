@@ -319,8 +319,8 @@ await R.check('v7: renderer and quality settings switch live; v3, v2 and Classic
   await page.evaluate(() => { window.__morph.playing = true; window.__morph.syncControls(); });
   const sizes = {};
   for (const q of [0, 1, 2, 3]) {
-    await page.evaluate((x) => window.__morph.setQuality(x), q);
-    await page.waitForTimeout(300);
+    // two frames, not a fixed time: a software-drawn frame can take longer than the wait
+    await page.evaluate((x) => new Promise((ok) => { window.__morph.setQuality(x); requestAnimationFrame(() => requestAnimationFrame(ok)); }), q);
     sizes[q] = (await dbg()).render.buffer;
   }
   assert(sizes[0][0] < sizes[2][0] && sizes[2][0] <= sizes[3][0], 'quality levels did not change the buffer: ' + JSON.stringify(sizes));

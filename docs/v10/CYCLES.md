@@ -217,3 +217,54 @@ Predictions (written before the build):
   minute after (exp.3's saver flips several times a minute).
 - P10.10c: new High costs at least 20% less than exp.3 High on busy scenes in EMU, and at most 10% more than v9 High.
 - P10.10d: v10 off stays the v9 image exactly. Crystal glints within 10% of exp.3 without its ray parts.
+
+### Phone screenshots (OWNER, DEVICE, Dec 26 21:04 to 21:07) sorted by cause
+Reproduced at Low 80% and High with v8.2.15, v9.9 and v10.9 looks in one build (EMU).
+| Fault | Cause | Since |
+|---|---|---|
+| Crystals flat, dark green and navy | Low switches crystal light off (detail 0): parts switched off, not resolution | v5, so also in production |
+| Walls white and navy | v8 Material models: each panel mirrors one patch of the studio; v9's sky deepens the blue; few pixels break the edges | v8, all levels |
+| Mesh speckle, feed mosaic | low resolution over detail finer than a pixel (cache 2 texels a cell, pebbles without smaller copies) | v8 at Low |
+| Gold bands beside walls and across the frame | bounce light: walls share feed's "metal" class, so steel glowed gold; past the board's edge the last texel was repeated | v8, all levels |
+| Clipped names, jumping top row | status box grew with its text | v8 |
+| Black strip under the page | installed iOS page 47 px short, exactly the status bar | since v1, iOS dependent |
+The faded top row could not be reproduced here; the bars are less transparent now, which should help. Unverified until seen on the phone.
+
+### What was built (10.10.0-exp.1, branch v10)
+- Auto changes the number of pixels only (100, 90, 80, 70, 60, 50% of High), glides over about half a second, starts a scene where it
+  settled last time, goes down after four bad windows, up only after 15 s clean (then 30, 60...), never back to a step that failed.
+  The busy-frame saver is out. "Even 30" exists only as a menu choice (owner 21:08: "No, keep 60").
+- Low, Medium and High draw the same materials, light and scenery; they differ in pixels and shadow steps.
+- Ray parts (reflections of matter, crystal refraction, steady reflections) off until chosen, and then compiled in.
+- Same picture, less work: pebble table for 18 sines per feed pixel, noise table, plate light from the vertices, no plate under
+  solid matter, light target at 2 texels a cell, the older duplicate shadow and occlusion skipped, surface cache 3 texels a cell,
+  bounce bake a quarter, land behind the tool bars from the sky cube, plants without sines, no live blur behind the bars.
+- With "All v10 parts" off everything is v9, its Auto included. Test switch off7 `lean10` = v10.9's way, used by the benchmark.
+
+### Results (EMU unless marked)
+- Cost, busy frame, three scenes, against v9 High in the same run (final build): exp.3 High +51%, new High -8%, at 80% -28%, at
+  60% -40%. So new High is 39% cheaper than exp.3 High, the 80% step 52% and the 60% step 60%.
+- Owner's one reading: 29 FPS, about 34 ms, at High. MODEL, if the same shares held: about 21 ms at High, 16 ms at 80%, 14 ms at 60%.
+  The sines are nearly free in emulation, so the phone may gain more; part of its frame may also not follow these shares. A prediction
+  until measured there.
+- Auto, MODEL (scripts/v10-auto-model.ts, costs from the owner's two readings): old, 6 changes in 15 s, then 7 more in ten minutes,
+  between Low and Medium, the border where the look changes; new, one change, then none; frames over 16.7 ms 2% and 0.1%.
+- Look: every step within 10/255 of exp.3 High in all six scenes (exp.3's ladder reached 32). Mean colour of teal, gold and pale
+  matter at Low and Medium within about 10% of High.
+- v10 off against exp.3's v10 off: 18 of 24 frames identical, all 12 with v8 effects off; the other 6 inside v8's own repeat noise.
+- Crystal glints, today's view: exp.3 9,960, without its ray parts 10,113, new 10,236; at Auto's 70% 6,028 (fewer pixels to hold them).
+- Checks: unit 86/86; v10 app 13/13; page layout 18/18 (Safari size, installed and 47 px short, installed and full); levels and Auto
+  in the running app; Chromium 30/31, the one failure a fixed wait that read the buffer before the first frame (test now waits for the
+  frame; sizes confirmed by scripts/v10-levels.mjs, 429/585/780/1170). WebKit and the site check beside /morph/ and v9 not repeated.
+Predictions: P10.10a at the floor HELD (9.9), at 80% MISSED in two scenes (7.3 and 7.7 against 6), HELD in the rest. P10.10b HELD (MODEL).
+P10.10c HELD. P10.10d HELD in today's view (+3%), and in the close view 5% below exp.3 without rays.
+
+### Findings for the knowledge base
+1. A second, faster adaptive loop beside Auto undid Auto's care: it shed scenery and materials at once in every mode, fixed ones too.
+   Adaptive parts may change sharpness, never content. (OWNER + EMU)
+2. Low by switching features off changes hue and brightness, and an adaptive ladder that crosses that border reads as a different
+   scene. Compare mean colour per material across levels, not only sharpness. (OWNER + EMU)
+3. The sine pattern of O34 was still in the feed's pebbles, twice per frame. After a device finding, search every shader for the same
+   pattern. (THEORY for its size on feed)
+4. A later pass that replaces an older one must also switch it off: v10's light pass ran beside v8's shadow march. (code)
+5. Texture edges clamp: anything baked over the board and read beside it smears its last texel. Fade it there. (DEVICE + EMU)
