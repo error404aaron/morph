@@ -534,7 +534,7 @@ class App {
       <div class="row-between"><span>Vegetation <span class="muted small" id="veg9v"></span></span><button class="switch" id="v9-veg" role="switch" aria-checked="true" aria-label="Vegetation"></button></div>
       <input class="range" id="v9-veg-amt" type="range" min="10" max="100" step="5" aria-label="Vegetation density" />
       <div class="row-between"><span>Wider view <span class="muted small">smaller plate, more landscape</span></span><button class="switch" id="v9-vista" role="switch" aria-checked="false" aria-label="Wider view"></button></div>
-      <div class="seg" id="land9">${LANDSCAPES.map((l, i) => `<button data-n="${i}">${l.name}</button>`).join('')}</div>
+      <div class="seg" id="land9" style="flex-wrap:wrap">${LANDSCAPES.map((l, i) => `<button data-n="${i}">${l.name}</button>`).join('')}</div>
       <div class="row-between"><span>Weather <span class="muted small" id="wx9v"></span></span><div class="seg" id="wx9" style="min-width:180px"><button data-w="0">Off</button><button data-w="1">Rain</button><button data-w="2">Snow</button></div></div>
       <input class="range" id="wx9-amt" type="range" min="5" max="100" step="5" aria-label="Weather intensity" />
       <div class="row-between"><span>Wind <span class="muted small" id="wind9v"></span></span></div>

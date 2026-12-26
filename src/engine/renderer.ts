@@ -283,7 +283,8 @@ export class EngineRenderer implements WorldRenderer {
   private setSky9(u: Program['u']): void {
     const gl = this.gl, st = this.style, look = SKY_LOOKS[this.skyLook] ?? SKY_LOOKS[0];
     const storm = this.storm9();
-    const k = skyUniforms(look, st.light.dir, st.light.color, storm);
+    const L9 = LANDSCAPES[this.landscape] ?? LANDSCAPES[0];
+    const k = skyUniforms(look, st.light.dir, st.light.color, storm, (this.fx9 & FX9.terrain) ? L9.vacuum ?? 0 : 0);
     gl.uniform3fv(u.u_sun9, k.sun); gl.uniform4fv(u.u_skyA9, k.A); gl.uniform4fv(u.u_skyB9, k.B);
     gl.uniform4fv(u.u_skyC9, k.C); gl.uniform4fv(u.u_sunA9, k.S);
     this.fx9u[0] = this.s9[0]; this.fx9u[1] = look.sun; this.fx9u[2] = this.ter9Detail ? 1 : 0;
@@ -301,6 +302,7 @@ export class EngineRenderer implements WorldRenderer {
       // (summits and plateau tops with sky above them); the wider view shows up to about +5.9 degrees and full height
       gl.uniform4f(u.u_terD9, L.height * (0.48 + 0.52 * this.view.vista), L.snowCap, L.fracture, L.haze);
       gl.uniform4f(u.u_terE9, L.air[0], L.air[1], L.air[2], L.airAmt);
+      gl.uniform4f(u.u_terF9, L.lava ?? 0, 0, 0, 0);
       if (this.ridge9Tex && this.ground9Tex) {
         gl.activeTexture(gl.TEXTURE13); gl.bindTexture(gl.TEXTURE_2D, this.ridge9Tex); gl.uniform1i(u.u_ridge9, 13);
         gl.activeTexture(gl.TEXTURE14); gl.bindTexture(gl.TEXTURE_2D, this.ground9Tex); gl.uniform1i(u.u_ground9, 14);
