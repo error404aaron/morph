@@ -47,3 +47,74 @@ Reading the start-up path for 10.9 showed that the engine built a complete set o
 no cache), then a second set with the chosen effects at the first frame. The first set was never drawn. v10 builds one set,
 after the effects are known, and starts all compiles before asking for any result, so a driver with several compiler threads
 can use them. Switching a v10 part while running builds the new set behind the running picture.
+
+## Releases
+One code base, nine builds: each offers the parts up to its own number (`REL10`), so a fault found later is fixed in all of
+them, and exactness and cost come from one build with in-run switches. Frames: MORPH/v10/frames.
+
+### 10.1 Physically based materials (`Physical materials`)
+Measured reflectances for steel, brass and copper; Fresnel that keeps a metal's hue at grazing angles; energy that rough metal
+used to lose is given back; ambient light comes from the same sky, land and studio the reflections show, as nine numbers worked
+out once per change; worn bright edges on walls; a water film on living matter. Seen: metals and plate share one light, the
+plate is a little cooler, nothing jumps out. That is the intent.
+
+### 10.2 Dynamic microstructure shadows (`Fine shadows`)
+A light pass over the *finished* heights in the cache, only on tiles that changed. Struts, beads, crystal steps and the cells of
+living matter now cast shadows of their own shape. Seen: crisper contact, every bead sits on the plate.
+
+### 10.3 Screen-space reflections (`Reflections of matter`)
+A mirror ray marched through the cached heights, its colour read from the last frame. Matter stands mirrored in the plate, beads
+in each other. Reflections of things outside the picture fade out. First version cost +44 to +60% (EMU); the ray now takes as
+many steps as its way over the plate needs, which from above is a cell or two.
+
+### 10.4 Ambient occlusion (`Ambient occlusion`)
+Same light pass as 10.2: how open the sky is at each point and in which direction. Creases and the feet of bodies darken, and
+reflections that would look into a wall are dimmed.
+
+### 10.5 Volumetric light (`Light in the air`)
+Thin air over the plate at a sixteenth of the pixels, six steps, shadowed by the cache, warmed by heat. Subtle by design: from
+above, a dense haze only greys the picture. The slider goes to 200%.
+
+### 10.6 Crystal refraction and dispersion (`Crystal refraction`)
+A bent ray leaves the stone through its side and lands on what really stands there, red and blue a little apart. Light that went
+through a stone colours its shadow. Facets, fire and glints are v8's and stay as accepted; the sheet shows both side by side.
+
+### 10.7 Temporal stability and edges (`Steady reflections`, `Smooth edges`)
+While the view moves, each point of matter blends its light with what it showed a frame ago (the engine knows exactly where it
+was). A still view is never touched, so nothing smears at rest. Edges: one read of four neighbours, a blend only along real steps.
+
+### 10.8 Display P3 (`Wide colour`)
+On a wide-colour screen the picture is handed over in Display P3 and strongly coloured light may leave the sRGB range, by its own
+saturation. Everything else keeps its sRGB colour. The emulator's screen is not wide: the conversion is checked in a test, the
+look is not verified until the phone session.
+
+### 10.9 Adaptive pipeline
+Auto now gives up v10's marched parts in two steps before it lowers the resolution, eased over a third of a second, and takes
+them back last. No v10 part on: the v8 ladder, step for step (unit test). Switching a part compiles behind the running picture.
+One shader set at start instead of two.
+
+## Cost, predicted against actual (EMU)
+Median of paired ratios inside one run, 390 x 844 image at High, still scenes, 5 to 9 rounds. The machine was noisy: v9 against
+itself came out at -2 to +1% by median, but single readings wander by about 15%, so differences under 10% are not resolved.
+
+| | Crystal Garden | Healing Bridge | Selection Pressure | Mean | Prediction |
+|---|---|---|---|---|---|
+| 10.1 materials | +1 | +7 | +20 | +9% | -2 to +4%: **missed** |
+| 10.2 + 10.4 light pass, still | +8 | +8 to +28 | +28 | +15% | under 4%: **missed** |
+| 10.3 reflections | +28 to +38 | +3 | +40 | +24% | +6 to +15%: **missed** (first version +60% in the garden) |
+| 10.6 refraction, coloured shadow | +20 | +14 | +35 | +23% | +2 to +6% in crystals: **missed** |
+| 10.5 air | +8 | +15 | +9 | +11% | +4 to +9%: missed slightly |
+| 10.7 smooth edges | +9 | -1 | +15 | +8% | +3 to +6%: missed slightly |
+| 10.7 steady reflections, still view | +4 | | | +4% | under 2%: not resolved |
+| all v10 on | +60 | +41 | +26 | **+42%** | +20 to +40%: **missed slightly** |
+| all on, shed parts at 0 | +28 | +30 | +10 | **+23%** | under 8%: **missed** |
+
+What the misses teach:
+- The parts add up to far more one by one (about +95%) than together (+42%): each carries the same fixed charge.
+- Part of that charge is code that does not run. Reflections at strength 0 still cost +8%, refraction at 0 about as much as at 1
+  (Crystal Garden). A uniform branch skips the reads, not the weight of a longer shader. (EMU; a phone GPU may differ.)
+- Keeping the last frame is nearly free: the smoothing part alone, which only adds the second target, is +4%.
+- In a still scene the light pass draws nothing (0 of its texels, checked), so its cost there is one more texture read a pixel.
+
+v9.9.0-exp.2 against v8 in the same runs (its baseline, asked for by the coordinator): +29% Crystal Garden, +16% Healing Bridge,
+-5% Selection Pressure, mean about +13%.
