@@ -118,3 +118,14 @@ What the misses teach:
 
 v9.9.0-exp.2 against v8 in the same runs (its baseline, asked for by the coordinator): +29% Crystal Garden, +16% Healing Bridge,
 -5% Selection Pressure, mean about +13%.
+
+## First load (EMU, WebKit, cold profile, two runs each, seconds to tick 30)
+v9.9.0-exp.2: 21.9 and 18.6. v10 with no part offered: 22.5 and 19.1. v10 with all parts: 20.6 and 21.5 (+4%).
+**P10.9b: first half missed, second half held.** Leaving out the unused first set saved nothing here: that set is the small one,
+and the driver only pays in full for shaders it draws with. It stays, because it is simpler and frees memory, but it is no
+speed-up on this evidence. Lesson: the time went into the first *drawn* set, so only a smaller or staged set can shorten it.
+(The same build took 13 s earlier today on this machine; only runs of one session compare.)
+
+## Busy scene (every tile of the cache redrawn, Selection Pressure, EMU)
+Fine shadows +20%, shadows and occlusion together +8% by median (readings overlap; the two share one pass), everything +47%.
+P10.2 (+5 to +12%) not resolved, P10.4 (+4 to +10% on top) not resolved.

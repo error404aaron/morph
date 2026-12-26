@@ -40,7 +40,7 @@ if (PART === 'app') {
   check('V8 a lost graphics context comes back with the same parts', lost.skipped || (!lost.lost && lost.built === (ALL & ~8 & ~(128 | 256 | 64)) && lost.err === 0), lost);
   const h1 = await page.evaluate(() => { const m = window.__morph, e = m.engine; m.playing = false; const w = e.replay(); const a = e.hash(); const cur = e.world; e.world = w; const b = e.hash(); e.world = cur; m.playing = true; return { a, b }; });
   check('V9 drawing never touches the simulation: replay gives the live hash', h1.a === h1.b, h1);
-  const shed = await page.evaluate(() => { const r = window.__morph.renderer; const q = r.quality; q.shed = 2; for (let i = 0; i < 6; i++) r.easeShed10(0.1); const a = Array.from(r.eff10); q.shed = 0; for (let i = 0; i < 6; i++) r.easeShed10(0.1); return { a, b: Array.from(r.eff10, (x) => +x.toFixed(2)) }; });
+  const shed = await page.evaluate(() => { const r = window.__morph.renderer; const q = r.quality; r.ebrOn = false; q.shed = 2; for (let i = 0; i < 6; i++) r.easeShed10(0.1); const a = Array.from(r.eff10); q.shed = 0; for (let i = 0; i < 6; i++) r.easeShed10(0.1); return { a, b: Array.from(r.eff10, (x) => +x.toFixed(2)) }; });
   check('V10 the shed list takes four strengths to 0 and back', [2, 3, 4, 5].every((i) => shed.a[i] === 0) && shed.b[2] > 0.99 && shed.a[1] === 1, shed);
   if (!process.env.NOBENCH) {
     const before = (await st()).fx10; const text = await page.evaluate(() => window.__morph.runBenchmark({ v10: true, settle: 1500, measure: 5000, scenes: ['healing-bridge'] }));
