@@ -29,7 +29,7 @@ Cost = change in frame time against the same build with all v10 parts off, same 
 |---|---|---|
 | The first frame after switching a shadow part on showed flat matter, and a still scene kept it | making the light target unbound the framebuffer that the height cache was about to be drawn into, so the heights went to the screen | the target is made before the cache is bound |
 | The air turned the whole plate grey | far too dense for a view straight down, where every ray crosses the full layer | a fifth of the density, unlit air almost black |
-| Cloudy blotches on a bare plate (Healing Bridge) | uneven polish (10.1) and uneven air (10.5), each fair alone | polish varies by 0.025 instead of 0.13, air by a fifth instead of a factor of three |
+| Cloudy blotches on a bare plate (Healing Bridge) | uneven polish (10.1) and uneven air (10.5), each fair alone | polish is even, air is even |
 | Orange grain on brass beads | a bead's grains mirrored themselves at a hair's distance, and the last frame's brass was tinted by brass again | hits closer than one cell fade out; reflected colour is partly neutral |
 | Reflections of living matter were hollow outlines | seen from above, a body's side wall is a thin dark rim, and that rim is what the ray read | the ray reads a little further inside the body it struck |
 | Coloured shadows of a stone in the wrong colours | at a stone's edge the cell's gene can belong to its neighbour | only cells well inside a stone colour the light |

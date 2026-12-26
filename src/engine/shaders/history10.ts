@@ -43,15 +43,15 @@ vec4 reflect10(vec2 g, float h, vec3 R, float rough, float near) {
   // one coarse read says whether any matter stands along the ray (large bare areas stop here)
   if (textureLod(u_field, (g + d.xy * T * 0.5) / u_grid, 2.0).r < 0.003) return vec4(0.0);
   // as many steps as the ray's way over the plate needs (a view from above looks almost straight back up: a cell or two)
-  int N = int(clamp(ceil(hl * T * 2.2), 3.0, 12.0));
-  float dt = T / float(N), t = dt * 0.5, tp = 0.0;
+  int N = int(clamp(ceil(hl * T * 3.5), 4.0, 12.0));
+  float dt = T / float(N), t = dt * 0.5, tp = 0.0, dp = -0.02;
   for (int i = 0; i < N; i++) {
     vec3 q = vec3(g, h + 0.02) + d * t;
     float dh = hgt10(q.xy) - q.z;
     if (dh > 0.0) {
-      // hit between tp and t: two halvings, then read the picture there
-      float a = tp, b = t;
-      for (int k = 0; k < 2; k++) { float m = 0.5 * (a + b); vec3 qm = vec3(g, h + 0.02) + d * m; if (hgt10(qm.xy) > qm.z) b = m; else a = m; }
+      // hit between tp and t: where the straight line between the two height differences crosses 0, refined once
+      float b = mix(tp, t, clamp(dp / min(dp - dh, -1e-4), 0.0, 1.0));
+      { vec3 qm = vec3(g, h + 0.02) + d * b; float dm = hgt10(qm.xy) - qm.z; b = dm > 0.0 ? mix(tp, b, clamp(dp / min(dp - dm, -1e-4), 0.0, 1.0)) : mix(b, t, clamp(dm / min(dm - dh, -1e-4), 0.0, 1.0)); }
       vec3 H = vec3(g, h) + d * b;
       // the picture shows matter from above, so its side walls are a thin dark rim in it: read a little further in, where the
       // same body shows its colour (more so the lower the ray struck)
@@ -60,7 +60,7 @@ vec4 reflect10(vec2 g, float h, vec3 R, float rough, float near) {
       float w; vec3 c = hist10(vec3(q.x, -q.y, hgt10(q)), rough * b * 14.0, w);
       return vec4(c, w * smoothstep(1.0, 0.8, float(i) / float(N)) * (near > 0.0 ? smoothstep(near * 0.4, near, b) : 1.0));
     }
-    tp = t; t += dt;
+    tp = t; dp = dh; t += dt;
   }
   return vec4(0.0);
 }

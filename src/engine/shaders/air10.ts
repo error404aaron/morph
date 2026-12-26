@@ -15,7 +15,6 @@ uniform vec2 u_grid;
 uniform vec3 u_lightDir;
 uniform vec3 u_lightCol;
 uniform vec3 u_skyAmb;    // light from the sky above, for the unlit part of the air
-uniform float u_time;
 uniform float u_amt;
 in vec2 v_uv;
 out vec4 o;
@@ -46,7 +45,7 @@ void main() {
     vec2 g = vec2(P.x, -P.y);
     if (P.z < hgt(g)) break;
     float edge = smoothstep(0.0, 8.0, min(min(g.x, u_grid.x - g.x), min(g.y, u_grid.y - g.y)) + 6.0);
-    float dens = exp(-P.z * 0.28) * (1.0 + 0.2 * sin(g.x * 0.21 + g.y * 0.13 - u_time * 0.15) * sin(g.y * 0.17 - g.x * 0.09 + 1.3)) * edge * 0.004 * u_amt;
+    float dens = exp(-P.z * 0.28) * edge * 0.004 * u_amt;
     float vis = 1.0;
     for (int k = 0; k < 3; k++) { float s = 0.6 + float(k) * float(k + 1) * 0.8; vec3 q = vec3(g, P.z) + L * s; vis = min(vis, 1.0 - smoothstep(-0.1, 0.5, hgt(q.xy) - q.z)); }
     float heat = textureLod(u_field, g / u_grid, 3.5).b;

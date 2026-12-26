@@ -38,7 +38,7 @@ for (const exp of spec.exps) {
   }, [exp, QS[0], spec.ticks ?? 600]);
   for (const q of QS) for (const view of spec.views) {
     if (QS.length > 1) await page.evaluate((q) => window.__morph.setQuality(q), q);
-    await page.evaluate((view) => { const r = window.__morph.renderer, c = r.view.camera; c.reset(true); r.view.vista = view === 'vista' ? 1 : 0; if (view === 'zoom') c.zoomAt(3, c.gw * 0.5, c.gh * 0.3, true); if (view === 'zoom2') c.zoomAt(4, c.gw * 0.5, c.gh * 0.7, true); }, view);
+    await page.evaluate((view) => { const r = window.__morph.renderer, c = r.view.camera; c.reset(true); r.view.vista = view === 'vista' ? 1 : 0; if (view === 'zoom') c.zoomAt(3, c.gw * 0.5, c.gh * 0.3, true); if (view === 'crystal') c.zoomAt(4, c.gw * 0.74, c.gh * 0.36, true); if (view === 'zoom2') c.zoomAt(4, c.gw * 0.5, c.gh * 0.7, true); }, view);
     for (const [name, L] of Object.entries(spec.looks)) {
       const t0 = Date.now();
       const d = await page.evaluate(([L]) => {
