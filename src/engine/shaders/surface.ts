@@ -135,22 +135,19 @@ vec3 plateColor(vec2 g, vec3 V, float sh, float ao) {
   }
 #endif
 #ifdef V10_REFR
-  // 10.6: a stone's shadow is not grey. Light that went through it lands coloured, gathered by the facets into bright lines
+  // 10.6: a stone's shadow is not grey. Light that went through it lands coloured
   vec2 l2 = vec2(u_lightDir.x, -u_lightDir.y) / u_lightDir.z;
   if (u_fx10a.w > 0.0 && sh < 0.98 && textureLod(u_cls, (g + l2 * 1.6) / u_grid, 2.0).g > 0.004) { // one read of a small mip: is any stone near?
-    float wc = 0.0; vec3 cc = vec3(0.0);
-    for (int k = 0; k < 3; k++) {
-      vec2 q = g + l2 * (0.7 + 0.95 * float(k)); // toward the light, at rising heights
-      float cw = textureLod(u_cls, q / u_grid, 0.0).g;
-      cw = smoothstep(0.45, 0.8, cw); // well inside a stone: at its rim the cell's gene can belong to a neighbour
-      if (cw > 0.0) { cc += CRYSTALS[int(texelFetch(u_attr, clamp(ivec2(q), ivec2(0), ivec2(u_grid) - 1), 0).b * 255.0 + 0.5) & 3] * cw; wc += cw; }
+    // how much comes from small mips, so it is one soft patch in the shape of the shadow; which colour, from the cells around
+    float wc = 0.0, wt = 0.0; vec3 cc = vec3(0.0);
+    for (int k = 0; k < 3; k++) wc += textureLod(u_cls, (g + l2 * (0.7 + 0.95 * float(k))) / u_grid, 2.0).g; // toward the light, at rising heights
+    if (wc > 0.25) for (int n = 0; n < 32; n++) { // rings of 8 at 1.5, 3, 4.5 and 6 cells; the first ring that holds a stone decides
+      if ((n & 7) == 0 && wt > 0.0) break;
+      float an = float(n) * 0.785398 + 0.39 * float(n >> 3);
+      ivec2 qi = clamp(ivec2(g + l2 * 1.65 + (1.5 + 1.5 * float(n >> 3)) * vec2(cos(an), sin(an))), ivec2(0), ivec2(u_grid) - 1);
+      if (texelFetch(u_cls, qi, 0).g > (n < 8 ? 0.4 : 0.03)) { cc += CRYSTALS[int(texelFetch(u_attr, qi, 0).b * 255.0 + 0.5) & 3]; wt += 1.0; }
     }
-    if (wc > 0.0) {
-      vec2 cq = g * 0.9 + vec2(vnoise(g * 0.7), vnoise(g * 0.7 + 7.0)) * 1.3;
-      float ca = 1.0 - abs(vnoise(cq) * 2.0 - 1.0), cb = 1.0 - abs(vnoise(cq * 1.9 + 3.0) * 2.0 - 1.0);
-      float lines = pow(ca, 4.0) * 0.9 + pow(cb, 5.0) * 0.45;
-      col += cc / wc * u_lightCol * min(wc, 1.0) * (1.0 - sh) * (0.22 + 0.45 * lines) * u_fx10a.w * 0.55;
-    }
+    if (wt > 0.0) col += cc / wt * u_lightCol * smoothstep(0.25, 1.7, wc) * smoothstep(0.0, 0.7, 1.0 - sh) * 0.13 * u_fx10a.w;
   }
 #endif
 #ifdef V8_PLATE
@@ -159,14 +156,12 @@ vec3 plateColor(vec2 g, vec3 V, float sh, float ao) {
     // (strength = polish); the brushed metal stays visible underneath
     float Fc = 0.04 + 0.96 * pow(1.0 - max(V.z, 0.0), 5.0);
     vec3 R = reflect(-V, vec3(0.0, 0.0, 1.0));
-#ifdef V10_SSR
-    // 10.3: a deeper polish (dark polished metal, about 30% straight on), and matter standing on the plate shows in it
-    Fc = 0.3 + 0.7 * pow(1.0 - max(V.z, 0.0), 5.0);
-    float k10 = Fc * u_fx8.w;
-    vec3 env10 = envStudio(R, POLISH10) * 0.2 * mix(0.6, 1.0, sh) * ao;
-    col = col * (1.0 - k10 * 0.7) + mix(env10, g_mir10.rgb, g_mir10.a * u_fx10a.z) * k10;
-#else
     col = col * (1.0 - Fc * u_fx8.w) + envStudio(R, POLISH10) * Fc * u_fx8.w * 0.8 * mix(0.6, 1.0, sh) * ao;
+#ifdef V10_SSR
+    // 10.3: matter standing on the plate shows in it as in dark polished metal (about 30% straight on). Where the ray meets
+    // nothing the plate stays exactly as it was: a stronger mirror of the empty studio reads as smoke on a bare plate
+    float k10 = (0.3 + 0.7 * pow(1.0 - max(V.z, 0.0), 5.0)) * u_fx8.w;
+    col = mix(col, col * (1.0 - k10 * 0.7) + g_mir10.rgb * k10, g_mir10.a * u_fx10a.z);
 #endif
   }
 #endif
