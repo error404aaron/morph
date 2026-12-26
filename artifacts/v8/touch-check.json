@@ -4,11 +4,11 @@
   "ok": true,
   "info": {
    "head": [
-    "MORPH v9.5.0-exp.1 touch test 2026-12-26 03:56 UTC",
+    "MORPH v9.6.0-exp.1 touch test 2026-12-26 06:14 UTC",
     "Device: (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/141.0.7390.0 Safari/537.36",
-    "Avalanche, fixed Low, v8 effects 0, v9 environment 0, surface mesh Fine; 20 taps; 45.5 fps during the test",
-    "First visual response (the dent under the finger): p50 74 ms, p95 94 ms, max 110 ms; 1 of 20 at 100 ms or more",
-    "Matter appears (placed by the simulation):        p50 178 ms, p95 195 ms, max 210 ms; 20 of 20 at 100 ms or more"
+    "Avalanche, fixed Low, v8 effects 0, v9 environment 0, surface mesh Fine; 20 taps; 40.5 fps during the test",
+    "First visual response (the dent under the finger): p50 93 ms, p95 116 ms, max 116 ms; 6 of 20 at 100 ms or more",
+    "Matter appears (placed by the simulation):        p50 177 ms, p95 216 ms, max 245 ms; 20 of 20 at 100 ms or more"
    ],
    "tool": "push"
   }
@@ -17,26 +17,26 @@
   "name": "T2 held touches (160 ms): matter appears at least 20 ms after the dent (the 30 ms pinch wait), never before it",
   "ok": true,
   "info": {
-   "vis": 78.19999999999982,
-   "mat": 180.80000000000018,
-   "gapMedian": 100
+   "vis": 94.70000000004666,
+   "mat": 180.39999999999964,
+   "gapMedian": 99.90000000000009
   }
  },
  {
   "name": "T3 quick taps (20 ms): matter follows the dent sooner than with held touches, never before it",
   "ok": true,
   "info": {
-   "vis": 72.20000000000073,
-   "mat": 120.59999999944193,
+   "vis": 78.2000000000462,
+   "mat": 140.4999999999527,
    "gapMedian": 50,
-   "heldGapMedian": 100
+   "heldGapMedian": 99.90000000000009
   }
  },
  {
   "name": "T4 Last touch test shows the saved run after a reload",
   "ok": true,
   "info": {
-   "head": "MORPH v9.5.0-exp.1 touch test 2026-12-26 03:56 UTC"
+   "head": "MORPH v9.6.0-exp.1 touch test 2026-12-26 06:14 UTC"
   }
  },
  {

@@ -430,8 +430,8 @@ artifacts/v9/cost-v94.json (exp.1), cost-v94e2.json (exp.2).
 ### Results (EMU unless marked)
 - P26a held: all v9 off = v8 (24 of 24 colour-identical; one Replicator Soup Low frame was flagged by its hash with 0
   channels differing on the byte compare: a harness oddity, not a pixel difference). artifacts/v9/xbuild-v96-fx0.json.
-- P26b not run as a separate cross-build compare; the 9.7 and 9.8 builds were compared with the earlier build at
-  matching settings instead (identical, see 9.8).
+- P26b not tested: no 9.5-vs-9.6 frame compare was run (later builds were compared with their predecessor instead,
+  see 9.8 and 9.9).
 - P26c partly held: 10 of 15 cells within 4 points of Highlands; the rest are cheaper (Crystal Garden: Volcanic -9,
   Canyons -13, Lunar -11, Tundra -5; sparser vegetation) except Lunar on Selection Pressure +8. The spread between
   scenes (Highlands +13 to +22) is as large as the prediction's band, so EMU cannot rank landscapes more finely.
