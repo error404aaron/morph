@@ -416,5 +416,6 @@ artifacts/v9/cost-v94.json (exp.1), cost-v94e2.json (exp.2).
 
 ### Predictions (written before the cost run and checks)
 - P26a: all v9 off = v8 (24/24).
-- P26b: the first four landscapes draw exactly as in 9.5 (Highlands, same build 9.5 vs 9.6, all v9 parts on).
+- P26b: Highlands, Dunes and Mesas draw exactly as in 9.5 (9.5 build vs 9.6 build, all v9 parts on); Alpine changes
+  because haze now scales the ridges' atmospheric perspective (its thin air keeps far ridges crisper).
 - P26c: each new landscape costs within 4 points of Highlands on EMU (same shader paths; lava and craters are baked).
