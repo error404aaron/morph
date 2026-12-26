@@ -129,3 +129,25 @@ speed-up on this evidence. Lesson: the time went into the first *drawn* set, so 
 ## Busy scene (every tile of the cache redrawn, Selection Pressure, EMU)
 Fine shadows +20%, shadows and occlusion together +8% by median (readings overlap; the two share one pass), everything +47%.
 P10.2 (+5 to +12%) not resolved, P10.4 (+4 to +10% on top) not resolved.
+
+(The cost runs used the build before the last two look changes: the air lost its unevenness, which makes it cheaper, and the
+mirror ray takes up to 60% more steps, which makes it dearer.)
+
+## Findings for the knowledge base (EMU unless marked)
+1. **A height-field world already owns a G-buffer.** Reflections, occlusion, shadows and refraction can march the cached heights in
+   grid space, so none of them needs a depth texture or a full-screen pass. (Design, built and working.)
+2. **Creating a render target inside a pass silently unbinds the target being drawn.** The pass then draws to the screen and the
+   cache keeps old data until something changes. Make targets before binding, and test the first frame after every switch.
+3. **A uniform branch skips the reads, not the weight.** Parts at strength 0 still cost +8 to +20% in the emulator. Shed by strength
+   for smoothness, but leave parts out of the build when they are off for good.
+4. **Reading "what is there" from a picture taken from above needs an offset into the body.** Side walls are a dark rim there.
+5. **Steps by path length, not a fixed number,** cut the reflections' extra cost from about +60% to about +28 to +38% in the garden.
+6. **Uneven polish and uneven air read as dirt** on a large bare surface seen from above, even when each is realistic.
+7. **Dropping an unused shader set did not shorten a cold start** in WebKit: the time goes into the first set that draws.
+8. **Sums of single-part costs overstate the whole** (+95% against +42%), because each part carries the same fixed charge.
+9. **A noisy machine needs paired medians and a control:** the same build against itself read -2 to +1% by median but up to +16% by
+   fastest frame.
+
+## For the phone session (nothing here has a phone figure)
+Frame rate with v10 on and what Auto settles on; whether the reflections earn their cost; the wide-colour picture; cold first load;
+steady reflections while dragging. Steps: MORPH/v10/IPHONE-SESSION-10.md.
