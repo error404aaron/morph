@@ -12,7 +12,7 @@
  */
 
 /** v9 effects (bit mask). 0 = the v8 image exactly: no v9 code is compiled in. */
-export const FX9 = { sky: 1, skyEnv: 2, skyGlow: 4, terrain: 8, ground: 16, rain: 32, snow: 64, veg: 128, clouds: 256 } as const;
+export const FX9 = { sky: 1, skyEnv: 2, skyGlow: 4, terrain: 8, ground: 16, rain: 32, snow: 64, veg: 128, clouds: 256, shadows: 512, detail: 1024 } as const;
 
 /** Sky look: colours are linear HDR radiance in the same units as the scene (key light colour ~1). */
 export interface SkyLook {
@@ -174,8 +174,31 @@ uniform vec4 u_terA9; // low palette colour (valleys, sand, soil), slope relief 
 uniform vec4 u_terB9; // mid palette colour (rock, cliff faces), snow line on the valley floor (ground height; > 1 none)
 uniform vec4 u_terC9; // high palette colour (grass, accent band, ice), strata bands per unit height (0 none)
 uniform vec4 u_terD9; // ridge height scale, snow cap from this share of a ridge's height (0 none), fracture detail, haze depth
-uniform vec4 u_terF9; // v9.6 lava glow in low ground (0 none); v9.7 strata contrast, erosion amount; (reserved)
+uniform vec4 u_terF9; // v9.6 lava glow in low ground (0 none); v9.7 strata contrast, erosion amount; v9.8 shadow strength (0 off, as under load)
 uniform vec4 u_terE9; // the landscape's air: haze tint (rgb, its hue only; brightness follows the look's horizon), how much it tints
+`;
+
+/** GLSL (v9.8): sun shadow on the valley floor from the baked ground height (needs SKY9_UNIFORMS, TERRAIN9_UNIFORMS).
+ *  A short march toward the sun in the ground texture: the ground is lit where its horizon toward the sun stays below the
+ *  sun's elevation. Height per texture unit matches the floor's lighting normal (slope relief x 6 x 2/512), so shadows
+ *  agree with the shading. Soft edges widen with distance from the occluder (penumbra); far samples read coarser mips.
+ *  n: samples (3 to 7). Returns 1 lit .. 0 shadowed. Technique: heightfield horizon test, as in Inigo Quilez's soft
+ *  shadow articles (own code). */
+export const SHADOW9_FN = `
+float shadow9(vec2 uv, float h0, int n) {
+  vec2 L = u_sun9.xz; float lh = length(L);
+  if (u_sun9.y <= 0.0) return 0.0;
+  if (lh < 1e-3) return 1.0;
+  L /= lh;
+  float tanE = u_sun9.y / lh, K = 0.0234 * u_terA9.w, res = 1.0, s = 0.0016;
+  for (int i = 0; i < 7; i++) {
+    if (i >= n) break;
+    float hs = textureLod(u_ground9, uv + L * s, 1.0 + float(i) * 0.6).r;
+    res = min(res, smoothstep(-0.06, 0.1, tanE - (hs - h0) * K / s));
+    s *= 1.75;
+  }
+  return res;
+}
 `;
 
 /** GLSL: terrain over the sky (needs SKY9_UNIFORMS, TERRAIN9_UNIFORMS). Returns the colour seen along d from eye;
@@ -189,6 +212,21 @@ float vn9(vec2 p) {
   vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash9(i), hash9(i + vec2(1, 0)), u.x), mix(hash9(i + vec2(0, 1)), hash9(i + vec2(1, 1)), u.x), u.y);
 }
+#ifdef V9_SHADOWS
+${SHADOW9_FN}
+// v9.8 ridge self-shadow: along the ridgeline toward the sun's side, a higher stretch of the same layer shades this point
+// when it rises above the sun's line (the profile seen edge-on stands in for the range's cross-section)
+float rshadow9(float phi, float e, int k) {
+  float sg = sign(u_sun9.x + 1e-4), tanE = max(u_sun9.y, 0.0) / max(abs(u_sun9.x), 0.05), res = 1.0;
+  float da = 0.004;
+  for (int i = 0; i < 4; i++) {
+    float hr = textureLod(u_ridge9, vec2(phi + sg * da * RIDGE9_REPEAT / TAU9, 0.25), 0.0)[k] * 0.085 * u_terD9.x;
+    res = min(res, smoothstep(-0.25, 0.25, (da * tanE - (hr - e)) / da));
+    da *= 2.2;
+  }
+  return res;
+}
+#endif
 vec3 terrain9(vec3 d, vec3 eye, vec3 sky, float lod, out float cover) {
   // each landscape has its own air (owner's spec: atmospheric character per type): the look's horizon colour takes
   // the landscape's haze hue at the same brightness (blue-grey mist, thin cool air, golden dust, rust dust)
@@ -215,12 +253,32 @@ vec3 terrain9(vec3 d, vec3 eye, vec3 sky, float lod, out float cover) {
     vec4 g = lod < 0.0 ? textureGrad(u_ground9, uv, gx, gy) : textureLod(u_ground9, uv, lod);
     vec3 n = normalize(vec3((g.g - 0.5) * u_terA9.w, 1.0, (g.b - 0.5) * u_terA9.w));
     float lam = max(dot(n, u_sun9), 0.0);
+#ifdef V9_SHADOWS
+    // v9.8 environmental shadow: the sun hidden by higher ground toward it, and hollows that see less of the sky
+    // (ground below its broad surroundings, from a coarse mip); fewer samples on far ground when distance detail is on
+    float aoS = 1.0;
+    if (u_terF9.w > 0.0) {
+      float fogA = 1.0 - exp(-t * u_terD9.w / (u_ter9.z * 3.0));
+#ifdef V9_DETAIL
+      int ns = fogA > 0.85 ? 0 : fogA > 0.5 ? 3 : 7;
+#else
+      int ns = 7;
+#endif
+      if (lam > 0.0 && ns > 0) lam *= mix(1.0, shadow9(uv, g.r, ns), u_terF9.w);
+      float hb = textureLod(u_ground9, uv, 5.0).r;
+      aoS = 1.0 - 0.45 * smoothstep(0.0, 0.12, hb - g.r) * u_terF9.w;
+    }
+#endif
     vec3 alb = mix(pLow, pMid, smoothstep(0.35, 0.7, g.r));
     alb = mix(alb, pHigh, smoothstep(0.55, 0.85, n.y) * (1.0 - smoothstep(0.55, 0.8, g.r)) * 0.6);
     if (u_terC9.w > 0.0) alb *= mix(1.0, 0.8 + 0.35 * smoothstep(0.35, 0.65, fract(g.r * u_terC9.w)), u_terF9.y); // terraced beds
     alb = mix(alb, pMid * 0.6, smoothstep(0.75, 0.45, n.y)); // steep faces show bare rock
     alb *= 0.8 + 0.4 * g.a;
+#ifdef V9_SHADOWS
+    vec3 land = alb * (u_sunA9.rgb * lam * 1.25 + amb * 0.6 * aoS);
+#else
     vec3 land = alb * (u_sunA9.rgb * lam * 1.25 + amb * 0.6);
+#endif
     vec3 snow = vec3(0.92, 0.96, 1.0) * lb * 0.55 * (u_sunA9.rgb * lam + amb * 0.8);
     land = mix(land, snow, smoothstep(u_terB9.w, u_terB9.w + 0.06, g.r) * smoothstep(0.5, 0.8, n.y));
     // v9.6 volcanic: lava glowing in the low channels between basalt flows, brighter in thin cracks
@@ -251,10 +309,22 @@ vec3 terrain9(vec3 d, vec3 eye, vec3 sky, float lod, out float cover) {
       vec2 q = fq + fk * 17.0;
       // noise on rotated axes (no grid look), plus erosion runnels: noise stretched down the face
       vec2 qr = mat2(0.8, -0.6, 0.6, 0.8) * q;
+#ifdef V9_DETAIL
+      // v9.8 distance detail: the two farthest layers are a few pixels tall and deep in haze; one noise read serves both
+      float n0 = vn9(qr), run = k <= 1 ? n0 : vn9(vec2(q.x * 0.9, q.y * 0.18));
+#else
       float n0 = vn9(qr), run = vn9(vec2(q.x * 0.9, q.y * 0.18)); // two noise reads per pixel (cost)
+#endif
       float frac = (n0 * 0.75 + run * 0.25) * u_terD9.z;
       float tilt = slope * 1.4 + (run - 0.5) * 0.9 * u_terD9.z;
       float lit = clamp(0.58 + 0.42 * tanh(tilt * side), 0.25, 1.0);
+#ifdef V9_SHADOWS
+#ifdef V9_DETAIL
+      if (u_terF9.w > 0.0 && k >= 1) lit *= 1.0 - 0.45 * (1.0 - rshadow9(phi, e, k)) * u_terF9.w; // shade, not black: sky light still reaches it
+#else
+      if (u_terF9.w > 0.0) lit *= 1.0 - 0.45 * (1.0 - rshadow9(phi, e, k)) * u_terF9.w; // shade, not black: sky light still reaches it
+#endif
+#endif
       vec3 alb = mix(pMid, pLow, 0.35) * (1.0 - frac * 0.45);
       // v9.7 stratification: sedimentary or flow layers, gently folded and broken by the rock noise, with thin partings
       // between beds; contrast per landscape (strong in mesas and canyons, faint in alpine gneiss and volcanic flows)

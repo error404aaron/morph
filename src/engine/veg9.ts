@@ -14,7 +14,7 @@
  * Prusinkiewicz and Lindenmayer, The Algorithmic Beauty of Plants, simplified to a few strokes) or a shaded rock dome.
  * Wind (the weather wind slider) sways blades; rocks stay put.
  */
-import { SKY9_UNIFORMS, TERRAIN9_UNIFORMS } from './sky9';
+import { SHADOW9_FN, SKY9_UNIFORMS, TERRAIN9_UNIFORMS } from './sky9';
 
 /** Per-landscape vegetation set (linear colours, shaded by the look's brightness like the land). */
 export interface VegSet {
@@ -62,13 +62,16 @@ uniform vec4 u_vegB9;  // tip rgb, alternate-colour share
 uniform vec4 u_vegC9;  // alternate rgb, plant height
 uniform vec4 u_vegD9;  // rock rgb, landscape density
 uniform vec2 u_vegE9;  // ground height limit, slope limit (normal y)
+uniform vec2 u_vegF9;  // v9.8: sun shadow on (0/1), distance detail on (0/1)
 uniform vec4 u_occ9;   // the plate's rectangle on screen (NDC x0, y0, x1, y1): cards wholly behind it are skipped
 out vec2 v_q;
 out vec3 v_col;
 out vec3 v_tip;
 flat out float v_kind; // 0 plant, 1 rock
 flat out float v_seed;
+flat out float v_far;
 out float v_fade;
+${SHADOW9_FN}
 float h9(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 void main() {
   float id = float(gl_InstanceID);
@@ -109,6 +112,7 @@ void main() {
   vec3 hz = mix(u_skyB9.rgb, u_terE9.rgb / max(dot(u_terE9.rgb, LW), 1e-3) * dot(u_skyB9.rgb, LW), u_terE9.w);
   vec3 amb = mix(vec3(dot(u_skyC9.rgb, LW)), hz, 0.5) * 0.9;
   float lam = max(dot(n, u_sun9), 0.0) * 0.8 + 0.2;
+  if (u_vegF9.x > 0.0 && fade > 0.0) lam = mix(0.2, lam, shadow9(xz / u_ter9.y, g.r, 4)); // in the shade of higher ground
   vec3 light = u_sunA9.rgb * lam * 1.2 + amb * 0.7;
   float alt = step(r1, u_vegB9.w);
   vec3 cb = rock ? u_vegD9.rgb : mix(u_vegA9.rgb, u_vegC9.rgb, alt);
@@ -119,6 +123,8 @@ void main() {
   v_q = vec2(corner.x, corner.y);
   v_kind = rock ? 1.0 : 0.0;
   v_seed = r3 * 97.0 + r0 * 13.0;
+  // distance detail: far plants (a few pixels tall) draw fewer blades
+  v_far = u_vegF9.y > 0.0 ? smoothstep(u_veg9.w * 0.08, u_veg9.w * 0.3, t) : 0.0;
   v_fade = fade * u_ter9.w;
 }`;
 
@@ -131,6 +137,7 @@ in vec3 v_col;
 in vec3 v_tip;
 flat in float v_kind;
 flat in float v_seed;
+flat in float v_far;
 in float v_fade;
 out vec4 o;
 float h1(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
@@ -152,7 +159,8 @@ void main() {
   }
   // plant: seven to ten curved blades from a common root, each leaning its own way and swaying with the wind
   float cover = 0.0, ty = 0.0;
-  float nb = 7.0 + floor(h1(v_seed) * 4.0);
+  float nb = 7.0 + floor(h1(v_seed) * 4.0), wk = 1.0;
+  if (v_far > 0.0) { nb = floor(mix(nb, 4.0, v_far)); wk = 1.0 + 0.15 * max(0.0, 7.0 - nb); } // fewer, a little wider
   for (int i = 0; i < 10; i++) {
     float fi = float(i);
     if (fi >= nb) break;
@@ -163,7 +171,7 @@ void main() {
     float sway = u_veg9.y * 0.5 + 0.12 * sin(u_veg9.x * (1.3 + h1(s + 2.0)) + s) * (0.3 + abs(u_veg9.y));
     float yy = y / hgt;
     float cx = (h1(s + 3.0) - 0.5) * 0.7 + (lean + sway) * yy * yy;
-    float wdt = 0.07 * (1.0 - yy) + 0.01;
+    float wdt = (0.07 * (1.0 - yy) + 0.01) * wk;
     float d = abs(x - cx);
     if (d < wdt) { cover = 1.0; ty = max(ty, yy); }
   }

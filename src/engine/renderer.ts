@@ -302,7 +302,7 @@ export class EngineRenderer implements WorldRenderer {
       // (summits and plateau tops with sky above them); the wider view shows up to about +5.9 degrees and full height
       gl.uniform4f(u.u_terD9, L.height * (0.48 + 0.52 * this.view.vista), L.snowCap, L.fracture, L.haze);
       gl.uniform4f(u.u_terE9, L.air[0], L.air[1], L.air[2], L.airAmt);
-      gl.uniform4f(u.u_terF9, L.lava ?? 0, L.strataK ?? 0, L.erosion ?? 0, 0);
+      gl.uniform4f(u.u_terF9, L.lava ?? 0, L.strataK ?? 0, L.erosion ?? 0, (this.fx9 & FX9.shadows) ? 1 : 0); // v9.8 shadows (compiled in only when on)
       if (this.ridge9Tex && this.ground9Tex) {
         gl.activeTexture(gl.TEXTURE13); gl.bindTexture(gl.TEXTURE_2D, this.ridge9Tex); gl.uniform1i(u.u_ridge9, 13);
         gl.activeTexture(gl.TEXTURE14); gl.bindTexture(gl.TEXTURE_2D, this.ground9Tex); gl.uniform1i(u.u_ground9, 14);
@@ -1395,6 +1395,8 @@ export class EngineRenderer implements WorldRenderer {
       gl.uniform4f(u.u_vegC9, VS9.alt[0], VS9.alt[1], VS9.alt[2], VS9.height);
       gl.uniform4f(u.u_vegD9, VS9.rock[0], VS9.rock[1], VS9.rock[2], VS9.density);
       gl.uniform2f(u.u_vegE9, VS9.maxH, VS9.maxSlope);
+      // v9.8: plants and rocks in the ground's sun shadow (not under load); fewer blades on far plants
+      gl.uniform2f(u.u_vegF9, (this.fx9 & FX9.shadows) && !shed ? 1 : 0, (this.fx9 & FX9.detail) ? 1 : 0);
       // the plate's screen rectangle (its corners projected, shrunk 2% for the frame's bevel)
       { const M = v.viewProj; let ax = Infinity, ay = Infinity, bx = -Infinity, by = -Infinity;
         for (const [wx, wy] of [[0, 0], [this.gw, 0], [0, -this.gh], [this.gw, -this.gh]]) {
