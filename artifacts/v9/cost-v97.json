@@ -1,0 +1,170 @@
+{
+ "note": "SwiftShader, frozen High frame (seed 1, 300 ticks, paused), particles off, EBR off; 9 interleaved rounds; median draw+readback ms; relative only, never device numbers",
+ "rows": [
+  {
+   "exp": "crystal-garden",
+   "name": "v8",
+   "fx": 1839,
+   "fx9": 0,
+   "look": 1,
+   "ms": 1453.4,
+   "min": 1398.1,
+   "max": 1660.5,
+   "vsFirst": 0
+  },
+  {
+   "exp": "crystal-garden",
+   "name": "Hi",
+   "fx": 1839,
+   "fx9": 411,
+   "look": 1,
+   "ms": 1766.2,
+   "min": 1659.3,
+   "max": 2075.1,
+   "vsFirst": 21.5
+  },
+  {
+   "exp": "crystal-garden",
+   "name": "Alp",
+   "fx": 1839,
+   "fx9": 411,
+   "look": 1,
+   "ms": 1675.4,
+   "min": 1641,
+   "max": 1934.9,
+   "vsFirst": 15.3
+  },
+  {
+   "exp": "crystal-garden",
+   "name": "Mes",
+   "fx": 1839,
+   "fx9": 411,
+   "look": 1,
+   "ms": 1708.9,
+   "min": 1649.7,
+   "max": 1809.4,
+   "vsFirst": 17.6
+  },
+  {
+   "exp": "crystal-garden",
+   "name": "Can",
+   "fx": 1839,
+   "fx9": 411,
+   "look": 1,
+   "ms": 1699.6,
+   "min": 1658.1,
+   "max": 2183.3,
+   "vsFirst": 16.9
+  },
+  {
+   "exp": "healing-bridge",
+   "name": "v8",
+   "fx": 1839,
+   "fx9": 0,
+   "look": 1,
+   "ms": 1398.5,
+   "min": 1347.3,
+   "max": 1592.1,
+   "vsFirst": 0
+  },
+  {
+   "exp": "healing-bridge",
+   "name": "Hi",
+   "fx": 1839,
+   "fx9": 411,
+   "look": 1,
+   "ms": 1659.7,
+   "min": 1629.8,
+   "max": 1754.9,
+   "vsFirst": 18.7
+  },
+  {
+   "exp": "healing-bridge",
+   "name": "Alp",
+   "fx": 1839,
+   "fx9": 411,
+   "look": 1,
+   "ms": 1663.7,
+   "min": 1598.9,
+   "max": 1846.1,
+   "vsFirst": 19
+  },
+  {
+   "exp": "healing-bridge",
+   "name": "Mes",
+   "fx": 1839,
+   "fx9": 411,
+   "look": 1,
+   "ms": 1677.5,
+   "min": 1636.4,
+   "max": 1842.5,
+   "vsFirst": 19.9
+  },
+  {
+   "exp": "healing-bridge",
+   "name": "Can",
+   "fx": 1839,
+   "fx9": 411,
+   "look": 1,
+   "ms": 1667.5,
+   "min": 1602.6,
+   "max": 1728.1,
+   "vsFirst": 19.2
+  },
+  {
+   "exp": "selection-pressure",
+   "name": "v8",
+   "fx": 1839,
+   "fx9": 0,
+   "look": 1,
+   "ms": 1571.1,
+   "min": 1565.3,
+   "max": 1648.3,
+   "vsFirst": 0
+  },
+  {
+   "exp": "selection-pressure",
+   "name": "Hi",
+   "fx": 1839,
+   "fx9": 411,
+   "look": 1,
+   "ms": 1899.8,
+   "min": 1848.1,
+   "max": 2288.5,
+   "vsFirst": 20.9
+  },
+  {
+   "exp": "selection-pressure",
+   "name": "Alp",
+   "fx": 1839,
+   "fx9": 411,
+   "look": 1,
+   "ms": 1833.9,
+   "min": 1809.2,
+   "max": 2081.3,
+   "vsFirst": 16.7
+  },
+  {
+   "exp": "selection-pressure",
+   "name": "Mes",
+   "fx": 1839,
+   "fx9": 411,
+   "look": 1,
+   "ms": 1837,
+   "min": 1820,
+   "max": 2274.8,
+   "vsFirst": 16.9
+  },
+  {
+   "exp": "selection-pressure",
+   "name": "Can",
+   "fx": 1839,
+   "fx9": 411,
+   "look": 1,
+   "ms": 1843.4,
+   "min": 1817.6,
+   "max": 2139.8,
+   "vsFirst": 17.3
+  }
+ ]
+}

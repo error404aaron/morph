@@ -459,6 +459,27 @@ artifacts/v9/cost-v94.json (exp.1), cost-v94e2.json (exp.2).
   bake runs once per landscape change).
 - P27c: Dunes draws exactly as in 9.6 (no erosion, no strata, apron bake skipped).
 
+### Cost (EMU, 9 interleaved rounds, all v9 parts on (411), % over v8; artifacts/v9/cost-v97.json)
+| scene | Highlands | Alpine | Mesas | Canyons |
+|---|---|---|---|---|
+| Crystal Garden | +22% | +15% | +18% | +17% |
+| Healing Bridge | +19% | +19% | +20% | +19% |
+| Selection Pressure | +21% | +17% | +17% | +17% |
+
+### Results (EMU unless marked)
+- P27a held: all v9 off = v8, 24/24 (artifacts/v9/xbuild-v97-fx0.json).
+- P27b inconclusive: the 9.6 and 9.7 builds can only be compared across runs (each against v8 in its own run).
+  Highlands +18/+22/+13 in 9.6 against +22/+19/+21 in 9.7, Canyons +5/+23/+12 against +17/+19/+17: on average +3 to
+  +4 points, single cells -4 to +12. The run-to-run spread is larger than the 3-point prediction, so this needs an
+  in-run switch to settle (none was built, since strata and erosion are per-landscape values).
+- P27c not tested (no Dunes frame compare between 9.6 and 9.7 was run).
+- Checks (light set for this release): menu 11/11, bench 4/4, upgrade from 9.3 exp.3 4/4, unit 69/69. Touch, sky,
+  weather, coexistence and Chromium end-to-end were run on 9.6 and are run again on 9.9.
+- Frames: 5 landscapes x 2 views x 3 scenes, all opened (MORPH/v9/proto-9.7): folded strata in Mesas and Canyons, wider
+  cone feet on Volcanic, gullies on Alpine faces, drainage lines on the Highlands floor; nothing missing or broken.
+- Finding (EMU): per-landscape shading values cannot be ablated inside one run; give each new term a test switch so its
+  cost is measured interleaved.
+
 ## 9.8 Environmental shadows and distance-based detail (Dec 26)
 
 ### What changed
