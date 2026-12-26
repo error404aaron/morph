@@ -287,7 +287,7 @@ export class EngineRenderer implements WorldRenderer {
     const k = skyUniforms(look, st.light.dir, st.light.color, storm, (this.fx9 & FX9.terrain) ? L9.vacuum ?? 0 : 0);
     gl.uniform3fv(u.u_sun9, k.sun); gl.uniform4fv(u.u_skyA9, k.A); gl.uniform4fv(u.u_skyB9, k.B);
     gl.uniform4fv(u.u_skyC9, k.C); gl.uniform4fv(u.u_sunA9, k.S);
-    this.fx9u[0] = this.s9[0]; this.fx9u[1] = look.sun; this.fx9u[2] = this.ter9Detail ? 1 : 0;
+    this.fx9u[0] = this.s9[0]; this.fx9u[1] = look.sun; this.fx9u[2] = this.ter9Detail ? 1 : 0; this.fx9u[3] = this.off7.has('cov9') ? 0 : 1; // (test switch: 9.9 sky skip)
     // v9.5 clouds: cover from the slider, more under weather; the clock drifts them
     gl.uniform4f(u.u_cl9, this.time, (this.fx9 & FX9.clouds) ? Math.min(0.95, this.s9[5] + 0.55 * storm) : 0, storm, this.s9[3]);
     gl.uniform4fv(u.u_fx9, this.fx9u);
@@ -1353,7 +1353,7 @@ export class EngineRenderer implements WorldRenderer {
       tp = this.mark('micro', tp);
       gl.depthFunc(gl.LESS);
       drawSurface();
-      drawVeg9();
+      if (!this.off7.has('veg9late')) drawVeg9(); // (test switch: the 9.8 position, after the scene)
       gl.depthFunc(gl.LEQUAL);
       gl.depthMask(false);
       drawBg(true);
@@ -1416,7 +1416,7 @@ export class EngineRenderer implements WorldRenderer {
       }
       gl.disable(gl.BLEND);
     }
-    if (!v7 || this.off7.has('order')) drawVeg9(); // (v7 order: drawn before the backdrop, above)
+    if (!v7 || this.off7.has('order') || this.off7.has('veg9late')) drawVeg9(); // (v7 order: drawn before the backdrop, above)
     // v9.3 weather: instanced rain streaks or snow flakes, depth-tested against the scene, no depth writes
     if ((this.fx9 & (FX9.rain | FX9.snow)) && this.s9[2] > 0 && !this.skip.has('weather')) {
       if (!this.wx9Prog) this.wx9Prog = program(gl, WEATHER9_VS, WEATHER9_FS, 'weather9');

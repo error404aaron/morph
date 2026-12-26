@@ -96,7 +96,7 @@ uniform vec4 u_skyA9;  // zenith rgb, horizon falloff
 uniform vec4 u_skyB9;  // horizon rgb, aureole strength
 uniform vec4 u_skyC9;  // ground rgb, haze
 uniform vec4 u_sunA9;  // sun colour rgb, aureole asymmetry
-uniform vec4 u_fx9;    // strengths: sky, (reserved) x3
+uniform vec4 u_fx9;    // sky strength, sun disc, terrain detail on, sky skip where land covers (v9.9; 0 only in tests)
 uniform vec4 u_cl9;    // v9.5 clouds: time (s), coverage 0..1, storm darkening 0..1, wind 0..1
 `;
 

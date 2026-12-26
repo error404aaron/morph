@@ -461,3 +461,28 @@ artifacts/v9/cost-v94.json (exp.1), cost-v94e2.json (exp.2).
 - P28a: all v9 off = v8 (24/24); shadows and detail off = 9.7 (same scene, same build).
 - P28b: shadows cost under 5 points over 9.7 on every scene (EMU, interleaved).
 - P28c: distance detail saves at least 1 point with shadows on (EMU).
+
+## 9.9 Integrated rendering optimization (Dec 26)
+
+### Where the time goes (EMU, from the 9.4 and 9.5 cost runs, % over v8 at High)
+- Sky, atmosphere, terrain and valley floor (9.3): small; vegetation +7 to +11 points (9.4 exp.2); clouds +4 to +5
+  points (9.5); rain +4 to +5 points. 9.8 shadows and distance detail: measured in this cycle's runs.
+
+### What changed (the picture stays the same)
+- Vegetation draws before the backdrop in the v7 order, so the backdrop's terrain shader is not run on pixels that plants
+  and rocks cover (they are opaque and nearer, so the image is unchanged).
+- With distance detail on, the analytic sky (and its clouds) is skipped on pixels the land covers: a one-texel coverage
+  test by the same rules the terrain uses, before the sky is evaluated. Fixes the P25c miss.
+- Test-only switches (off7 'veg9late', 'cov9') put each change back, so the saving is measured inside one interleaved run.
+- Already in place and kept: under load the backdrop falls back to the sky cube (with land and clouds), vegetation halves
+  its card count and drops its shadows.
+- EMU exactness: 9.9 vs 9.8 at all v9 parts on, four landscapes, both views: identical except one colour channel by one
+  level in one frame (Canyons, Wider view).
+- Test-harness finding: the frame tool's first configuration's compile time changes the bridge's animated state in every
+  later frame of that run; comparisons between builds now start with a warm-up configuration.
+
+### Predictions
+- P29a: all v9 off = v8 (24/24).
+- P29b: vegetation before the backdrop saves at least 1 point with vegetation on (EMU, inside one run).
+- P29c: the sky skip saves at least 2 points with clouds on (EMU, inside one run).
+- P29d: 9.9 all on (shadows and detail on) costs no more than 9.5 all on did (+18 to +20 points over v8).
