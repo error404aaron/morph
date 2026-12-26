@@ -192,3 +192,28 @@ WebKit suites were not repeated. Sheets: frames/exp3-*.jpg (24 scene frames and 
 ## For the phone session (nothing here has a phone figure)
 Frame rate with v10 on and what Auto settles on; whether the reflections earn their cost; the wide-colour picture; cold first load;
 steady reflections while dragging. Steps: MORPH/v10/IPHONE-SESSION-10.md.
+
+## Cycle 10.10: steady Auto and cheaper frames (Dec 26 2026, after the owner's first phone words on exp.3)
+OWNER, qualitative (21:00 and 21:03 UTC): frame rate needs work; in Auto the fidelity drops and the scene can look completely
+different; stability means "uneven framerate and the scene switches it's fidelity"; other modes struggle to hold 30 FPS.
+
+Found before any change (EMU, exp.3, scripts/v10-shot.mjs with `auto`, scripts/v10-ladder-sheet.py):
+- The busy-frame saver (v7.0.4) arms after three missed frames and then works in every mode, fixed High included. Since v9.2 and
+  v10.9 it also takes away the hills, moves and halves the plants, and drops material models, bounce light, reflections,
+  refraction and air, all in one frame, and gives them back 45 calm frames later. That is the "different scene" and the switching.
+- Low draws crystals as flat dark shapes (detail 0), without bloom or membrane.
+- The v10 light pass reads about 42 texels for each of 443,000 cache texels whenever most tiles change. That does not shrink with
+  resolution, so Auto's steps cannot win it back.
+- In today's view the valley floor below the plate is mostly behind the tool bars (21% of the screen), drawn at full cost.
+- Plant blades use up to 40 large-argument sines per fragment, the pattern O34 found slow on this phone.
+
+Lessons applied: O34, O41, O44, O47, O49 (compile out, budget from the combined run), O11, O37, Q36 (pacing, not averages),
+O39 (Auto trades image for rate), A7, Q8, Q44 to Q46 (frames looked at against their own spec), O4 (no phone figure from EMU).
+
+Predictions (written before the build):
+- P10.10a: every Auto step shows the same hills, plants, crystals and materials as High; mean difference from High at most 6/255
+  at 80% and 10/255 at the floor (exp.3: 21 to 32).
+- P10.10b: modelled on recorded frame times, Auto changes step at most 4 times in the first 10 s of a scene and at most once a
+  minute after (exp.3's saver flips several times a minute).
+- P10.10c: new High costs at least 20% less than exp.3 High on busy scenes in EMU, and at most 10% more than v9 High.
+- P10.10d: v10 off stays the v9 image exactly. Crystal glints within 10% of exp.3 without its ray parts.

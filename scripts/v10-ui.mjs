@@ -1,0 +1,12 @@
+import { chromium } from '@playwright/test';
+import sc from '@sparticuz/chromium';
+import { createServer } from 'node:http'; import { readFileSync, existsSync, statSync } from 'node:fs'; import { join, extname } from 'node:path';
+const DIR=process.argv[2]; const T={'.html':'text/html','.js':'text/javascript','.css':'text/css'};
+const srv=createServer((q,s)=>{let f=join(DIR,new URL(q.url,'http://x').pathname);if(existsSync(f)&&statSync(f).isDirectory())f=join(f,'index.html');if(!existsSync(f))return s.writeHead(404).end();s.writeHead(200,{'content-type':T[extname(f)]||'application/octet-stream'});s.end(readFileSync(f));});
+await new Promise(r=>srv.listen(0,'127.0.0.1',r));
+const b=await chromium.launch({executablePath:await sc.executablePath(),args:sc.args});
+const p=await(await b.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true,serviceWorkers:'block'})).newPage();
+await p.goto(`http://127.0.0.1:${srv.address().port}/?renderer=engine&quality=2`);await p.waitForFunction(()=>!!window.__morph,null,{timeout:120000});
+await p.evaluate(()=>{const m=window.__morph;m.playing=false;});await p.waitForTimeout(15000);
+console.log(await p.evaluate(()=>{const f=(s)=>{const r=document.querySelector(s).getBoundingClientRect();return [s,r.top,r.bottom]};const v=window.__morph.renderer.view;return JSON.stringify([f('.dock'),f('.mats'),f('.hud-top'),v.cssH,window.__morph.renderer.veg9Count])}));
+await p.screenshot({path:process.argv[3],timeout:120000});process.exit(0);
