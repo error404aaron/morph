@@ -278,9 +278,11 @@ uniform samplerCube u_sky9;
 uniform vec3 u_eye9;
 in vec4 v_far9;
 #endif
+#if (defined(V9_TERRAIN) || defined(V9_CLOUDS)) && defined(V9_SKY)
+${SKY9_FN}
+#endif
 #if defined(V9_TERRAIN) && defined(V9_SKY)
 ${TERRAIN9_UNIFORMS}
-${SKY9_FN}
 ${TERRAIN9_FN}
 #endif
 out vec4 o;
@@ -304,6 +306,9 @@ void main() {
   vec4 e9 = texture(u_sky9, d9);
   vec3 s9 = e9.rgb * (e9.a * 8.0);
   float cv9 = 0.0;
+#if defined(V9_CLOUDS) && !defined(V9_TERRAIN)
+  if (u_fx9.z > 0.5 && d9.y > -0.03 && d9.y < 0.2) s9 = sky9(d9); // v9.5: drifting clouds near the horizon at full detail
+#endif
 #ifdef V9_TERRAIN
   // v9.2 terrain detail (one ridge texel and one ground texel); off under load, where the sky cube (which holds the
   // terrain at its own resolution) stands in for it

@@ -246,7 +246,7 @@ export class EngineRenderer implements WorldRenderer {
   fx9 = 0;
   private fx9Built = 0;
   /** v9 effect strengths: sky, terrain, (reserved) */
-  readonly s9 = new Float32Array([1, 1, 0, 0, 1]); // sky, terrain, weather intensity, wind, v9.4 vegetation density
+  readonly s9 = new Float32Array([1, 1, 0, 0, 1, 0.35]); // sky, terrain, weather intensity, wind, v9.4 vegetation density, v9.5 cloud cover
   /** v9.2 terrain textures (ridge profile 4096 x 2 (heights, slopes), ground 512 x 512 mipmapped), baked once per context */
   private ridge9Tex: WebGLTexture | null = null;
   private ground9Tex: WebGLTexture | null = null;
@@ -273,13 +273,21 @@ export class EngineRenderer implements WorldRenderer {
   sky9Bakes = 0;
   private readonly fx9u = new Float32Array(4);
   private readonly amb9 = new Float32Array(6);
+  /** v9.5: how stormy the sky is (0 clear .. 1 heavy rain): from the weather and its intensity, only with the sky on */
+  storm9(): number {
+    if (!(this.fx9 & FX9.sky) || !(this.fx9 & (FX9.rain | FX9.snow)) || this.skip.has('weather')) return 0;
+    return Math.min(1, this.s9[2]) * ((this.fx9 & FX9.snow) ? 0.7 : 1);
+  }
   /** v9: set the sky uniforms on a program that declares them (no-ops where it does not). */
   private setSky9(u: Program['u']): void {
     const gl = this.gl, st = this.style, look = SKY_LOOKS[this.skyLook] ?? SKY_LOOKS[0];
-    const k = skyUniforms(look, st.light.dir, st.light.color);
+    const storm = this.storm9();
+    const k = skyUniforms(look, st.light.dir, st.light.color, storm);
     gl.uniform3fv(u.u_sun9, k.sun); gl.uniform4fv(u.u_skyA9, k.A); gl.uniform4fv(u.u_skyB9, k.B);
     gl.uniform4fv(u.u_skyC9, k.C); gl.uniform4fv(u.u_sunA9, k.S);
     this.fx9u[0] = this.s9[0]; this.fx9u[1] = look.sun; this.fx9u[2] = this.ter9Detail ? 1 : 0;
+    // v9.5 clouds: cover from the slider, more under weather; the clock drifts them
+    gl.uniform4f(u.u_cl9, this.time, (this.fx9 & FX9.clouds) ? Math.min(0.95, this.s9[5] + 0.55 * storm) : 0, storm, this.s9[3]);
     gl.uniform4fv(u.u_fx9, this.fx9u);
     if (u.u_ter9) {
       this.ter9u[0] = TERRAIN9.groundY; this.ter9u[1] = TERRAIN9.tile; this.ter9u[2] = TERRAIN9.haze; this.ter9u[3] = this.s9[1];
@@ -1561,7 +1569,7 @@ export class EngineRenderer implements WorldRenderer {
     const st = this.style;
     const env9 = (this.fx9 & FX9.skyEnv) !== 0;
     const ter9 = env9 && (this.fx9 & FX9.terrain) !== 0;
-    const key = `${st.light.dir.join()}|${st.light.color.join()}|${this.s8[0]}` + (env9 ? `|sky${this.skyLook}|${this.s9[0]}` : '') + (ter9 ? `|ter${this.s9[1]}|${this.fx9 & FX9.ground}|L${this.landscape}|V${this.view.vista}` : '');
+    const key = `${st.light.dir.join()}|${st.light.color.join()}|${this.s8[0]}` + (env9 ? `|sky${this.skyLook}|${this.s9[0]}|st${this.storm9().toFixed(2)}|cl${(this.fx9 & FX9.clouds) ? this.s9[5].toFixed(2) : 0}` : '') + (ter9 ? `|ter${this.s9[1]}|${this.fx9 & FX9.ground}|L${this.landscape}|V${this.view.vista}` : '');
     if (key === this.env8Key && this.env8Tex) return;
     // v9.1: a sky-lit variant of the bake program (the v8 program stays exactly as it was)
     const pd = env9 ? fx9Defines(FX9.sky | FX9.skyEnv | (ter9 ? FX9.terrain | (this.fx9 & FX9.ground) : 0)) : '';
@@ -1610,7 +1618,7 @@ export class EngineRenderer implements WorldRenderer {
     const gl = this.gl;
     const st = this.style;
     const ter9 = (this.fx9 & FX9.terrain) !== 0;
-    const key = `${st.light.dir.join()}|${st.light.color.join()}|${this.skyLook}` + (ter9 ? `|ter${this.s9[1]}|${this.fx9 & FX9.ground}|L${this.landscape}|V${this.view.vista}` : '');
+    const key = `${st.light.dir.join()}|${st.light.color.join()}|${this.skyLook}|st${this.storm9().toFixed(2)}|cl${(this.fx9 & FX9.clouds) ? this.s9[5].toFixed(2) : 0}` + (ter9 ? `|ter${this.s9[1]}|${this.fx9 & FX9.ground}|L${this.landscape}|V${this.view.vista}` : '');
     if (key === this.sky9Key && this.sky9Tex) return;
     // v9.2: a terrain variant of the bake program (the 9.1 program stays exactly as it was)
     const pd = ter9 ? '#define V9_TERRAIN 1\n' + (this.fx9 & FX9.ground ? '#define V9_GROUND 1\n' : '') : '';

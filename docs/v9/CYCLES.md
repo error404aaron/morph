@@ -336,3 +336,22 @@ after Inigo Quilez's articles; no third-party code or assets.
 - P24b: vegetation costs at most +8% over 9.3's image (same build, vegetation off) in today's view on EMU, Highlands.
 - P24c: in the wider view vegetation costs more than in today's view (more floor visible), still under +15%.
 - P24d: no plant or rock shows in front of the plate or matter (depth squeeze works) in any frame.
+
+## 9.5 Weather-dependent lighting, clouds and atmospheric integration (Dec 26)
+
+### What changed
+- Clouds (new switch + cover slider, on by default at 35%): a cloud deck of fractal value noise (after Inigo Quilez's
+  articles on noise and fbm; own code) drawn in the analytic sky near the horizon, where both views look. They crowd and
+  thin toward the horizon, fade into its haze, take the sun on their edges, darken where thick, and drift with the wind
+  slider. Compiled in only when on (V9_CLOUDS); the sky cube bakes them too (reflections), without drift.
+- Weather-dependent light: with Rain or Snow on, the sky greys and darkens, the sun on the land dims (up to 60%), the
+  haze thickens and cloud cover rises, all scaled by weather intensity (snow 70% of rain). Weather off gives the look
+  exactly as before. Matter's key light is unchanged (the environment only).
+- The analytic sky band is used with clouds on even when terrain is off.
+
+### Predictions (written before the cost run and checks)
+- P25a: all v9 off = v8 (24/24).
+- P25b: with clouds off and weather off, 9.5 draws 9.4's image exactly (same frames, 9.4 build vs 9.5 build).
+- P25c: clouds cost at most +3% over 9.4 on EMU (only the strip near the horizon runs the noise).
+- P25d: rain with storm light costs no more than rain alone did in 9.3 (+5 to +13%), i.e. the storm light is free
+  (uniforms only).
