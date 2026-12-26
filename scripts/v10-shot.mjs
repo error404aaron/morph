@@ -14,7 +14,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', 
 const srv = createServer((q, s) => { let f = join(DIR, decodeURIComponent(new URL(q.url, 'http://x').pathname)); if (existsSync(f) && statSync(f).isDirectory()) f = join(f, 'index.html'); if (!f.startsWith(DIR) || !existsSync(f)) return s.writeHead(404).end(); s.writeHead(200, { 'content-type': T[extname(f)] ?? 'application/octet-stream' }); s.end(readFileSync(f)); });
 await new Promise((r) => srv.listen(0, '127.0.0.1', r));
 // the emulator's browser sometimes dies or hangs: stop when nothing has happened for a while, so the caller can run it again
-let alive = Date.now(); setInterval(() => { if (Date.now() - alive > 40000) { console.log('stalled'); process.exit(3); } }, 1000);
+let alive = Date.now(); setInterval(() => { if (Date.now() - alive > 100000) { console.log("stalled"); process.exit(3); } }, 1000);
 process.on('uncaughtException', (e) => { console.log('stopped', String(e.message).split('\n')[0]); process.exit(3); });
 const browser = await chromium.launch({ executablePath: await sc.executablePath(), args: sc.args });
 browser.on('disconnected', () => { console.log('browser gone'); process.exit(3); }); // the emulator's browser dies at start now and then: fail at once, so the caller can run it again

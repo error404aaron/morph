@@ -95,9 +95,11 @@ vec3 pbr10(vec3 N, vec3 V, vec3 albedo, float metal, float rough, float shadow, 
   vec3 F0 = mix(vec3(0.04), albedo, metal);
   float tint = mix(1.0, 0.72, metal);
   // directional reflectance of the rough surface, and what bounces between its facets instead of being lost
-  vec3 dfg1 = envBRDFApprox(vec3(1.0), rough, NoV);
-  vec3 ess = envBRDFApprox(F0, rough, NoV) * mix(vec3(1.0), fresnel10(F0, NoV, tint) / max(fresnel10(F0, NoV, 1.0), vec3(1e-3)), 0.7);
-  vec3 comp = 1.0 + F0 * (1.0 / max(dfg1, vec3(0.2)) - 1.0);
+  float dfg0 = envBRDFApprox(vec3(0.0), rough, NoV).r, dfg1 = envBRDFApprox(vec3(1.0), rough, NoV).r;
+  vec3 ess = mix(vec3(dfg0), vec3(dfg1), F0); // the approximation is linear in F0
+  float gz = 1.0 - NoV; gz *= gz; gz *= gz; // near grazing a coloured metal keeps its hue
+  ess *= 1.0 - (1.0 - tint) * 0.7 * gz;
+  vec3 comp = 1.0 + F0 * (1.0 / max(dfg1, 0.2) - 1.0);
   // the key light is a softbox that the reflection cube already holds, so its highlight comes from the cube (one light, one
   // highlight); a narrow part stands for the sun behind it, which the cube cannot hold
   vec3 spec = D_GGX(NoH, a) * vis10(NoV, NoL, a) * fresnel10(F0, VoH, tint) * comp * 0.5;

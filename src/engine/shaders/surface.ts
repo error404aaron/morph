@@ -87,7 +87,7 @@ vec4 g_fl = vec4(0.0); // energy, thermal front, heal, melt
 uniform sampler2D u_bounce8;
 #endif
 #ifdef V10_PBR
-#define POLISH10 mix(0.03, 0.16, smoothstep(0.42, 0.72, smg))
+#define POLISH10 mix(0.035, 0.06, smg)
 #else
 #define POLISH10 0.04
 #endif
@@ -127,7 +127,7 @@ vec3 plateColor(vec2 g, vec3 V, float sh, float ao) {
   float br = vnoise(vec2(g.x * 0.35, g.y * 9.0)) * 0.6 + vnoise(vec2(g.x * 1.7, g.y * 31.0)) * 0.4;
   float rough = clamp(u_plate.z + (br - 0.5) * 0.1, 0.05, 1.0);
 #ifdef V10_PBR
-  // 10.1: handling marks: broad, faint smudges make the lacquer's polish uneven, as on any real polished plate
+  // 10.1: handling marks: broad, very faint smudges make the lacquer's polish uneven, as on any real polished plate
   float smg = vnoise(g * 0.11 + 5.0) * 0.65 + vnoise(g * vec2(0.42, 0.3) + 21.0) * 0.35;
 #endif
 
