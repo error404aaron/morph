@@ -302,7 +302,7 @@ export class EngineRenderer implements WorldRenderer {
       // (summits and plateau tops with sky above them); the wider view shows up to about +5.9 degrees and full height
       gl.uniform4f(u.u_terD9, L.height * (0.48 + 0.52 * this.view.vista), L.snowCap, L.fracture, L.haze);
       gl.uniform4f(u.u_terE9, L.air[0], L.air[1], L.air[2], L.airAmt);
-      gl.uniform4f(u.u_terF9, L.lava ?? 0, 0, 0, 0);
+      gl.uniform4f(u.u_terF9, L.lava ?? 0, L.strataK ?? 0, L.erosion ?? 0, 0);
       if (this.ridge9Tex && this.ground9Tex) {
         gl.activeTexture(gl.TEXTURE13); gl.bindTexture(gl.TEXTURE_2D, this.ridge9Tex); gl.uniform1i(u.u_ridge9, 13);
         gl.activeTexture(gl.TEXTURE14); gl.bindTexture(gl.TEXTURE_2D, this.ground9Tex); gl.uniform1i(u.u_ground9, 14);
