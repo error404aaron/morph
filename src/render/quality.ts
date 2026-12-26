@@ -118,10 +118,10 @@ export class QualityController {
     let to = this.step10 + 1;
     if (settling && !tried) {
       // the size of the miss says how far: go there in one move instead of walking down in view
-      const want = STEPS10[this.step10] * Math.sqrt(T / mean);
+      // (a missed refresh shows as a whole extra one, so the frame itself took on average half a refresh less)
+      const want = STEPS10[this.step10] * Math.sqrt(T / Math.max(T, mean - 25 / 3));
       while (to < floor && to < this.step10 + 3 && STEPS10[to] > want) to++;
     }
-    for (let k = this.step10; k < to; k++) this.failed10.add(k);
     return this.move10(to, now, mean);
   }
   private move10(to: number, now: number, mean: number): boolean {

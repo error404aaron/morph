@@ -99,6 +99,12 @@ vec4 g_fl = vec4(0.0); // energy, thermal front, heal, melt
 uniform sampler2D u_bounce8;
 #endif
 #define POLISH10 0.04
+#ifdef V10_LEAN
+// v10.10: the glow of hot matter fades beside the board, for the same reason as the bounce light in plateColor
+#define GLOW10(q) exp(-0.55 * length(max(max(-(q), (q) - u_grid), 0.0)))
+#else
+#define GLOW10(q) 1.0
+#endif
 #if defined(V10) && defined(CACHE)
 ${HISTORY10}
 #endif
@@ -774,7 +780,7 @@ void main() {
 #else
     vec3 pc = plateColor(gp, V0, sh0, ao0);
 #endif
-    pc += vec3(1.0, 0.38, 0.1) * fieldLin(g, 3.2).b * 0.3;
+    pc += vec3(1.0, 0.38, 0.1) * fieldLin(g, 3.2).b * 0.3 * GLOW10(gp);
     o = vec4(finishCol(pc, g, F), 1.0);
     return;
   }
@@ -986,7 +992,7 @@ void main() {
 #else
   vec3 plate = plateColor(gp, V, sh, ao);
 #endif
-  plate += vec3(1.0, 0.38, 0.1) * glowL * 0.3;
+  plate += vec3(1.0, 0.38, 0.1) * glowL * 0.3 * GLOW10(gp);
   vec3 col = plate;
 
   if (mw > 0.0) {

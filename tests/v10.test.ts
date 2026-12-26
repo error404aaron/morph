@@ -18,7 +18,7 @@ describe('v10 switches', () => {
   });
   it('every part has its own menu row and bit', () => {
     expect(new Set(FX10_ROWS.map((r) => r.bit)).size).toBe(FX10_ROWS.length);
-    if (REL10 >= 8) expect(FX10_ALL).toBe(Object.values(FX10).reduce((a, b) => a | b, 0));
+    if (REL10 >= 8) expect(FX10_ALL).toBe(Object.values(FX10).reduce((a, b) => a | b, 0) & ~FX10.lean); // lean is how, not what: no menu row
   });
   it('parts in the composite are never in the scene set', () => { expect(FX10_POST & (FX10.pbr | FX10.micro | FX10.ao | FX10.ssr | FX10.refr | FX10.taa)).toBe(0); });
 });
@@ -71,5 +71,62 @@ describe('v10 wide colour', () => {
   it('keeps white white (each row of the sRGB to P3 matrix sums to 1)', () => {
     const rows = [...COMPOSITE_FS.matchAll(/dot\(lin, vec3\(([\d.]+), ([\d.]+), ([\d.]+)\)\)/g)].map((m) => +m[1] + +m[2] + +m[3]);
     expect(rows.length).toBeGreaterThanOrEqual(4); for (const r of rows) expect(r).toBeCloseTo(1, 5);
+  });
+});
+
+describe('v10.10 steady Auto', () => {
+  // a phone whose frame costs `ms(scale)` of GPU time, shown on a 60 Hz screen; returns every change with its time
+  const run = async (ms: (s: number, t: number) => number, secs: number, opts: { pace?: '60' | '30'; id?: string; q?: import('../src/render/quality').QualityController } = {}) => {
+    const { QualityController } = await import('../src/render/quality');
+    const q = opts.q ?? new QualityController(); q.steady = true; if (opts.pace) q.pace = opts.pace;
+    q.setMode('auto', 0); q.newScene(opts.id ?? 'a', 0);
+    let t = 0, seed = 1; const at: number[] = [], dts: number[] = [];
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    while (t < secs * 1000) {
+      const c = ms(q.scale, t) * (0.97 + 0.06 * rnd());
+      const dt = (1000 / 60) * Math.max(q.capped ? 2 : 1, Math.ceil(c / (1000 / 60) - 1e-6));
+      t += dt; dts.push(dt);
+      if (q.sample(dt, t)) at.push(t);
+    }
+    return { q, at, dts };
+  };
+  // the owner's phone in Crystal Garden: about 34 ms at High before this cycle, a third less now, part of it independent of pixels
+  const phone = (s: number) => 4 + 19 * s * s;
+  it('settles within ten seconds and then stays', async () => {
+    const { q, at, dts } = await run(phone, 300);
+    expect(at.filter((x) => x < 10000).length).toBeLessThanOrEqual(4);
+    expect(at.filter((x) => x >= 10000).length).toBeLessThanOrEqual(4);
+    expect(at.filter((x) => x >= 120000).length).toBe(0);
+    expect(phone(q.scale)).toBeLessThan(16.7);
+    expect(dts.slice(-600).filter((d) => d > 20).length).toBe(0);
+  });
+  it('never tries again what failed in this scene', async () => {
+    const { q, at } = await run((s) => (s > 0.75 ? 17.5 : 10), 600);
+    expect(q.scale).toBe(0.7);
+    expect(at.length).toBeLessThanOrEqual(4);
+  });
+  it('ignores a short spike, follows a lasting slowdown', async () => {
+    const spike = await run((s, t) => (t > 60000 && t < 61500 ? 30 : 8 * s + 4), 120);
+    expect(spike.at.filter((x) => x > 59000 && x < 70000).length).toBe(0);
+    const hot = await run((s, t) => (t > 60000 ? 1.5 : 1) * phone(s), 240);
+    const later = hot.at.filter((x) => x > 60000);
+    expect(later.length).toBeGreaterThan(0); expect(later.length).toBeLessThanOrEqual(4);
+  });
+  it('starts a known scene where it settled', async () => {
+    const a = await run(phone, 120, { id: 'x' });
+    const s = a.q.scale; a.q.newScene('y', 0); a.q.newScene('x', 0);
+    expect(a.q.scale).toBe(s);
+  });
+  it('holds an even 30 when asked', async () => {
+    const { q, dts } = await run(phone, 60, { pace: '30' });
+    expect(q.capped).toBe(true);
+    expect(new Set(dts.map((d) => Math.round(d))).size).toBe(1);
+    expect(q.scale).toBeGreaterThanOrEqual(0.9);
+  });
+  it('is off without v10 parts: the older ladder decides', async () => {
+    const { QualityController } = await import('../src/render/quality');
+    const q = new QualityController(); q.fine = true; q.v8 = true; q.setMode('auto', 0);
+    let t = 0; for (let i = 0; i < 2000; i++) { t += 40; q.sample(40, t); }
+    expect(q.level).toBe(0); expect(q.capped).toBe(false);
   });
 });

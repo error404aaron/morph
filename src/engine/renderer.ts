@@ -56,7 +56,7 @@ export const ENGINE_LEVELS: EngineLevel[] = [
 export const LEVELS10: EngineLevel[] = [
   { name: 'Low', pixelRatio: 1.1, density: 1, shadowSteps: 6, bloom: true, detail: 1, shards: 500, sparks: 600, cache: 3 },
   { name: 'Medium', pixelRatio: 1.5, density: 1, shadowSteps: 7, bloom: true, detail: 1, shards: 700, sparks: 800, cache: 3 },
-  { name: 'High', pixelRatio: 2, density: 2, shadowSteps: 9, bloom: true, detail: 1, shards: 1000, sparks: 1200, cache: 4 },
+  { name: 'High', pixelRatio: 2, density: 2, shadowSteps: 9, bloom: true, detail: 1, shards: 1000, sparks: 1200, cache: 3 },
   { name: 'Ultra', pixelRatio: 0, density: 3, shadowSteps: 11, bloom: true, detail: 1, shards: 1600, sparks: 2000, cache: 5 },
 ];
 /** v8 effects. Each is compiled in only while on, so with none on every shader is the v7 shader exactly. */

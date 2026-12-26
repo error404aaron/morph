@@ -812,7 +812,6 @@ class App {
       const can = !!r && r.fx10Can;
       const all = $('#fx10-all') as HTMLButtonElement; all.setAttribute('aria-checked', String(can && r!.fx10 !== 0)); all.disabled = !can;
       const lean = !!r && r.lean10;
-      document.body.classList.toggle('lean', lean); // v10.10: bars without live blur (the blur reread the picture behind them on every frame)
       document.querySelectorAll<HTMLButtonElement>('#pace10 [data-p]').forEach((b) => { b.setAttribute('aria-pressed', String(b.dataset.p === this.quality.pace)); b.disabled = !lean; });
       $('#fx10-note').textContent = r && !can ? 'v10 parts need Studio lighting (under v8 rendering) switched on.' : '';
       for (const row of FX10_ROWS) {
@@ -842,7 +841,7 @@ class App {
     });
     $('#gfx-note').textContent = this.rendererNote || (gl ? `${kind === 'engine' ? 'MORPH Engine (3D)' : kind === 'living' ? 'Living matter (v3)' : 'WebGL 2 (v2)'} · ${(kind === 'engine' ? ENGINE_LEVELS : kind === 'living' ? V3_LEVELS : LEVELS)[this.quality.level].name}${kind === 'engine' && this.quality.scale < 1 ? ` ${Math.round(this.quality.scale * 100)}%` : ''}${this.quality.mode === 'auto' ? ' (auto)' : ''}${this.quality.thermal ? ' · sustained-load hold' : ''}` : 'Canvas 2D (v1 look)');
     const sw = 'serviceWorker' in navigator ? (navigator.serviceWorker.controller ? 'Available offline.' : 'Offline cache not active yet.') : 'Offline mode not supported here.';
-    $('#about').textContent = `v${__APP_VERSION__} · seed ${this.engine.seed} · ${sw}`;
+    $('#about').textContent = `v${__APP_VERSION__} · seed ${this.engine.seed} · tick ${this.engine.world.tick} · ${sw}`;
   }
 
   /**
@@ -1452,8 +1451,12 @@ class App {
     this.dbgFrame?.(dt, t2 - t0, now, t0, n);
     this.fps = this.fps * 0.95 + (1000 / Math.max(dt, 1)) * 0.05;
     if ((this.engine.world.tick & 15) === 0 || !this.playing) {
-      $('#st-a').textContent = `tick ${this.engine.world.tick}`;
-      $('#st-b').textContent = this.renderer.kind !== 'classic' ? `${this.fps.toFixed(0)} fps · ${this.quality.current.name}${this.quality.steady && this.quality.mode === 'auto' ? ` ${Math.round(this.quality.scale * 100)}%` : this.quality.scale < 1 ? ` ${Math.round(this.quality.scale * 100)}%` : ''}` : `${this.fps.toFixed(0)} fps`;
+      // v10.10: with v10 parts on, the box shows the quality and the rate and never changes size; the tick is in the menu
+      const lean = this.renderer.kind === 'engine' && (this.renderer as EngineRenderer).lean10, gl = this.renderer.kind !== 'classic';
+      if (document.body.classList.contains('lean') !== lean) document.body.classList.toggle('lean', lean); // v10.10: bars without live blur (it reread the picture behind them on every frame)
+      const q = `${this.quality.current.name}${this.quality.scale < 1 ? ` ${Math.round(this.quality.scale * 100)}%` : ''}`;
+      $('#st-a').textContent = lean ? q : `tick ${this.engine.world.tick}`;
+      $('#st-b').textContent = gl && !lean ? `${this.fps.toFixed(0)} fps · ${q}` : `${this.fps.toFixed(0)} fps`;
     }
     requestAnimationFrame(this.frame);
   };

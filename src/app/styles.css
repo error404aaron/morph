@@ -22,7 +22,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; o
 #app { overflow: hidden; overflow: clip; }
 html { min-height: calc(100% + var(--add-h, 0px)); }
 body { position: fixed; inset: 0; bottom: calc(0px - var(--add-h, 0px)); height: auto; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-#app { position: absolute; inset: 0; bottom: calc(0px - var(--add-h, 0px)); }
+#app { position: absolute; inset: 0; }
 #sat-probe { position: absolute; left: 0; top: 0; width: 0; height: var(--sat); visibility: hidden; pointer-events: none; }
 #safe-probe { position: absolute; left: 0; top: 0; width: var(--sal); height: var(--sab); visibility: hidden; pointer-events: none; }
 canvas#world { position: absolute; inset: 0; touch-action: none; display: block; }
@@ -155,7 +155,9 @@ body.immersive .exit-immersive { display: grid; }
 /* v10.10: the top row keeps one height and one place whatever it says (a longer quality name used to wrap it) */
 .hud-top .pill { min-width: 0; flex: 0 1 auto; white-space: nowrap; }
 .hud-top .pill #exp-name { overflow: hidden; text-overflow: ellipsis; }
-.hud-top .stats { flex: 0 0 auto; width: 112px; white-space: nowrap; overflow: hidden; }
+.hud-top .stats { flex: 0 0 auto; min-width: 76px; white-space: nowrap; }
+body.lean .hud-top .stats { width: 80px; }
+body.lean .pill { font-size: 14.5px; letter-spacing: 0; padding: 0 12px; }
 .hud-top .icon-btn { flex: 0 0 auto; }
 /* v10.10: no live blur over the moving picture */
 body.lean .pill, body.lean .icon-btn, body.lean .row, body.lean .stats { background: rgba(14, 18, 30, 0.9); backdrop-filter: none; -webkit-backdrop-filter: none; }
