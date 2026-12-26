@@ -1,6 +1,6 @@
 {
   "name": "morph",
-  "version": "10.8.0-exp.2",
+  "version": "10.9.0-exp.2",
   "description": "MORPH v10: programmable-matter simulation PWA with the MORPH Engine 3D renderer",
   "scripts": {
     "dev": "vite",
