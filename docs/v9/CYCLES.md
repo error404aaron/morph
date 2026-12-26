@@ -503,6 +503,29 @@ artifacts/v9/cost-v94.json (exp.1), cost-v94e2.json (exp.2).
 - P28b: shadows cost under 5 points over 9.7 on every scene (EMU, interleaved).
 - P28c: distance detail saves at least 1 point with shadows on (EMU).
 
+### Cost (EMU, 9 interleaved rounds, Highlands, % over v8; artifacts/v9/cost-v98.json)
+| scene | both off (411) | shadows only | detail only | both on (1947) | both on, Wider view |
+|---|---|---|---|---|---|
+| Crystal Garden | +12% | +26% | +23% | +18% | +2% |
+| Healing Bridge | +23% | +32% | +26% | +26% | +16% |
+| Selection Pressure | +26% | +24% | +18% | +20% | -1% |
+| mean | +20 | +27 | +22 | +21 | +6 |
+
+### Results (EMU unless marked)
+- P28a held: all v9 off = v8 (24 of 24 colour-identical; the same Replicator Soup Low hash oddity with 0 channels
+  differing). Shadows and detail off = 9.7 image exactly (Highlands, both views; checked during the build).
+- P28b missed for shadows alone: mean +7 points over both off (cells -2 to +14). With distance detail on, shadows cost
+  about +1 point on the mean, which is the default.
+- P28c held: with shadows on, distance detail saves 3 to 6 points per scene (mean 6). Detail alone reads +2 on the mean,
+  within this run's noise (both-off cells range +12 to +26 between scenes).
+- Wider view costs less than today's view here (smaller plate, but the probe frame is mostly sky and haze).
+- Checks (light set): menu 11/11, bench 4/4 (default 1947), upgrade from 9.3 exp.3 4/4 (older settings gain shadows
+  and detail), unit 69/69.
+- Frames: 4 landscapes x 2 views x 3 scenes, all opened (MORPH/v9/proto-9.8): ridge valleys shaded on the side away
+  from the sun, darker hollows and channels on the floor, plants in shade; nothing missing or broken.
+- Finding (EMU): with a high sun, heightfield shadows on a gentle floor are subtle; most of the visible gain is on
+  ridges and in hollows (ambient occlusion from one coarse mip is cheap and reads well).
+
 ## 9.9 Integrated rendering optimization (Dec 26)
 
 ### Where the time goes (EMU, from the 9.4 and 9.5 cost runs, % over v8 at High)

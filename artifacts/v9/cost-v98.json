@@ -1,0 +1,203 @@
+{
+ "note": "SwiftShader, frozen High frame (seed 1, 300 ticks, paused), particles off, EBR off; 9 interleaved rounds; median draw+readback ms; relative only, never device numbers",
+ "rows": [
+  {
+   "exp": "crystal-garden",
+   "name": "v8",
+   "fx": 1839,
+   "fx9": 0,
+   "look": 1,
+   "ms": 1478.5,
+   "min": 1307.6,
+   "max": 1705.6,
+   "vsFirst": 0
+  },
+  {
+   "exp": "crystal-garden",
+   "name": "Off",
+   "fx": 1839,
+   "fx9": 411,
+   "look": 1,
+   "ms": 1650.7,
+   "min": 1598.9,
+   "max": 1979.5,
+   "vsFirst": 11.6
+  },
+  {
+   "exp": "crystal-garden",
+   "name": "Sh",
+   "fx": 1839,
+   "fx9": 923,
+   "look": 1,
+   "ms": 1864.7,
+   "min": 1702,
+   "max": 1977.8,
+   "vsFirst": 26.1
+  },
+  {
+   "exp": "crystal-garden",
+   "name": "Det",
+   "fx": 1839,
+   "fx9": 1435,
+   "look": 1,
+   "ms": 1815.2,
+   "min": 1641.8,
+   "max": 1939.7,
+   "vsFirst": 22.8
+  },
+  {
+   "exp": "crystal-garden",
+   "name": "ShDet",
+   "fx": 1839,
+   "fx9": 1947,
+   "look": 1,
+   "ms": 1749.7,
+   "min": 1672.8,
+   "max": 2018.1,
+   "vsFirst": 18.3
+  },
+  {
+   "exp": "crystal-garden",
+   "name": "ShDetW",
+   "fx": 1839,
+   "fx9": 1947,
+   "look": 1,
+   "ms": 1512.4,
+   "min": 1432,
+   "max": 1814.1,
+   "vsFirst": 2.3
+  },
+  {
+   "exp": "healing-bridge",
+   "name": "v8",
+   "fx": 1839,
+   "fx9": 0,
+   "look": 1,
+   "ms": 1362.6,
+   "min": 1320,
+   "max": 1648.7,
+   "vsFirst": 0
+  },
+  {
+   "exp": "healing-bridge",
+   "name": "Off",
+   "fx": 1839,
+   "fx9": 411,
+   "look": 1,
+   "ms": 1679.3,
+   "min": 1576.3,
+   "max": 1954.8,
+   "vsFirst": 23.2
+  },
+  {
+   "exp": "healing-bridge",
+   "name": "Sh",
+   "fx": 1839,
+   "fx9": 923,
+   "look": 1,
+   "ms": 1797.5,
+   "min": 1626.1,
+   "max": 2144.4,
+   "vsFirst": 31.9
+  },
+  {
+   "exp": "healing-bridge",
+   "name": "Det",
+   "fx": 1839,
+   "fx9": 1435,
+   "look": 1,
+   "ms": 1718.9,
+   "min": 1634.5,
+   "max": 1872.3,
+   "vsFirst": 26.1
+  },
+  {
+   "exp": "healing-bridge",
+   "name": "ShDet",
+   "fx": 1839,
+   "fx9": 1947,
+   "look": 1,
+   "ms": 1713.3,
+   "min": 1632.2,
+   "max": 2018.7,
+   "vsFirst": 25.7
+  },
+  {
+   "exp": "healing-bridge",
+   "name": "ShDetW",
+   "fx": 1839,
+   "fx9": 1947,
+   "look": 1,
+   "ms": 1581,
+   "min": 1397.3,
+   "max": 1692.3,
+   "vsFirst": 16
+  },
+  {
+   "exp": "selection-pressure",
+   "name": "v8",
+   "fx": 1839,
+   "fx9": 0,
+   "look": 1,
+   "ms": 1606.6,
+   "min": 1540.5,
+   "max": 1807.1,
+   "vsFirst": 0
+  },
+  {
+   "exp": "selection-pressure",
+   "name": "Off",
+   "fx": 1839,
+   "fx9": 411,
+   "look": 1,
+   "ms": 2018.8,
+   "min": 1814.7,
+   "max": 2093.6,
+   "vsFirst": 25.7
+  },
+  {
+   "exp": "selection-pressure",
+   "name": "Sh",
+   "fx": 1839,
+   "fx9": 923,
+   "look": 1,
+   "ms": 1993.1,
+   "min": 1887.1,
+   "max": 2240.5,
+   "vsFirst": 24.1
+  },
+  {
+   "exp": "selection-pressure",
+   "name": "Det",
+   "fx": 1839,
+   "fx9": 1435,
+   "look": 1,
+   "ms": 1888.6,
+   "min": 1783.6,
+   "max": 2076.2,
+   "vsFirst": 17.6
+  },
+  {
+   "exp": "selection-pressure",
+   "name": "ShDet",
+   "fx": 1839,
+   "fx9": 1947,
+   "look": 1,
+   "ms": 1931.6,
+   "min": 1834.3,
+   "max": 2178.1,
+   "vsFirst": 20.2
+  },
+  {
+   "exp": "selection-pressure",
+   "name": "ShDetW",
+   "fx": 1839,
+   "fx9": 1947,
+   "look": 1,
+   "ms": 1591.9,
+   "min": 1512.6,
+   "max": 1917.6,
+   "vsFirst": -0.9
+  }
+ ]
+}
