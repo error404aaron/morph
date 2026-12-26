@@ -33,7 +33,8 @@ float hgt10(vec2 g) { return textureLod(u_cacheA, cacheUV(g), 0.0).r; }
 vec4 g_mir10 = vec4(0.0); // what the plate mirrors at this pixel: colour, and how much of the ray it stops
 vec4 g_met10 = vec4(0.0); // the same for smooth metal
 // March a reflected ray (world R from grid point g at height h) over the cached heights. Returns colour and weight.
-vec4 reflect10(vec2 g, float h, vec3 R, float rough) {
+// near: hits closer than this fade out (a grain mirroring itself is noise, not a reflection)
+vec4 reflect10(vec2 g, float h, vec3 R, float rough, float near) {
   vec3 d = vec3(R.x, -R.y, R.z); // grid space
   float top = u_maxDepth + 1.2 - h;
   if (d.z <= 0.02 && top <= 0.0) return vec4(0.0);
@@ -53,7 +54,7 @@ vec4 reflect10(vec2 g, float h, vec3 R, float rough) {
       for (int k = 0; k < 3; k++) { float m = 0.5 * (a + b); vec3 qm = vec3(g, h + 0.02) + d * m; if (hgt10(qm.xy) > qm.z) b = m; else a = m; }
       vec3 H = vec3(g, h) + d * b;
       float w; vec3 c = hist10(vec3(H.x, -H.y, hgt10(H.xy)), rough * b * 14.0, w);
-      return vec4(c, w * smoothstep(1.0, 0.8, float(i) / float(N)));
+      return vec4(c, w * smoothstep(1.0, 0.8, float(i) / float(N)) * (near > 0.0 ? smoothstep(near * 0.4, near, b) : 1.0));
     }
     tp = t; t += dt;
   }

@@ -150,13 +150,14 @@ vec3 plateColor(vec2 g, vec3 V, float sh, float ao) {
     for (int k = 0; k < 3; k++) {
       vec2 q = g + l2 * (0.7 + 0.95 * float(k)); // toward the light, at rising heights
       float cw = textureLod(u_cls, q / u_grid, 0.0).g;
-      if (cw > 0.3) { cc += CRYSTALS[int(texelFetch(u_attr, clamp(ivec2(q), ivec2(0), ivec2(u_grid) - 1), 0).b * 255.0 + 0.5) & 3] * cw; wc += cw; }
+      cw = smoothstep(0.45, 0.8, cw); // well inside a stone: at its rim the cell's gene can belong to a neighbour
+      if (cw > 0.0) { cc += CRYSTALS[int(texelFetch(u_attr, clamp(ivec2(q), ivec2(0), ivec2(u_grid) - 1), 0).b * 255.0 + 0.5) & 3] * cw; wc += cw; }
     }
     if (wc > 0.0) {
       vec2 cq = g * 0.9 + vec2(vnoise(g * 0.7), vnoise(g * 0.7 + 7.0)) * 1.3;
       float ca = 1.0 - abs(vnoise(cq) * 2.0 - 1.0), cb = 1.0 - abs(vnoise(cq * 1.9 + 3.0) * 2.0 - 1.0);
-      float lines = pow(ca, 6.0) * 1.6 + pow(cb, 8.0) * 0.9;
-      col += cc / wc * u_lightCol * min(wc, 1.0) * (1.0 - sh) * (0.10 + 0.55 * lines) * u_fx10a.w * 0.55;
+      float lines = pow(ca, 4.0) * 0.9 + pow(cb, 5.0) * 0.45;
+      col += cc / wc * u_lightCol * min(wc, 1.0) * (1.0 - sh) * (0.22 + 0.45 * lines) * u_fx10a.w * 0.55;
     }
   }
 #endif
@@ -325,7 +326,7 @@ vec3 shadeMetalV5(vec2 g, vec3 N, vec3 V, vec3 alb, float metal, float rough, fl
   // 10.3: nearby matter in the metal, in place of the studio it hides
   if (g_met10.a > 0.0) {
     vec3 ess10 = envBRDFApprox(a * tint, rgh, max(dot(N, V), 1e-3));
-    m += (g_met10.rgb - envStudio(reflect(-V, N), rgh) * mix(0.55, 1.0, sh)) * ess10 * g_met10.a * u_fx10a.z * (1.0 - smoothstep(0.4, 0.75, rgh));
+    m += (mix(vec3(dot(g_met10.rgb, vec3(0.3, 0.59, 0.11))), g_met10.rgb, 0.6) - envStudio(reflect(-V, N), rgh) * mix(0.55, 1.0, sh)) * ess10 * g_met10.a * 0.75 * u_fx10a.z * (1.0 - smoothstep(0.4, 0.75, rgh));
     m = max(m, vec3(0.0));
   }
 #endif
@@ -730,7 +731,7 @@ void main() {
 #endif
     vec3 V0 = normalize(u_eye - vec3(gp.x, -gp.y, h0));
 #if defined(V10_SSR) && defined(CACHE)
-    if (u_fx10a.z > 0.0) g_mir10 = reflect10(gp, h0, reflect(-V0, vec3(0.0, 0.0, 1.0)), 0.1);
+    if (u_fx10a.z > 0.0) g_mir10 = reflect10(gp, h0, reflect(-V0, vec3(0.0, 0.0, 1.0)), 0.1, 0.0);
 #endif
 #ifdef V8
     vec3 pc = (u_dbg8 & 2) != 0 ? vec3(0.05) * ao0 : plateColor(gp, V0, sh0, ao0);
@@ -938,9 +939,9 @@ void main() {
   float glowL = fieldLin(g, 3.2).b;
 #if defined(V10_SSR) && defined(CACHE)
   if (u_fx10a.z > 0.0) {
-    if (mw < 1.0) g_mir10 = reflect10(gp, h, reflect(-V, vec3(0.0, 0.0, 1.0)), 0.1);
+    if (mw < 1.0) g_mir10 = reflect10(gp, h, reflect(-V, vec3(0.0, 0.0, 1.0)), 0.1, 0.0);
     float wm10 = mw * max(1.0 - wCrystal - wRepl - wMesh, 0.0);
-    if (wm10 > 0.05) g_met10 = reflect10(gp, h, reflect(-V, N0), rough);
+    if (wm10 > 0.05) g_met10 = reflect10(gp, h, normalize(reflect(-V, N0)), max(rough, 0.25), 1.1);
   }
 #endif
   vec3 plate = plateColor(gp, V, sh, ao);
