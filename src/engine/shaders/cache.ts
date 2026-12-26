@@ -69,8 +69,15 @@ void main() {
   vec2 gr = (heightAt(g + D0 * e) * D0 + heightAt(g + D1 * e) * D1 + heightAt(g + D2 * e) * D2) * (2.0 / (3.0 * e));
   vec3 N = normalize(vec3(-gr.x, gr.y, 1.0));
   g_noGrain = false;
+#if defined(V10_LEAN) && defined(V10_AO) && defined(V10_MICRO)
+  // v10.10: the light pass finds shadow and occlusion from the finished heights; these older ones are only needed as far as its
+  // strengths are turned down
+  float ao = u_fx10a.y < 1.0 ? fieldAO(g, h) : 1.0;
+  float sh = u_fx10a.x < 1.0 && u_shadowSteps > 0 ? softShadow(vec3(g, h + 0.06)) : 1.0;
+#else
   float ao = fieldAO(g, h);
   float sh = u_shadowSteps > 0 ? softShadow(vec3(g, h + 0.06)) : 1.0;
+#endif
   float sH = 0.0;
   vec2 sN = vec2(0.0);
 #if STYLE == 3

@@ -28,7 +28,8 @@ for (const exp of (process.env.EXPS || 'crystal-garden,healing-bridge,selection-
     const draw = (L) => {
       r.fx8 = L.fx8 ?? 1839; r.forceDensity = 1; r.fx9 = L.fx9 ?? 0; r.fx10 = L.fx10 ?? 0; r.skyLook = 1; r.s9.set([1, 1, L.wx ?? 0, 0.3, 1, 0.35]); r.landscape = L.land ?? 0; r.view.vista = L.vista ?? 0;
       for (const k of [...r.off7]) if (k !== 'ebr') r.off7.delete(k); for (const k of L.off ?? []) r.off7.add(k);
-      if (r.s10) r.s10.set(L.s10 ?? [1, 1, 1, 1, 1, 1, 1, 1]);
+      { const Q = m.quality; if (L.step10 !== undefined) { Q.mode = 'auto'; Q.level = 2; Q.steady = true; Q.step10 = L.step10; r.scale10 = Q.scale; } else { Q.mode = L.q ?? 2; Q.level = L.q ?? 2; } }
+      r.bake8Always = DIRTY; if (r.s10) r.s10.set(L.s10 ?? [1, 1, 1, 1, 1, 1, 1, 1]);
       if (DIRTY) r.invalidate7(); r.time = 12.5; const t0 = performance.now(); window.__draw(w, 1000, 0); r.readFrame(); return performance.now() - t0; };
     for (const c of CFG) { draw(c); draw(c); }
     const t = CFG.map(() => []);

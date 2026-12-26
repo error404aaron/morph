@@ -6,6 +6,9 @@
 import { HEADER, FIELD, SHADING, TONEMAP } from './common';
 import { SHADOW_H } from './cache';
 import { HISTORY10 } from './history10';
+import { PLATE10_VS } from '../fx10';
+// v10.10: the plate's lighting comes from the vertices (PLATE10_VS)
+const PLATE10_ON = 'defined(V10_LEAN) && defined(V10_PBR) && defined(CACHE) && STYLE != 1';
 
 export const CACHE_SAMPLE = `
 uniform sampler2D u_cacheA;
@@ -40,8 +43,14 @@ ${CACHE_SAMPLE}
 uniform mat4 u_viewProj;
 layout(location = 0) in vec2 a_g;
 out vec2 v_g;
+#if ${PLATE10_ON}
+${PLATE10_VS}
+#endif
 void main() {
   v_g = a_g;
+#if ${PLATE10_ON}
+  plate10(a_g);
+#endif
 #ifdef CACHE
   float h = textureLod(u_cacheA, cacheUV(a_g), 0.0).r;
 #else
@@ -76,6 +85,9 @@ const vec3 ALLOYS[8] = vec3[8](
   vec3(0.95, 0.56, 0.40), vec3(0.95, 0.78, 0.42), vec3(0.38, 0.56, 0.95), vec3(0.32, 0.84, 0.78),
   vec3(0.64, 0.48, 0.95), vec3(0.95, 0.52, 0.64), vec3(0.55, 0.84, 0.42), vec3(0.76, 0.80, 0.88));
 in vec2 v_g;
+#if ${PLATE10_ON}
+in vec3 v_pD; in vec3 v_pS; in vec3 v_pA;
+#endif
 out vec4 o;
 float g_h = 0.0; // surface height at the shaded point (v6 volumetric layers)
 #ifdef DYN
@@ -93,7 +105,7 @@ ${HISTORY10}
 #if defined(CACHE) && (defined(V10_MICRO) || defined(V10_AO))
 float g_crease10 = 0.0;
 void readLight10(vec2 uv, inout float sh, inout float ao) {
-  vec4 C = cacheB(u_cacheC, uv);
+  vec4 C = cacheB(u_cacheC, uv * u_uvC10.xy + u_uvC10.zw);
 #ifdef V10_MICRO
   sh = mix(sh, C.r, u_fx10a.x);
 #endif
@@ -121,17 +133,37 @@ vec3 plateColor(vec2 g, vec3 V, float sh, float ao) {
   return col * exp(-far * 0.05) * mix(0.35, 1.0, ins);
 #else
   float br = vnoise(vec2(g.x * 0.35, g.y * 9.0)) * 0.6 + vnoise(vec2(g.x * 1.7, g.y * 31.0)) * 0.4;
+#if ${PLATE10_ON}
+  float a10 = u_plate.z * u_plate.z;
+#ifdef V10_AO
+  vec3 Nb10 = dot(g_bent10, g_bent10) > 0.0 ? normalize(mix(vec3(0.0, 0.0, 1.0), g_bent10, u_fx10a.y * 0.8)) : vec3(0.0, 0.0, 1.0);
+  float cone10 = sqrt(max(1.0 - ao, 0.0));
+  float so10 = mix(1.0, smoothstep(cone10 - 0.25 - a10, cone10 + 0.25 + a10, dot(vec3(-V.x, -V.y, V.z), Nb10)), smoothstep(0.98, 0.7, ao)) * mix(1.0, ao, sqrt(a10));
+  vec3 col = v_pD * sh + v_pS * mix(0.6, 1.0, sh) * so10 + v_pA * aoTint10(ao, vec3(u_plate.x));
+#else
+  float so10 = clamp(pow(max(V.z, 1e-3) + ao, exp2(-16.0 * a10 - 1.0)) - 1.0 + ao, 0.0, 1.0);
+  vec3 col = v_pD * sh + v_pS * mix(0.6, 1.0, sh) * so10 + v_pA * ao;
+#endif
+  col *= (0.92 + br * 0.16) * u_plate.w;
+#else
   float rough = clamp(u_plate.z + (br - 0.5) * 0.1, 0.05, 1.0);
 
   vec3 alb = vec3(u_plate.x) * (0.92 + br * 0.16);
   vec3 col = pbr(vec3(0.0, 0.0, 1.0), V, alb, u_plate.y, rough, sh, ao) * u_plate.w;
+#endif
 #ifdef V8_BOUNCE
   if (u_fx8b.w > 0.0) { // uniform branch: skipped as a whole at strength 0 or while shedding
     // v8 bounce light: the key light falling on nearby matter reflects onto the plate in that matter's colour.
     // v8.2: the view-independent part (class colour x nearby coverage x falloff under the matter's own footprint)
     // is baked once per field change into u_bounce8 (BOUNCE8_BAKE_FS), so a plate sample costs one fetch.
     // textureLod, not texture: plateColor is also called inside per-pixel branches (no implicit derivatives there).
+#ifdef V10_LEAN
+    // v10.10: beside the board the light fades within a few cells (the baked texture ends there; reading past its edge drew
+    // straight bands of its last colour across the frame)
+    col += textureLod(u_bounce8, g / u_grid, 0.0).rgb * u_lightCol * 0.45 * u_fx8b.w * mix(0.7, 1.0, sh) * exp(-far * 0.9);
+#else
     col += textureLod(u_bounce8, g / u_grid, 0.0).rgb * u_lightCol * 0.45 * u_fx8b.w * mix(0.7, 1.0, sh);
+#endif
   }
 #endif
 #ifdef V10_REFR
@@ -329,6 +361,14 @@ vec3 shadeMetalV5(vec2 g, vec3 N, vec3 V, vec3 alb, float metal, float rough, fl
     float line = smoothstep(0.82, 0.97, lay) * smoothstep(0.2, 0.55, slope);
     m *= 1.0 - 0.45 * line * wWall;
     m += a * smoothstep(0.55, 0.75, lay) * (1.0 - smoothstep(0.75, 0.85, lay)) * smoothstep(0.3, 0.6, slope) * 0.12 * wWall;
+  }
+#endif
+#if defined(V10_PBR) && defined(V10_LEAN)
+  // v10.10: steel walls as one material. Each panel mirrored a different patch of the studio, so panels ended up blown white or
+  // navy, worse the fewer the pixels; their contrast is drawn in around mid grey and most of the borrowed blue taken out
+  if (wWall > 0.0) {
+    float lw = max(dot(m, vec3(0.3, 0.59, 0.11)), 1e-4), l2 = 0.2 * pow(lw / 0.2, 0.55);
+    m = mix(m, mix(m * (l2 / lw), vec3(0.97, 1.0, 1.04) * l2, 0.75), wWall);
   }
 #endif
   // heater coils: glowing channels cut into the copper
@@ -690,6 +730,9 @@ void main() {
   vec2 gp = v_g;   // plate position
   vec2 g = wp(gp); // material position (v6: the matter seen here came from g, deformed)
   vec4 F = fieldB(g);
+#ifdef V10_LEAN
+  { vec2 gx = dFdx(gp), gy = dFdy(gp); g_lod10 = 0.5 * log2(max(dot(gx, gx), dot(gy, gy)) * 103.2 + 1e-6) - 0.7; } // pebble table: texels per pixel, kept a little crisp
+#endif
 #if defined(V8_MAT) && defined(V7)
   {
     // v8.2: in uniform control flow, before the shortcut below: does the whole 2x2 quad take the full path?
@@ -706,8 +749,14 @@ void main() {
   if (shapeOf(F.r) * inside(g) <= 0.0) {
 #ifdef CACHE
     vec2 cuv0 = cacheUV(gp);
+#if defined(V10_LEAN) && defined(V10_AO)
+    // only the height is needed here (flat ground: no curvature to smooth); occlusion comes from the light target below
+    vec4 CA0 = textureLod(u_cacheA, cuv0, 0.0);
+    float h0 = CA0.r, sh0 = CA0.a, ao0 = u_fx10a.y < 1.0 ? textureLod(u_cacheB, cuv0, 0.0).r : 1.0;
+#else
     vec4 CA0 = cacheB(u_cacheA, cuv0);
     float h0 = CA0.r, sh0 = CA0.a, ao0 = texture(u_cacheB, cuv0).r;
+#endif
 #if defined(V10_MICRO) || defined(V10_AO)
     readLight10(cuv0, sh0, ao0);
 #endif
@@ -931,7 +980,12 @@ void main() {
     if (wm10 > 0.05) g_met10 = reflect10(gp, h, normalize(reflect(-V, N0)), max(rough, 0.25), 1.1);
   }
 #endif
+#ifdef V10_LEAN
+  // under solid matter the plate is not seen, so it is not shaded (v7 kept it to stay bit-exact)
+  vec3 plate = mw < 0.999 ? plateColor(gp, V, sh, ao) : vec3(0.0);
+#else
   vec3 plate = plateColor(gp, V, sh, ao);
+#endif
   plate += vec3(1.0, 0.38, 0.1) * glowL * 0.3;
   vec3 col = plate;
 

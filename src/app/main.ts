@@ -12,9 +12,9 @@ import { GLRenderer } from '../render/glRenderer';
 import { LivingRenderer, V3_LEVELS } from '../render/v3/livingRenderer';
 import { EngineRenderer, ENGINE_LEVELS, FX8 } from '../engine/renderer';
 import { FX9, SKY_LOOKS, LANDSCAPES } from '../engine/sky9';
-import { FX10_ROWS, FX10_ALL, FX10_SHED, FX10, S10_DEF } from '../engine/fx10';
+import { FX10_ROWS, FX10_ALL, FX10_DEF, FX10_RAYS, FX10, S10_DEF } from '../engine/fx10';
 import { nearestRank } from './stats';
-import { QualityController, LEVELS, type QualityMode } from '../render/quality';
+import { QualityController, LEVELS, type QualityMode, type Pace10 } from '../render/quality';
 import type { WorldRenderer } from '../render/types';
 import { putSave, getSave, listSaves, deleteSave, requestPersistence, type SaveMeta } from './storage';
 import { ICON } from './icons';
@@ -132,15 +132,22 @@ function readFx9(): Fx9Pref {
 }
 // v10 graphics: one switch per part, a strength where it means something, and the parts the saved settings knew (parts added
 // since then start at their defaults). All off draws the v9 image exactly.
-const PREF_FX10 = PREF_NS + 'v10.fx';
+const PREF_FX10 = PREF_NS + 'v10.fx2'; // v10.10: a new name, because the costly parts are off until chosen (strengths carry over)
+const PREF_PACE10 = PREF_NS + 'v10.pace'; // '60' or '30'
+const PREF_AUTO10 = PREF_NS + 'v10.auto'; // the step each scene settled at, so the next visit starts there
 function readFx10(): { fx: number; s: number[] } {
-  const d = { fx: FX10_ALL, s: S10_DEF.slice() };
+  const d = { fx: FX10_DEF, s: S10_DEF.slice() };
+  try {
+    const o = JSON.parse(readPref(PREF_NS + 'v10.fx') ?? 'null'); // v10.9 previews: strengths, and "everything off"
+    if (o && Array.isArray(o.s)) d.s = d.s.map((v, i) => (Number.isFinite(Number(o.s[i])) ? Math.min(2, Math.max(0, Number(o.s[i]))) : v));
+    if (o && o.fx === 0) d.fx = 0;
+  } catch { /* defaults */ }
   try {
     const j = JSON.parse(readPref(PREF_FX10) ?? 'null');
     if (j && typeof j.fx === 'number' && Array.isArray(j.s)) {
       const known = Number(j.k) || 0;
       for (const r of FX10_ROWS) if (r.idx !== undefined && known & r.bit) d.s[r.idx] = Math.min((r.max ?? 100) / 100, Math.max(0, Number(j.s[r.idx]) || 0));
-      return { fx: j.fx === 0 && known ? 0 : (j.fx | (FX10_ALL & ~known)) & FX10_ALL, s: d.s }; // everything off stays off when a later release adds a part
+      return { fx: j.fx === 0 && known ? 0 : (j.fx | (FX10_DEF & ~known)) & FX10_ALL, s: d.s }; // everything off stays off when a later release adds a part
     }
   } catch { /* defaults */ }
   return d;
@@ -260,6 +267,11 @@ class App {
     this.rendererPref = parseRendererPref(rp) ?? parseRendererPref(readPref(PREF_RENDERER)) ?? 'engine';
     const qp = params.get('quality') ?? readPref(PREF_QUALITY) ?? 'auto';
     this.quality.setMode(qp === 'auto' || !/^[0-3]$/.test(qp) ? 'auto' : (Number(qp) as QualityMode));
+    this.quality.pace = readPref(PREF_PACE10) === '30' ? '30' : '60';
+    try {
+      const a = JSON.parse(readPref(PREF_AUTO10) ?? 'null');
+      if (a && a.v === __APP_VERSION__) for (const [k, st] of Object.entries(a.m ?? {})) if (Number.isInteger(st)) this.quality.mem10.set(k, { step: st as number });
+    } catch { /* start afresh */ }
     this.renderer = this.makeRenderer(this.rendererPref);
     this.buildUI(root);
     this.onResize();
@@ -409,6 +421,7 @@ class App {
       h('<div class="toast" id="toast" role="status"></div>'),
       h('<div class="bench-ov" id="bench-ov" role="status"><div><p>Benchmark running</p><p class="muted small" id="bench-msg"></p><p class="muted small">Keep the phone still and the screen on.</p><button class="btn" id="bench-stop">Stop</button></div></div>'),
       h('<div id="safe-probe" aria-hidden="true"></div>'),
+      h('<div id="sat-probe" aria-hidden="true"></div>'),
     );
     const dock = h('<div class="dock" id="dock"></div>');
     const mats = h('<div class="row mats" id="mats" role="toolbar" aria-label="Material"></div>');
@@ -537,6 +550,7 @@ class App {
         <button data-q="auto">Auto</button>${LEVELS.map((l, i) => `<button data-q="${i}">${l.name}</button>`).join('')}
       </div>
       <p class="muted small" id="gfx-note"></p>
+      <div class="row-between"><span>Frame pace <span class="muted small">for Auto and every level</span></span><div class="seg" id="pace10" style="min-width:150px"><button data-p="60">60</button><button data-p="30">Even 30</button></div></div>
       <div class="row-between"><span>Matter dynamics</span><button class="switch" id="dyn-view" role="switch" aria-checked="true" aria-label="Matter dynamics"></button></div>
       <h3>v8 rendering</h3>
       ${FX8_ROWS.map((r) => `<div class="row-between"><span>${r.name} <span class="muted small" id="fx8v-${r.bit}"></span></span><button class="switch" id="fx8-${r.bit}" role="switch" aria-checked="true" aria-label="${r.name}"></button></div>
@@ -609,6 +623,13 @@ class App {
       const b = (e.target as HTMLElement).closest('[data-q]') as HTMLElement | null;
       if (b) this.setQuality(b.dataset.q === 'auto' ? 'auto' : (Number(b.dataset.q) as QualityMode));
     });
+    $('#pace10', sheet).addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest('[data-p]') as HTMLElement | null;
+      if (!b) return;
+      this.quality.setPace(b.dataset.p as Pace10, performance.now());
+      writePref(PREF_PACE10, this.quality.pace);
+      this.syncMenu();
+    });
     $('#heat-view', sheet).addEventListener('click', () => {
       this.renderer.heatView = !this.renderer.heatView;
       this.syncMenu();
@@ -632,7 +653,7 @@ class App {
     const eng = (): EngineRenderer | null => (this.renderer.kind === 'engine' ? (this.renderer as EngineRenderer) : null);
     // the sky switch turns its parts on and off together; terrain and its valley floor need the sky
     const saveFx10 = (r: EngineRenderer) => writePref(PREF_FX10, JSON.stringify({ fx: r.fx10, s: Array.from(r.s10, (x) => +x.toFixed(2)), k: FX10_ALL }));
-    $('#fx10-all', sheet).addEventListener('click', () => { const r = eng(); if (!r) return; r.fx10 = r.fx10 ? 0 : FX10_ALL; saveFx10(r); this.syncMenu(); });
+    $('#fx10-all', sheet).addEventListener('click', () => { const r = eng(); if (!r) return; r.fx10 = r.fx10 ? 0 : FX10_DEF; saveFx10(r); this.syncMenu(); });
     for (const row of FX10_ROWS) {
       $(`#fx10-${row.bit}`, sheet).addEventListener('click', () => { const r = eng(); if (!r) return; r.fx10 ^= row.bit; saveFx10(r); this.syncMenu(); });
       if (row.idx !== undefined) $(`#fx10s-${row.bit}`, sheet).addEventListener('input', (e) => { const r = eng(); if (!r) return; r.s10[row.idx!] = Number((e.target as HTMLInputElement).value) / 100; saveFx10(r); this.syncMenu(); });
@@ -790,15 +811,19 @@ class App {
       const r = kind === 'engine' ? (this.renderer as EngineRenderer) : null;
       const can = !!r && r.fx10Can;
       const all = $('#fx10-all') as HTMLButtonElement; all.setAttribute('aria-checked', String(can && r!.fx10 !== 0)); all.disabled = !can;
+      const lean = !!r && r.lean10;
+      document.body.classList.toggle('lean', lean); // v10.10: bars without live blur (the blur reread the picture behind them on every frame)
+      document.querySelectorAll<HTMLButtonElement>('#pace10 [data-p]').forEach((b) => { b.setAttribute('aria-pressed', String(b.dataset.p === this.quality.pace)); b.disabled = !lean; });
       $('#fx10-note').textContent = r && !can ? 'v10 parts need Studio lighting (under v8 rendering) switched on.' : '';
       for (const row of FX10_ROWS) {
         const on = can && (r!.fx10 & row.bit) !== 0;
         const sw = $(`#fx10-${row.bit}`) as HTMLButtonElement; sw.setAttribute('aria-checked', String(on)); sw.disabled = !can;
         if (row.bit === FX10.p3 && r && !r.p3Can) { sw.setAttribute('aria-checked', 'false'); sw.disabled = true; ($(`#fx10s-${row.bit}`) as HTMLInputElement).disabled = true; $(`#fx10v-${row.bit}`).textContent = 'needs a wide-colour screen'; continue; }
+        if (row.bit & FX10_RAYS && r && this.quality.mode !== 'auto' && this.quality.level < 2 && on) { if (row.idx !== undefined) $(`#fx10v-${row.bit}`).textContent = 'High and Ultra only'; continue; }
         if (row.idx === undefined) continue;
         const sl = $(`#fx10s-${row.bit}`) as HTMLInputElement, pct = r ? Math.round(r.s10[row.idx] * 100) : row.def ?? 100;
         sl.value = String(pct); sl.disabled = !on;
-        $(`#fx10v-${row.bit}`).textContent = on ? `${pct}%` : 'off';
+        $(`#fx10v-${row.bit}`).textContent = on ? `${pct}%` : row.note ? `off, ${row.note}` : 'off';
       }
     }
     ($('#bench-btn') as HTMLButtonElement).disabled = kind !== 'engine';
@@ -1069,7 +1094,16 @@ class App {
     return encodeSave(makeSave(getExperiment(e.experimentId).name, e.experimentId, e.seed, e.world, e.base, e.log));
   }
 
+  private autoSaved = '';
+  /** v10.10: remember where Auto settled in each scene (this build only: another build costs differently). */
+  private saveAuto10(): void {
+    if (this.bench) return;
+    const t = JSON.stringify({ v: __APP_VERSION__, m: Object.fromEntries([...this.quality.mem10].map(([k, x]) => [k, x.step])) });
+    if (t !== this.autoSaved && this.quality.mem10.size) { this.autoSaved = t; writePref(PREF_AUTO10, t); }
+  }
+
   async autosave(): Promise<void> {
+    this.saveAuto10();
     if (!this.dirty || this.replay || this.bench) return;
     this.dirty = false;
     try {
@@ -1319,13 +1353,31 @@ class App {
   }
 
   // ---------- loop ----------
+  /** v10.10: installed on an iPhone, iOS can report a page shorter than the screen by exactly the status bar, which leaves an empty
+   *  strip under the page (owner's screenshots, Dec 26). There the page is made as tall as the screen. Returns the pixels added. */
+  private fixInstalledHeight(): number {
+    const st = document.documentElement.style;
+    const installed = (navigator as unknown as { standalone?: boolean }).standalone === true || (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches);
+    const sat = $('#sat-probe').getBoundingClientRect().height;
+    const portrait = window.innerHeight > window.innerWidth, short = (portrait ? Math.max(screen.width, screen.height) : 0) - window.innerHeight;
+    const add = installed && portrait && sat > 0 && Math.abs(short - sat) <= 2 ? short : 0;
+    if (add) st.setProperty('--add-h', `${add}px`); else st.removeProperty('--add-h');
+    return add;
+  }
+
   onResize(): void {
     const vv = window.visualViewport;
     const w = Math.round(vv?.width ?? window.innerWidth);
-    const hh = Math.round(vv?.height ?? window.innerHeight);
+    const hh = Math.round(vv?.height ?? window.innerHeight) + this.fixInstalledHeight();
     const top = $('.hud-top').getBoundingClientRect().bottom - 4;
     const dock = $('#dock').getBoundingClientRect();
     const dpr = Math.min(window.devicePixelRatio || 1, 3);
+    if (this.renderer.kind === 'engine') {
+      const er = this.renderer as EngineRenderer, a = $('#mats').getBoundingClientRect(), b = $('.transport').getBoundingClientRect();
+      // only where the bars span the screen (on a tablet they are a column in the middle, and the land shows beside them)
+      const on = !this.immersive && dock.top >= hh / 2 && a.width > w * 0.9;
+      er.dockTop = on ? a.top : 0; er.dockEnd = on ? b.bottom : 0;
+    }
     if (this.immersive) {
       this.renderer.resize(w, hh, dpr, 0, 0);
     } else if (dock.top < hh / 2) {
@@ -1337,7 +1389,16 @@ class App {
     }
   }
 
+  private qKey = '';
+  private qTick = 0;
   frame = (now: number): void => {
+    // v10.10 even 30: every second display refresh is let pass, so frames come at one steady interval
+    if (this.quality.capped && this.last && now - this.last < 26) { requestAnimationFrame(this.frame); return; }
+    {
+      const e = this.engine, key = e.experimentId;
+      if (key !== this.qKey || e.world.tick < this.qTick) { this.qKey = key; this.quality.newScene(key, now); }
+      this.qTick = e.world.tick;
+    }
     const dt = this.last ? Math.min(now - this.last, 250) : TICK_MS;
     this.last = now;
     if (this.drawnInputTs) {
@@ -1392,7 +1453,7 @@ class App {
     this.fps = this.fps * 0.95 + (1000 / Math.max(dt, 1)) * 0.05;
     if ((this.engine.world.tick & 15) === 0 || !this.playing) {
       $('#st-a').textContent = `tick ${this.engine.world.tick}`;
-      $('#st-b').textContent = this.renderer.kind !== 'classic' ? `${this.fps.toFixed(0)} fps · ${this.quality.current.name}${this.quality.scale < 1 ? ` ${Math.round(this.quality.scale * 100)}%` : ''}` : `${this.fps.toFixed(0)} fps`;
+      $('#st-b').textContent = this.renderer.kind !== 'classic' ? `${this.fps.toFixed(0)} fps · ${this.quality.current.name}${this.quality.steady && this.quality.mode === 'auto' ? ` ${Math.round(this.quality.scale * 100)}%` : this.quality.scale < 1 ? ` ${Math.round(this.quality.scale * 100)}%` : ''}` : `${this.fps.toFixed(0)} fps`;
     }
     requestAnimationFrame(this.frame);
   };
@@ -1420,10 +1481,13 @@ class App {
     if (opts.env9) opts = { ...opts, effects: true };
     if (this.bench || this.renderer.kind !== 'engine' || this.replay) return '';
     const settle = opts.settle ?? 1500, measure = opts.measure ?? 6000;
+    if (opts.v10 && !opts.scenes) opts.scenes = ['crystal-garden', 'healing-bridge', 'replicator-soup']; // v10.10: three scenes, about six minutes
     const scenes = EXPERIMENTS.filter((e) => !opts.scenes || opts.scenes.includes(e.id));
     await this.autosave();
     this.closeSheets();
     const r = this.renderer as EngineRenderer;
+    this.quality.noCap = true;
+    const mem10 = new Map(this.quality.mem10);
     const saved = { engine: this.engine, playing: this.playing, speedIdx: this.speedIdx, mode: this.quality.mode, v7: r.v7, fx8: r.fx8, mesh: r.forceDensity, ebrArmed: r.ebrArmed, fx9: r.fx9, fx10: r.fx10, vista: r.view.vista };
     r.view.vista = 0; // v9.3: benchmarks keep v8's view so the columns stay comparable
     r.fx10 = 0; // v10: likewise, its own columns only
@@ -1432,7 +1496,7 @@ class App {
     // v8: the effects as set in the menu (all four if every one is off, so the comparison still means something)
     const fx8On = r.fx8 || FX8_ALL;
     const fx9On = saved.fx9 || FX9_MASK;
-    const fx10On = saved.fx10 || FX10_ALL;
+    const fx10On = saved.fx10 || FX10_DEF;
     const bench: { rec: number[] | null; work: number[] | null; stop: boolean } = (this.bench = { rec: null, work: null, stop: false });
     const ov = $('#bench-ov');
     ov.classList.add('on');
@@ -1447,14 +1511,14 @@ class App {
     // v8.2.3 "Profile v8 frame": on iOS a 1x1 readPixels does not wait for the GPU, so a per-phase timing measures only
     // CPU submission. Instead, take one part of the frame away at a time and read the frame interval: what it saves is
     // that part's real cost (all eight effects, fixed High, adaptive held off, each run twice, mirrored)
-    const RUNS: { label: string; v7: boolean; fx: number; fx9?: number; fx10?: number; auto: boolean; scale?: number; skip?: string[]; mesh?: 'fine' | 'light'; dbg?: number; live?: boolean; paused?: boolean }[] = opts.v10
+    const RUNS: { label: string; v7: boolean; fx: number; fx9?: number; fx10?: number; auto: boolean; scale?: number; skip?: string[]; mesh?: 'fine' | 'light'; dbg?: number; live?: boolean; paused?: boolean; old?: boolean }[] = opts.v10
       ? [
-          // v10.9: v9 against v10, v10 without the parts Auto gives up first (their cost), and Auto as in normal use
+          // v10.10: v9, v10 as it now draws and v10.9's way of drawing at fixed High (cost), then v10.9's Auto against the steady one
           { label: 'v9 High', v7: true, fx: fx8On, fx9: fx9On, auto: false },
-          { label: 'v10 High', v7: true, fx: fx8On, fx9: fx9On, fx10: fx10On, auto: false },
-          { label: 'v10 no rays', v7: true, fx: fx8On, fx9: fx9On, fx10: fx10On & ~FX10_SHED, auto: false },
-          { label: 'v9 Auto', v7: true, fx: fx8On, fx9: fx9On, auto: true, live: true },
-          { label: 'v10 Auto', v7: true, fx: fx8On, fx9: fx9On, fx10: fx10On, auto: true, live: true },
+          { label: 'v10 High', v7: true, fx: fx8On, fx9: fx9On, fx10: fx10On & ~FX10_RAYS, auto: false },
+          { label: 'old v10 High', v7: true, fx: fx8On, fx9: fx9On, fx10: FX10_ALL, auto: false, old: true },
+          { label: 'old v10 Auto', v7: true, fx: fx8On, fx9: fx9On, fx10: FX10_ALL, auto: true, live: true, old: true },
+          { label: 'v10 Auto', v7: true, fx: fx8On, fx9: fx9On, fx10: fx10On & ~FX10_RAYS, auto: true, live: true },
         ]
       : opts.env9
       ? [
@@ -1511,7 +1575,7 @@ class App {
           { label: 'v8 High', v7: true, fx: fx8On, auto: false },
           { label: 'v8 Auto', v7: true, fx: fx8On, auto: true },
         ];
-    type Row = { id: string; name: string; fps: number[]; p95: number[]; work: number[]; settled: string; reps: { fps: number; p95: number; work: number }[][]; phases: Record<string, number>[]; settledBy?: Record<string, string>; stepsBy?: Record<string, number[]>; settleBy?: Record<string, string[]> };
+    type Row = { id: string; name: string; fps: number[]; p95: number[]; work: number[]; settled: string; reps: { fps: number; p95: number; work: number; un: number }[][]; phases: Record<string, number>[]; settledBy?: Record<string, string>; stepsBy?: Record<string, number[]>; settleBy?: Record<string, string[]> };
     const rows: Row[] = [];
     // v8.2 effects benchmark: hold v7's busy-frame resolution drop (EBR) and v8's shedding off, so every run draws the
     // configuration it names; run each configuration twice in a mirrored order (A..E, E..A) so steady warming cancels
@@ -1543,6 +1607,8 @@ class App {
           r.fx8 = run.fx;
           r.fx9 = run.fx9 ?? 0;
           r.fx10 = run.fx10 ?? 0;
+          if (run.old) r.off7.add('lean10'); else r.off7.delete('lean10');
+          this.quality.mem10.clear();
           this.engine = new Engine(ex.id, 1);
           for (let i = 0; i < 300; i++) this.engine.tick();
           r.snap();
@@ -1593,7 +1659,9 @@ class App {
           row.fps[ri] = rec.length ? (rec.length * 1000) / sum : 0;
           row.p95[ri] = sorted[Math.floor(sorted.length * 0.95)] ?? 0;
           row.work[ri] = work.length ? work.reduce((a, b) => a + b, 0) / work.length : 0;
-          row.reps[ri].push({ fps: row.fps[ri], p95: row.p95[ri], work: row.work[ri] });
+          // v10.10 pacing: the share of frames whose interval is not the run's usual one (more than 5 ms off its median)
+          const md = sorted[sorted.length >> 1] ?? 0;
+          row.reps[ri].push({ fps: row.fps[ri], p95: row.p95[ri], work: row.work[ri], un: rec.length ? rec.filter((x) => Math.abs(x - md) > 5).length / rec.length : 0 });
           this.quality.forceScale = undefined;
           if (run.auto) {
             row.settled = `${ENGINE_LEVELS[this.quality.level].name}${this.quality.scale < 1 ? ` ${Math.round(this.quality.scale * 100)}%` : ''}`;
@@ -1603,12 +1671,14 @@ class App {
             st.push(n);
             const tm = ((row.settleBy ??= {})[run.label] ??= []);
             tm.push(capped ? 'not settled in 20 s' : `${(settledMs / 1000).toFixed(1)} s`);
-            (row.settledBy ??= {})[run.label] = `${row.settled}, settled after ${tm.join(' / ')} (steps while measuring ${st.join('+')})`;
+            (row.settledBy ??= {})[run.label] = `${row.settled}, settled after ${tm.join(' / ')} (steps while measuring ${st.join('+')}, a minute ${Math.round((st.reduce((a, b) => a + b, 0) / st.length) * 60000 / measure)})`;
           }
         }
       }
     } finally {
       this.engine = saved.engine;
+      r.off7.delete('lean10');
+      this.quality.noCap = false; this.quality.mem10.clear(); for (const [k10, v10] of mem10) this.quality.mem10.set(k10, v10);
       r.v7 = saved.v7;
       r.fx8 = saved.fx8;
       r.fx9 = saved.fx9; r.fx10 = saved.fx10; r.view.vista = saved.vista;
@@ -1640,7 +1710,7 @@ class App {
     const done = rows.filter((x) => RUNS.every((_, i) => x.fps[i] !== undefined));
     if (opts.profile) {
       lines[0] = lines[0].replace(' benchmark ', ' frame profile ');
-      const mean = (a: { fps: number; p95: number; work: number }[], k: 'fps' | 'p95' | 'work') => (a.length ? a.reduce((t, v) => t + v[k], 0) / a.length : -1);
+      const mean = (a: { fps: number; p95: number; work: number; un: number }[], k: 'fps' | 'p95' | 'work' | 'un') => (a.length ? a.reduce((t, v) => t + v[k], 0) / a.length : -1);
       const spread = (a: { fps: number }[]) => (a.length > 1 ? Math.abs(a[0].fps - a[a.length - 1].fps) / 2 : 0);
       for (const x of rows) RUNS.forEach((_, i) => { if (x.reps[i].length) { x.fps[i] = mean(x.reps[i], 'fps'); x.p95[i] = mean(x.reps[i], 'p95'); x.work[i] = mean(x.reps[i], 'work'); } });
       lines.push('All eight effects, fixed High, busy-frame resolution drop and effect shedding held off; one uncounted warm-up per scene, then each run twice (mirrored).');
@@ -1665,16 +1735,16 @@ class App {
       lines[0] = lines[0].replace(' benchmark ', opts.v10 ? ' v10 rendering benchmark ' : opts.env9 ? ' v9 environment benchmark ' : ' v8 effects benchmark ');
       if (opts.env9) lines.push(`v9 environment ${fx9On} (sky ${Math.round(r.s9[0] * 100)}%, terrain ${Math.round(r.s9[1] * 100)}%, ${SKY_LOOKS[r.skyLook]?.name ?? ''}, ${LANDSCAPES[r.landscape]?.name ?? ''}, vegetation ${fx9On & FX9.veg ? Math.round(r.s9[4] * 100) + '%' : 'off'})`);
       // mean of the repeats; the spread (half the difference) shows how far one run can be trusted
-      const mean = (a: { fps: number; p95: number; work: number }[], k: 'fps' | 'p95' | 'work') => (a.length ? a.reduce((t, v) => t + v[k], 0) / a.length : -1);
+      const mean = (a: { fps: number; p95: number; work: number; un: number }[], k: 'fps' | 'p95' | 'work' | 'un') => (a.length ? a.reduce((t, v) => t + v[k], 0) / a.length : -1);
       const spread = (a: { fps: number }[]) => (a.length > 1 ? Math.abs(a[0].fps - a[a.length - 1].fps) / 2 : 0);
       for (const x of rows) RUNS.forEach((_, i) => { if (x.reps[i].length) { x.fps[i] = mean(x.reps[i], 'fps'); x.p95[i] = mean(x.reps[i], 'p95'); x.work[i] = mean(x.reps[i], 'work'); } });
-      if (opts.v10) lines.push(`v10 parts ${fx10On} (${FX10_ROWS.filter((x) => fx10On & x.bit).map((x) => x.name + (x.idx === undefined ? '' : ` ${Math.round(r.s10[x.idx] * 100)}%`)).join(', ')})${r.p3Can ? '' : '; wide colour not available on this screen'}`, 'High columns: fixed High, busy-frame resolution drop and shedding held off (cost); v10 no rays = without reflections of matter, crystal refraction, light in the air and steady reflections. Auto columns: as in normal use, measured once Auto has held one level for 3 s (at most 20 s). One uncounted warm-up per scene, then each run twice (A..E then E..A).');
+      if (opts.v10) lines.push(`v10 parts ${fx10On} (${FX10_ROWS.filter((x) => fx10On & x.bit).map((x) => x.name + (x.idx === undefined ? '' : ` ${Math.round(r.s10[x.idx] * 100)}%`)).join(', ')})${r.p3Can ? '' : '; wide colour not available on this screen'}`, 'High columns: fixed High (cost). old = v10.9.0-exp.3 with every part on. Auto columns: as in normal use, measured once Auto has held one step for 3 s (at most 20 s). One uncounted warm-up per scene, then each run twice (A..E then E..A).');
       else if (opts.env9) lines.push('High columns: fixed High, busy-frame resolution drop and shedding held off (cost); v9 no terrain = sky only. Auto columns: as in normal use, measured once Auto has held one level for 3 s (at most 20 s). One uncounted warm-up per scene, then each run twice (A..E then E..A).');
       else lines.push(`High columns: fixed High, busy-frame resolution drop and effect shedding held off (cost). Auto columns: as in normal use (auto quality, resolution drop and shedding armed), measured once Auto has held one level for 3 s (at most 20 s). v8 flat plate is test-only shading. One uncounted warm-up per scene, then each run twice (A..E then E..A). v7 columns draw exactly the v7 frame.`);
-      lines.push('Per cell: fps ± half the difference of the two runs (p95 frame ms, CPU ms per frame):');
+      lines.push(`Per cell: fps ± half the difference of the two runs (p95 frame ms, CPU ms per frame${opts.v10 ? ', share of frames off the usual interval' : ''}):`);
       lines.push(`Scene               ${RUNS.map((x) => x.label.padEnd(21)).join('| ')}`);
       const c1 = (v: number) => (v > 0 ? v.toFixed(1) : 'n/a');
-      for (const x of rows) lines.push(`${x.name.padEnd(19)} ${RUNS.map((_, i) => (x.reps[i].length ? `${c1(x.fps[i])}±${spread(x.reps[i]).toFixed(1)} (${Math.round(x.p95[i])}, ${c1(x.work[i])})` : 'n/a').padEnd(21)).join('| ')}`);
+      for (const x of rows) lines.push(`${x.name.padEnd(19)} ${RUNS.map((_, i) => (x.reps[i].length ? `${c1(x.fps[i])}±${spread(x.reps[i]).toFixed(1)} (${Math.round(x.p95[i])}, ${c1(x.work[i])}${opts.v10 ? `, ${Math.round(mean(x.reps[i], 'un') * 100)}%` : ''})` : 'n/a').padEnd(21)).join('| ')}`);
       if (done.length) {
         const avg = (i: number) => done.reduce((a, x) => a + x.fps[i], 0) / done.length;
         lines.push(`Average fps: ${RUNS.map((x, i) => `${x.label} ${avg(i).toFixed(1)}`).join(', ')}`);

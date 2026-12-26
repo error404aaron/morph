@@ -12,6 +12,7 @@ export const FX10 = {
   vol: 64, // 10.5 volumetric light (quarter-size air pass)
   edge: 128, // 10.7 edge anti-aliasing (composite)
   p3: 256, // 10.8 Display P3 (composite)
+  lean: 512, // 10.10 the same picture drawn cheaper (set by the renderer with any other part, never by the user)
 } as const;
 /** parts that live in the composite (and, for the air, a small pass of its own), so switching them never rebuilds the scene's shaders */
 export const FX10_POST = FX10.edge | FX10.p3 | FX10.vol;
@@ -23,6 +24,9 @@ export const FX10_HIST = FX10.ssr | FX10.refr | FX10.taa;
 export const SHED10: readonly (readonly number[])[] = [[2, 3], [4, 5]];
 export const FX10_SHED = FX10.ssr | FX10.refr | FX10.taa | FX10.vol;
 
+/** v10.10: parts that march or reread the last frame at every pixel. They cost far more than they show on a phone, so they are
+ *  off (not compiled) until chosen, and never drawn at Low and Medium. */
+export const FX10_RAYS = FX10.ssr | FX10.refr | FX10.taa;
 /** strengths, in the order the shaders read them: u_fx10a = (micro, ao, reflections, refraction), u_fx10b = (temporal, air, edge, wide colour) */
 export const S10 = { micro: 0, ao: 1, ssr: 2, refr: 3, taa: 4, vol: 5, edge: 6, p3: 7 } as const;
 export const S10_DEF = [1, 1, 1, 1, 1, 1, 1, 1];
@@ -132,12 +136,50 @@ export const REL10 = 9;
 export const FX10_ROWS: { bit: number; name: string; rel: number; note?: string; idx?: number; max?: number; def?: number }[] = [
   { bit: FX10.pbr, rel: 1, name: 'Physical materials', note: 'measured metals, light from the sky and land' },
   { bit: FX10.micro, rel: 2, name: 'Fine shadows', idx: S10.micro },
-  { bit: FX10.ssr, rel: 3, name: 'Reflections of matter', idx: S10.ssr },
+  { bit: FX10.ssr, rel: 3, name: 'Reflections of matter', note: 'costly', idx: S10.ssr },
   { bit: FX10.ao, rel: 4, name: 'Ambient occlusion', idx: S10.ao },
   { bit: FX10.vol, rel: 5, name: 'Light in the air', idx: S10.vol, max: 200 },
-  { bit: FX10.refr, rel: 6, name: 'Crystal refraction', idx: S10.refr },
-  { bit: FX10.taa, rel: 7, name: 'Steady reflections', note: 'while the view moves' },
+  { bit: FX10.refr, rel: 6, name: 'Crystal refraction', note: 'costly', idx: S10.refr },
+  { bit: FX10.taa, rel: 7, name: 'Steady reflections', note: 'costly, with the two above' },
   { bit: FX10.edge, rel: 7, name: 'Smooth edges' },
   { bit: FX10.p3, rel: 8, name: 'Wide colour', idx: S10.p3 },
 ].filter((r) => r.rel <= REL10);
 export const FX10_ALL = FX10_ROWS.reduce((a, r) => a | r.bit, 0);
+/** what is on until the user chooses */
+export const FX10_DEF = FX10_ALL & ~FX10_RAYS;
+
+/** v10.10: the bare plate is flat, so its lighting changes slowly across it. The vertex shader works it out once per cell (the
+ *  same terms as pbr10: key light, mirrored studio, ambient) and the pixels only apply shadow, occlusion and the brushed grain. */
+export const PLATE10_VS = `
+uniform vec3 u_eye;
+uniform vec3 u_lightDir;
+uniform vec3 u_lightCol;
+uniform vec4 u_plate;
+uniform samplerCube u_env8;
+uniform vec3 u_sh10[9];
+out vec3 v_pD; out vec3 v_pS; out vec3 v_pA;
+vec2 dfgAB(float rough, float NoV) {
+  vec4 r = rough * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);
+  float a004 = min(r.x * r.x, exp2(-9.28 * NoV)) * r.x + r.y;
+  return vec2(-1.04, 1.04) * a004 + r.zw;
+}
+void plate10(vec2 g) {
+  vec3 V = normalize(u_eye - vec3(g.x, -g.y, 0.0)), L = u_lightDir, H = normalize(L + V);
+  float rough = u_plate.z, metal = u_plate.y, a = rough * rough, a2 = a * a, alb = u_plate.x;
+  float NoV = max(V.z, 1e-3), NoL = max(L.z, 0.0), NoH = max(H.z, 0.0), VoH = max(dot(V, H), 0.0);
+  float F0 = mix(0.04, alb, metal), tint = mix(1.0, 0.72, metal);
+  vec2 ab = dfgAB(rough, NoV);
+  float ess = F0 * ab.x + ab.y, gz = 1.0 - NoV; gz *= gz; gz *= gz;
+  ess *= 1.0 - (1.0 - tint) * 0.7 * gz;
+  float comp = 1.0 + F0 * (1.0 / max(ab.x + ab.y, 0.2) - 1.0);
+  float d = NoH * NoH * (a2 - 1.0) + 1.0, D = a2 / (3.14159265 * d * d);
+  float vis = 0.5 / max(NoL * sqrt(NoV * NoV * (1.0 - a2) + a2) + NoV * sqrt(NoL * NoL * (1.0 - a2) + a2), 1e-4);
+  float m1 = 1.0 - VoH, m5 = m1 * m1 * m1 * m1 * m1, fb = F0 + (1.0 - F0) * 0.462664;
+  float F = clamp(F0 + (1.0 - F0) * m5 - fb * (1.0 - tint) * 17.6513 * VoH * m5 * m1, 0.0, 1.0);
+  float kd = (1.0 - ess * comp) * (1.0 - metal);
+  v_pD = (kd * alb / 3.14159265 + D * vis * F * comp * 0.5) * u_lightCol * 3.2 * NoL;
+  vec4 e = textureLod(u_env8, vec3(-V.x, -V.y, V.z), sqrt(clamp(rough, 0.0, 1.0)) * 5.0);
+  v_pS = e.rgb * (e.a * 8.0) * ess * comp;
+  v_pA = max(u_sh10[0] + u_sh10[2] + 2.0 * u_sh10[6], vec3(0.0)) * alb * kd;
+}
+`;

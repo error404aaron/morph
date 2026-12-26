@@ -179,3 +179,13 @@ void main() {
   if (v_fade < h1(v_seed * 3.7 + floor(gl_FragCoord.x) * 0.13 + floor(gl_FragCoord.y) * 0.71)) discard;
   o = vec4(mix(v_col, v_tip, ty), 1.0);
 }`;
+
+/** v10.10: the same plants with their random numbers found by multiplying instead of by sines of large numbers (four sines per
+ *  blade, up to forty per pixel: the pattern that was slow on the owner's phone in v8, finding 42). Blades differ, plants don't. */
+export const VEG10_FS = VEG9_FS
+  .replace('float h1(float n) { return fract(sin(n * 12.9898) * 43758.5453); }', `float h1(float n) { n = fract(n * 0.1031); n *= n + 33.33; n *= n + n; return fract(n); }
+vec4 h4(float n) { vec4 p = fract(vec4(n) * vec4(0.1031, 0.1030, 0.0973, 0.1099)); p += dot(p, p.wzxy + 33.33); return fract((p.xxyz + p.yzzw) * p.zywx); }
+float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }`)
+  .replace('float hgt = 0.55 + 0.45 * h1(s);', 'vec4 r = h4(s); float hgt = 0.55 + 0.45 * r.x;')
+  .replace('h1(s + 1.0)', 'r.y').replace('h1(s + 2.0)', 'r.z').replace('h1(s + 3.0)', 'r.w')
+  .replaceAll('h1(v_seed * 3.7 + floor(gl_FragCoord.x) * 0.13 + floor(gl_FragCoord.y) * 0.71)', 'ign(gl_FragCoord.xy)');

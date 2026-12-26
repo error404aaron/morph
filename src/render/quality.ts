@@ -44,7 +44,93 @@ const SKIP_TOP8 = [false, true, false, false];
 // owner's phone far less than half the time (device, Dec 23), so work per pixel goes before the number of pixels.
 export const SHED_STEPS = 2;
 
+/**
+ * v10.10 steady Auto (owner, Dec 26: "Auto switches constantly between quality. It can be jarring"). Auto changes one thing
+ * only, the number of pixels, in small steps that the renderer glides between; every step keeps every material, light and
+ * piece of scenery. It settles in the first seconds of a scene, then moves down only after a long clear miss and up at most
+ * a few times, and never back to a step that failed in this scene. The aim is 60 (owner, Dec 26 21:08: "No, keep 60"); an even
+ * 30 is there only as a choice in the menu, for every quality level.
+ */
+export const STEPS10 = [1, 0.9, 0.8, 0.7, 0.6, 0.5];
+export type Pace10 = '60' | '30';
+const START10 = 2; // a scene never seen before opens at 80%, so the first change is more often up than down
+const SETTLING10_MS = 8000;
+const CLIMB10_MS = 15000; // this long without a miss before one step up; doubled after every climb
+
 export class QualityController {
+  /** v10.10: set each frame by the renderer while v10 parts are on. Off = the ladder of v7 to v10.9. */
+  steady = false;
+  pace: Pace10 = '60';
+  /** benchmark columns that measure cost: never hold frames back */
+  noCap = false;
+  step10 = START10;
+  /** rays the user switched on, given up for the rest of the scene before any resolution (set by the renderer) */
+  rays10 = false;
+  private scene10 = '';
+  private sceneAt = 0;
+  private bad10 = 0;
+  private goodMs10 = 0;
+  private climbAt10 = -1e9;
+  private climbWait10 = CLIMB10_MS;
+  private climbs10 = 0;
+  private failed10 = new Set<number>();
+  readonly mem10 = new Map<string, { step: number }>();
+  /** Frames are held to an even 30 per second. */
+  get capped(): boolean { return this.steady && !this.noCap && this.pace === '30'; }
+  /** A scene was loaded (or the mode changed): settle again, starting where this scene settled last time. */
+  newScene(id: string, now: number): void {
+    if (id) this.scene10 = id;
+    this.sceneAt = now; this.bad10 = 0; this.goodMs10 = 0; this.climbAt10 = -1e9; this.climbWait10 = CLIMB10_MS; this.climbs10 = 0;
+    this.failed10.clear(); this.buf = []; this.bufMs = 0; this.held = 0;
+    if (this.steady) this.shed = 0;
+    this.settleUntil = now + 900;
+    const m = this.mem10.get(this.memKey10());
+    if (m) this.step10 = Math.min(STEPS10.length - 1, Math.max(0, m.step));
+  }
+  private memKey10(): string { return `${this.scene10}|${this.mode}|${this.pace}`; }
+  setPace(p: Pace10, now: number): void { this.pace = p; this.newScene('', now); }
+  private steadyStep(now: number): boolean {
+    const n = this.buf.length;
+    if (n < 45 && !(this.bufMs >= 1200 && n >= 8)) return false;
+    const T = this.capped ? 100 / 3 : 50 / 3;
+    let miss = 0, sum = 0;
+    for (const v of this.buf) { if (v > T * 1.3) miss++; sum += v; }
+    const mean = sum / n, ms = this.bufMs, auto = this.mode === 'auto';
+    this.buf = []; this.bufMs = 0;
+    const settling = now - this.sceneAt < SETTLING10_MS;
+    if (miss / n <= 0.1) {
+      this.bad10 = 0; this.goodMs10 += ms; this.held++;
+      if (auto && this.step10 > 0 && this.goodMs10 >= this.climbWait10 && !this.failed10.has(this.step10 - 1)) {
+        this.climbAt10 = now; this.climbWait10 *= 2; this.climbs10++; this.goodMs10 = 0;
+        return this.move10(this.step10 - 1, now, mean);
+      }
+      this.mem10.set(this.memKey10(), { step: this.step10 });
+      return false;
+    }
+    this.goodMs10 = 0; this.bad10++;
+    const tried = now - this.climbAt10 < 6000; // a step up that did not hold is taken back at once, and not tried again
+    if (this.bad10 < (settling || tried ? 1 : 4)) return false;
+    this.bad10 = 0;
+    if (auto && this.rays10 && this.shed === 0) { this.shed = 1; return this.move10(this.step10, now, mean); }
+    const floor = STEPS10.length - 1;
+    if (!auto || this.step10 >= floor) { this.held++; return false; } // nothing left to give: stay
+    this.failed10.add(this.step10);
+    let to = this.step10 + 1;
+    if (settling && !tried) {
+      // the size of the miss says how far: go there in one move instead of walking down in view
+      const want = STEPS10[this.step10] * Math.sqrt(T / mean);
+      while (to < floor && to < this.step10 + 3 && STEPS10[to] > want) to++;
+    }
+    for (let k = this.step10; k < to; k++) this.failed10.add(k);
+    return this.move10(to, now, mean);
+  }
+  private move10(to: number, now: number, mean: number): boolean {
+    this.changes.push({ at: Math.round(now), from: this.level, to: this.level, p90: Math.round(mean * 10) / 10, scale: STEPS10[to], shed: this.shed });
+    if (this.changes.length > 20) this.changes.shift();
+    this.changeCount++; this.held = 0; this.step10 = to; this.settleUntil = now + 700;
+    this.mem10.set(this.memKey10(), { step: to });
+    return true;
+  }
   level: number;
   mode: QualityMode = 'auto';
   changes: { at: number; from: number; to: number; p90: number; scale?: number; thermal?: boolean; shed?: number }[] = [];
@@ -87,10 +173,12 @@ export class QualityController {
     this.held = 0;
     if (m !== 'auto') this.level = m;
     else this.level = Math.min(this.level, AUTO_START);
+    this.newScene('', now);
   }
 
   /** Render-resolution factor for the current level (1 unless fine mode stepped it down). */
   get scale(): number {
+    if (this.steady) return this.forceScale ?? (this.mode === 'auto' ? STEPS10[this.step10] : 1);
     return this.fine ? (this.forceScale ?? SCALES[this.scaleIdx]) : 1;
   }
   /** v8.2: benchmark-only render-resolution factor for one run (undefined in normal use). */
@@ -98,6 +186,13 @@ export class QualityController {
 
   /** Feed one frame interval. Returns true when the level changed. */
   sample(dt: number, now: number): boolean {
+    if (this.steady) {
+      if (this.mode === 'auto') this.level = AUTO_START; // Auto draws High's picture at every step
+      if (dt > 400) { this.buf = []; this.bufMs = 0; return false; }
+      if (now < this.settleUntil) return false;
+      this.buf.push(dt); this.bufMs += dt;
+      return this.steadyStep(now);
+    }
     if (this.mode !== 'auto') return false;
     if (dt > 1000) {
       // tab switch or the first frame after a pause: not representative

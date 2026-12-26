@@ -52,11 +52,15 @@ for (const exp of spec.exps) {
         for (const [k, v] of Object.entries(L.set ?? {})) { if (Array.isArray(v) && r[k]?.set) r[k].set(v); else r[k] = v; }
         // L.auto = [level, scale index, shed steps, busy-frame drop on]: a step of Auto's ladder as the phone draws it
         const Q = window.__morph.quality, keep = [Q.mode, Q.level, Q.scaleIdx, Q.shed];
+        // L.step10 = n: step n of v10.10's steady Auto (v10-shot sets syncBuild, so the scale is taken at once)
+        const keep10 = [Q.mode, Q.level, Q.step10]; if (L.step10 !== undefined) { Q.mode = 'auto'; Q.level = 2; }
         if (L.auto) { Q.mode = 'auto'; Q.fine = true; Q.v8 = true; Q.v10 = true; Q.level = L.auto[0]; Q.scaleIdx = L.auto[1]; Q.shed = L.auto[2]; r.ebrOn = !!L.auto[3]; if (L.auto[3]) r.off7.delete('ebr'); r.shedF10 = (r.shed10Now ? r.shed10Now() : [0, 1].map((k) => (k < (L.auto[3] ? 2 : L.auto[2]) ? 0 : 1))); }
+        if (L.step10 !== undefined) { Q.steady = r.lean10; Q.step10 = L.step10; r.scale10 = Q.scale; }
         r.time = L.t ?? 0; r.vs.update = () => false; r.dyn6.update = () => {};
         const n = L.frames ?? 1;
         r.invalidate7(); for (let i = 0; i < n; i++) window.__draw(w, 1000, 0);
         const px = r.readFrame();
+        if (L.step10 !== undefined) [Q.mode, Q.level, Q.step10] = keep10;
         if (L.auto) { r.ebrOn = false; r.off7.add('ebr'); r.shedF10 = [1, 1]; [Q.mode, Q.level, Q.scaleIdx, Q.shed] = keep; }
         r.vs.update = window.__upd[0]; r.dyn6.update = window.__upd[1];
         let b = ''; for (let i = 0; i < px.length; i += 0x8000) b += String.fromCharCode.apply(null, px.subarray(i, i + 0x8000));

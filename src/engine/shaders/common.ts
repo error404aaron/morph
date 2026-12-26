@@ -41,7 +41,11 @@ uniform sampler2D u_flow;
 // backward warp: the matter seen at plate position g came from g - u(g)
 // displacement is stored as unorm8 around 128 (98 steps per cell, range +-1.3 cells)
 vec2 wp(vec2 g) { return g - (textureLod(u_phys, g / u_grid, 0.0).xy * 255.0 - 128.0) / 98.0; }
+#ifdef V10_LEAN
+float fhash(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+#else
 float fhash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+#endif
 float fnoise(vec2 p) {
   vec2 i = floor(p), f = fract(p);
   vec2 u = f * f * (3.0 - 2.0 * f);
@@ -89,6 +93,19 @@ float shapeOf(float c) {
 // Returns (height, d/dgx, d/dgy) analytically: the bead creases are finer than the surface cache, so the
 // cache stores the smooth body and the shader adds the bead relief per pixel from this gradient.
 bool g_noGrain = false;
+#ifdef V10_LEAN
+// v10.10: the pebbles come from a baked, repeating table (grain10Table in renderer.ts: dome, slope, radius; 8 texels a pebble, 64
+// pebbles across) in one filtered read. Worked out here they took 18 sines of large numbers per pixel of feed, here and again in
+// the surface cache: the pattern that cost living matter at least 11.8 ms a frame on the owner's phone (v8 finding 42). Its
+// smaller copies also keep small pebbles from turning into noise when there are few pixels.
+uniform sampler2D u_grain10;
+float g_lod10 = 0.6; // set per pixel by the surface shader; this is the surface cache's own
+vec3 grainDetail(vec2 g, float k) {
+  vec4 T = textureLod(u_grain10, (g * 1.27 + vec2(0.0, 0.37)) / 64.0, g_lod10);
+  float amp = k * (0.55 + T.a) * u_iso.z;
+  return vec3(amp * T.r - k * 0.45 * u_iso.z, T.gb * amp);
+}
+#else
 vec3 grainDetail(vec2 g, float k) {
   vec2 pg = g * 1.27 + vec2(0.0, 0.37);
   vec2 ip = floor(pg), fp = fract(pg);
@@ -110,7 +127,11 @@ vec3 grainDetail(vec2 g, float k) {
   vec2 gd = best < 1.0 ? bd / (r2 * r2) / max(dome, 0.18) * 1.27 : vec2(0.0);
   return vec3(amp * dome - k * 0.45 * u_iso.z, gd * amp);
 }
+#endif
 
+#if defined(V10_LEAN) && defined(CELL8) && defined(CACHE_PASS)
+uniform highp sampler2D u_cell8;
+#endif
 float heightF(vec2 g, vec4 F) {
   float c = F.r;
   float d = F.g / max(c, 1e-3) * u_maxDepth;
@@ -166,7 +187,11 @@ float heightF(vec2 g, vec4 F) {
       float bd = 9.0;
       for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
         vec2 o2 = vec2(float(i), float(j));
+#if defined(V10_LEAN) && defined(CELL8) && defined(CACHE_PASS)
+        vec2 pt = o2 + 0.25 + 0.5 * texelFetch(u_cell8, clamp(ivec2(ci + o2) + 16, ivec2(0), textureSize(u_cell8, 0) - 1), 0).rg; // the same numbers, from v8's table
+#else
         vec2 pt = o2 + 0.25 + 0.5 * vec2(fract(sin(dot(ci + o2, vec2(41.3, 289.1))) * 43758.5), fract(sin(dot(ci + o2, vec2(17.7, 93.9))) * 24634.6));
+#endif
         bd = min(bd, dot(cf - pt, cf - pt));
       }
       h += C.r * smoothstep(0.5, 0.0, bd) * 0.45 * smoothstep(0.4, 1.0, s);
@@ -215,11 +240,23 @@ uniform float u_detail;
 uniform int u_shadowSteps;
 
 float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+#ifdef V10_LEAN
+// v10.10: the same noise with its lattice in a small table: one read in place of four hashes (each period shifts sideways, so
+// the repeat is not seen)
+uniform sampler2D u_noise10;
+float vnoise(vec2 p) {
+  vec2 i = floor(p), f = p - i;
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  i.x += 37.0 * floor(i.y / 256.0);
+  return textureLod(u_noise10, (i + u + 0.5) / 256.0, 0.0).r;
+}
+#else
 float vnoise(vec2 p) {
   vec2 i = floor(p), f = fract(p);
   vec2 u = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash12(i), hash12(i + vec2(1, 0)), u.x), mix(hash12(i + vec2(0, 1)), hash12(i + vec2(1, 1)), u.x), u.y);
 }
+#endif
 
 #ifdef V8_ENV
 // v8 studio environment: baked once into a small cube map (one mip per roughness, see ENV8_ANALYTIC and
@@ -613,6 +650,19 @@ void main() {
   mat4 cc = mat4(vec4(0.55, 0.85, 0.65, 0.0), vec4(0.35, 0.75, 0.95, 0.0), vec4(0.55, 0.5, 1.0, 0.0), vec4(1.0, 0.78, 0.45, 0.0));
   o = vec4((cc * cw).rgb * cv * (1.0 - smoothstep(0.3, 0.9, textureLod(u_field, uv, 1.0).r)), 1.0);
 }`;
+
+/** v10.10: as above, but walls send back the grey of steel instead of the gold of feed (both are the "metal" class): what the
+ *  metal nearby is comes from eight cells around. Baked at half the density, a quarter of the texels. */
+export const BOUNCE10_BAKE_FS = BOUNCE8_BAKE_FS.replace('out vec4 o;', 'uniform sampler2D u_attr;\nuniform vec2 u_cells;\nout vec4 o;').replace('  o = vec4((cc * cw)', `  if (cw.a > 0.01) {
+    float st = 0.0, sm = 1e-3;
+    for (int k = 0; k < 8; k++) {
+      float an = (float(k) + 0.3) * 0.785398, R = (k & 1) == 0 ? 3.0 : 6.5;
+      int m = int(texelFetch(u_attr, clamp(ivec2(uv * u_cells + R * vec2(cos(an), sin(an))), ivec2(0), ivec2(u_cells) - 1), 0).r * 255.0 + 0.5);
+      if (m == 1) { st += 1.0; sm += 1.0; } else if (m == 2 || m == 6) sm += 1.0;
+    }
+    cc[3] = mix(cc[3], vec4(0.3, 0.32, 0.35, 0.0), st / sm);
+  }
+  o = vec4((cc * cw)`);
 
 /** v8 cycle 9: the living-matter cell pattern's per-cell jitter, baked once per context with the very expression the
  *  surface shader used per pixel (two large-argument sine hashes per neighbour, 18 per pixel). Texel (x, y) holds

@@ -21,14 +21,14 @@ import { surfaceVS, surfaceFS } from './shaders/surface';
 import { CACHE_VS, cacheFS } from './shaders/cache';
 import { SHELL_VS, SHELL_FS } from './shaders/shell';
 import { NANO_VS, NANO_FS, PART_VS, SPARK_FS, SHARD_FS, QUAD_VS, BG_VS, BG_FS, BRIGHT_FS, BLUR_FS, COMPOSITE_FS } from './shaders/passes';
-import { ENV8_BAKE_FS, BOUNCE8_BAKE_FS, CELL8_BAKE_FS } from './shaders/common';
+import { ENV8_BAKE_FS, BOUNCE8_BAKE_FS, BOUNCE10_BAKE_FS, CELL8_BAKE_FS } from './shaders/common';
 import { WEATHER9_VS, WEATHER9_FS } from './weather9';
-import { VEG9_VS, VEG9_FS, VEG_SETS } from './veg9';
+import { VEG9_VS, VEG9_FS, VEG10_FS, VEG_SETS } from './veg9';
 import { PICK_Z as PICK_Z9 } from './camera3d';
 const FX9_WX = 32 | 64 | 128; // FX9.rain | FX9.snow | FX9.veg: parts drawn by their own programs, never compiled into the scene's
 import { FX9, fx9Defines, skyUniforms, SKY_LOOKS, SKY9_BAKE_FS, TERRAIN9, terrain9BakeFS, LANDSCAPES } from './sky9';
 import { ridgeProfile, RIDGE9_W } from './ridge9';
-import { FX10, FX10_POST, FX10_LIGHT, FX10_HIST, FX10_SHED, SHED10, fx10Defines, S10_DEF, shFromFaces } from './fx10';
+import { FX10_RAYS, FX10, FX10_POST, FX10_LIGHT, FX10_HIST, FX10_SHED, SHED10, fx10Defines, S10_DEF, shFromFaces } from './fx10';
 import { light10FS } from './shaders/light10';
 import { air10FS } from './shaders/air10';
 
@@ -51,6 +51,14 @@ export const ENGINE_LEVELS: EngineLevel[] = [
   { name: 'Ultra', pixelRatio: 0, density: 3, shadowSteps: 11, bloom: true, detail: 1, shards: 1600, sparks: 2000, cache: 5 },
 ];
 
+/** v10.10: the levels while v10 parts are on. Every level draws the same materials, light and scenery (detail 1, bloom, membrane);
+ *  they differ in pixels, in how finely the surface is cached and in shadow steps, so no colour changes between them. */
+export const LEVELS10: EngineLevel[] = [
+  { name: 'Low', pixelRatio: 1.1, density: 1, shadowSteps: 6, bloom: true, detail: 1, shards: 500, sparks: 600, cache: 3 },
+  { name: 'Medium', pixelRatio: 1.5, density: 1, shadowSteps: 7, bloom: true, detail: 1, shards: 700, sparks: 800, cache: 3 },
+  { name: 'High', pixelRatio: 2, density: 2, shadowSteps: 9, bloom: true, detail: 1, shards: 1000, sparks: 1200, cache: 4 },
+  { name: 'Ultra', pixelRatio: 0, density: 3, shadowSteps: 11, bloom: true, detail: 1, shards: 1600, sparks: 2000, cache: 5 },
+];
 /** v8 effects. Each is compiled in only while on, so with none on every shader is the v7 shader exactly. */
 export const FX8 = { env: 1, tone: 2, bloom: 4, plate: 8, coat: 16, fire: 32, haze: 64, agx: 128, gem: 256, mat: 512, bounce: 1024 } as const;
 export function fx8Defines(fx: number): string {
@@ -236,6 +244,8 @@ export class EngineRenderer implements WorldRenderer {
   private cell8Tex: WebGLTexture | null = null;
   private bnc8Fb: WebGLFramebuffer | null = null;
   private bnc8Prog: Program | null = null;
+  private bnc10Prog: Program | null = null;
+  private bncLean = false;
   private bnc8Dirty = true;
   /** test hook: rebake every frame (cost measurements with a frozen frame, where nothing else would trigger it) */
   bake8Always = false;
@@ -255,7 +265,17 @@ export class EngineRenderer implements WorldRenderer {
   /** v10 strengths (S10 order) */
   readonly s10 = new Float32Array(S10_DEF);
   get fx10Can(): boolean { return (this.fx8 & FX8.env) !== 0 && this.hdr && this.v7 && this.style.id === 'materials'; }
-  get fx10On(): number { return this.fx10Can ? this.fx10 & ~(this.p3Can ? 0 : FX10.p3) & ~(this.useCache ? 0 : FX10.vol | FX10_LIGHT | FX10_HIST) : 0; }
+  /** v10.10: steady Auto, levels that keep the look, and the cheaper ways of drawing the same picture. On with any v10 part, so
+   *  "All v10 parts" off is v9 in everything, its Auto included. (off7 'lean10': v10.9's behaviour, for the benchmark) */
+  get lean10(): boolean { return this.fx10 !== 0 && this.fx10Can && !this.off7.has('lean10'); }
+  /** the share of the scene target drawn, gliding toward Auto's step so that no change of sharpness is seen as a jump */
+  scale10 = 1;
+  /** top of the tool bars in CSS pixels (0: none): scenery wholly behind them is drawn in its cheap form */
+  dockTop = 0;
+  /** their lower end (below it the land shows again, as far as the screen's safe area) */
+  dockEnd = 0;
+  get fx10On(): number { const f = this.fx10On0; return f && this.lean10 ? f | FX10.lean : f; }
+  private get fx10On0(): number { return this.fx10Can ? this.fx10 & ~(this.quality.steady && this.quality.mode !== 'auto' && this.quality.level < 2 ? FX10_RAYS : 0) & ~(this.p3Can ? 0 : FX10.p3) & ~(this.useCache ? 0 : FX10.vol | FX10_LIGHT | FX10_HIST) : 0; }
   /** 10.8: the browser can present Display P3 from WebGL and the screen is wide enough to show it (forceP3: tests) */
   forceP3 = false;
   get p3Can(): boolean { return 'drawingBufferColorSpace' in this.gl && (this.forceP3 || (typeof matchMedia === 'function' && matchMedia('(color-gamut: p3)').matches)); }
@@ -311,7 +331,8 @@ export class EngineRenderer implements WorldRenderer {
    *  for all of them on a busy frame of a device that has missed frames), so nothing pops */
   readonly eff10 = new Float32Array(S10_DEF);
   private shedF10 = [1, 1];
-  get shed10(): number { return this.off7.has('shed10') ? 0 : this.ebrOn ? SHED10.length : this.quality.shed; }
+  get shed10(): number { if (this.lean10) return this.quality.shed;
+    return this.off7.has('shed10') ? 0 : this.ebrOn ? SHED10.length : this.quality.shed; }
   private easeShed10(sec: number): void {
     const n = this.shed10;
     for (let k = 0; k < SHED10.length; k++) {
@@ -329,7 +350,7 @@ export class EngineRenderer implements WorldRenderer {
   }
   /** 10.2, 10.4: the cache light target C (shadow, occlusion, open direction), same size as the surface cache; made when a
    *  part that needs it is on, and redrawn on the same tiles as the cache */
-  private light10: { fb: WebGLFramebuffer; c: WebGLTexture; w: number; h: number } | null = null;
+  private light10: { fb: WebGLFramebuffer; c: WebGLTexture; w: number; h: number; per: number } | null = null;
   private light10Valid = false;
   private p3Now = false;
   private light10Prog: Program | null = null;
@@ -337,18 +358,22 @@ export class EngineRenderer implements WorldRenderer {
   light10Share = 0;
   private ensureLight10(): void {
     const c = this.cache;
-    if (!c || (this.light10 && this.light10.w === c.w && this.light10.h === c.h)) return;
+    if (!c) return;
+    // v10.10: two texels per cell whatever the level (a quarter of High's): about forty reads a texel, on most of the board in a
+    // busy frame, was a fixed cost that no lower resolution could win back
+    const per = this.lean10 ? 2 : this.level.cache, W = (this.gw + PAD * 2) * per + 1, H = (this.gh + PAD * 2) * per + 1;
+    if (this.light10 && this.light10.w === W && this.light10.h === H) return;
     this.freeLight10();
     const gl = this.gl, t = gl.createTexture()!;
     gl.activeTexture(gl.TEXTURE12); gl.bindTexture(gl.TEXTURE_2D, t);
-    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, c.w, c.h);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, W, H);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     const fb = gl.createFramebuffer()!;
     gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    this.light10 = { fb, c: t, w: c.w, h: c.h };
+    this.light10 = { fb, c: t, w: W, h: H, per };
     this.light10Valid = false;
   }
   private freeLight10(): void {
@@ -370,6 +395,8 @@ export class EngineRenderer implements WorldRenderer {
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this.texOcc); gl.uniform1i(u.u_occ, 2);
     const hx = 0.5 / this.level.cache;
     gl.uniform4f(u.u_cacheRect, -PAD - hx, -PAD - hx, this.gw + PAD + hx, this.gh + PAD + hx);
+    const hc = 0.5 / L.per;
+    gl.uniform4f(u.u_rectC, -PAD - hc, -PAD - hc, this.gw + PAD + hc, this.gh + PAD + hc);
     gl.uniform2f(u.u_grid, this.gw, this.gh);
     gl.uniform3fv(u.u_lightDir, this.style.light.dir);
     gl.uniform1f(u.u_maxDepth, this.style.maxDepth);
@@ -380,6 +407,11 @@ export class EngineRenderer implements WorldRenderer {
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); n = 1; this.light10Share = 1;
     } else {
       let a = 0;
+      const kx = (L.w - 1) / (c.w - 1), ky = (L.h - 1) / (c.h - 1); // whole tiles, so edges fall on whole texels here too
+      if (L.per !== this.level.cache) for (let i = 0; i < rects.length; i += 4) {
+        const x1 = rects[i] + rects[i + 2], y1 = rects[i + 1] + rects[i + 3], X = Math.round(rects[i] * kx), Y = Math.round(rects[i + 1] * ky);
+        rects[i] = X; rects[i + 1] = Y; rects[i + 2] = (x1 >= c.w ? L.w : Math.round(x1 * kx)) - X; rects[i + 3] = (y1 >= c.h ? L.h : Math.round(y1 * ky)) - Y;
+      }
       gl.enable(gl.SCISSOR_TEST);
       for (let i = 0; i < rects.length; i += 4) { gl.scissor(rects[i], rects[i + 1], rects[i + 2], rects[i + 3]); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); n++; a += rects[i + 2] * rects[i + 3]; }
       gl.disable(gl.SCISSOR_TEST);
@@ -408,6 +440,7 @@ export class EngineRenderer implements WorldRenderer {
   private wx9Prog: Program | null = null;
   wx9Count = 0;
   private veg9Prog: Program | null = null;
+  private veg10Prog: Program | null = null;
   /** v9.4 vegetation objects drawn last frame (0 = off) */
   veg9Count = 0;
   /** v9.3 landscape (index into LANDSCAPES); 0 = 9.2's highlands */
@@ -662,7 +695,7 @@ export class EngineRenderer implements WorldRenderer {
     this.scene = null; this.sceneB = null; this.histSub[0] = 0;
     this.syncFb = null;
     this.env8Tex = null; this.env8Fb = null; this.env8Prog = null; this.env8Key = ''; this.sh10Key = ''; this.light10 = null; this.light10Valid = false; this.light10Prog = null; this.p3Now = false; this.airT = null; this.air10Prog = null; this.comp10.clear(); this.env8Progs.clear(); this.sky9Tex = null; this.sky9Fb = null; this.sky9Prog = null; this.sky9Key = ''; this.sky9Progs.clear(); this.ridge9Tex = null; this.ground9Tex = null; this.ter9Kind = -1; this.wx9Prog = null; this.veg9Prog = null;
-    this.bnc8Tex = null; this.bnc8Fb = null; this.bnc8Prog = null; this.bnc8Dirty = true;
+    this.bnc8Tex = null; this.bnc8Fb = null; this.bnc8Prog = null; this.noise10Tex = null; this.grain10Tex = null; this.bnc10Prog = null; this.veg10Prog = null; this.bnc8Dirty = true;
     this.cell8Tex = null;
     this.bloomA = [];
     this.bloomB = [];
@@ -760,7 +793,7 @@ export class EngineRenderer implements WorldRenderer {
   }
 
   get level(): EngineLevel {
-    return ENGINE_LEVELS[this.quality.level];
+    return (this.lean10 ? LEVELS10 : ENGINE_LEVELS)[this.quality.level];
   }
 
   resize(cssW: number, cssH: number, dpr: number, insetTop = 0, insetBottom = 0, insetRight = 0, insetLeft = 0): void {
@@ -809,10 +842,10 @@ export class EngineRenderer implements WorldRenderer {
     // v8.2.11: with a v8 effect on, Auto's resolution steps draw into part of the level's buffers (as EBR does), so a
     // step inside a level reallocates nothing; a fixed scale (benchmark half-res run) still resizes them
     const sc = this.v7 && !this.sub8 ? this.quality.scale : 1;
-    const key = lvl + sc * 16 + (this.sub8 ? 64 : 0); // v7: a resolution step inside a level reallocates the buffers too
+    const key = lvl + sc * 16 + (this.sub8 ? 64 : 0) + (this.lean10 ? 128 : 0); // v7: a resolution step inside a level reallocates the buffers too
     if (key === this.levelApplied) return;
     this.levelApplied = key;
-    const q = ENGINE_LEVELS[lvl];
+    const q = this.level;
     const v = this.view;
     const pr = (q.pixelRatio === 0 ? v.dpr : Math.min(v.dpr, q.pixelRatio)) * sc;
     const cw = Math.max(1, Math.round(v.cssW * pr));
@@ -1153,7 +1186,9 @@ export class EngineRenderer implements WorldRenderer {
         gl.uniformMatrix4fv(u.u_prevVP10, false, this.histVP); gl.uniform4fv(u.u_histSub10, this.histSub);
         gl.activeTexture(gl.TEXTURE13); gl.bindTexture(gl.TEXTURE_2D, this.sceneB ? this.sceneB.tex : this.texField); gl.uniform1i(u.u_hist10, 13);
       }
-      if (u.u_cacheC && this.light10) { gl.activeTexture(gl.TEXTURE12); gl.bindTexture(gl.TEXTURE_2D, this.light10.c); gl.uniform1i(u.u_cacheC, 12); }
+      if (u.u_cacheC && this.light10) { gl.activeTexture(gl.TEXTURE12); gl.bindTexture(gl.TEXTURE_2D, this.light10.c); gl.uniform1i(u.u_cacheC, 12);
+        const ha = 0.5 / lvl.cache, hb = 0.5 / this.light10.per, X = this.gw + PAD * 2, Y = this.gh + PAD * 2; // uv of A -> uv of C
+        gl.uniform4f(u.u_uvC10, (X + 2 * ha) / (X + 2 * hb), (Y + 2 * ha) / (Y + 2 * hb), (hb - ha) / (X + 2 * hb), (hb - ha) / (Y + 2 * hb)); }
     }
     gl.uniform1f(u.u_detail, lvl.detail);
     gl.uniform1i(u.u_shadowSteps, lvl.shadowSteps);
@@ -1170,6 +1205,8 @@ export class EngineRenderer implements WorldRenderer {
     gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, this.texDyn); gl.uniform1i(u.u_dyn, 4);
     if (u.u_phys) { gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, this.texPhys); gl.uniform1i(u.u_phys, 7); }
     if (u.u_flow) { gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D, this.texFlow); gl.uniform1i(u.u_flow, 8); }
+    if (u.u_grain10) { if (!this.grain10Tex) this.makeGrain10(); gl.activeTexture(gl.TEXTURE15); gl.bindTexture(gl.TEXTURE_2D, this.grain10Tex); gl.uniform1i(u.u_grain10, 15); }
+    if (u.u_noise10) { if (!this.noise10Tex) this.makeNoise10(); gl.activeTexture(gl.TEXTURE14); gl.bindTexture(gl.TEXTURE_2D, this.noise10Tex); gl.uniform1i(u.u_noise10, 14); }
     gl.uniform1f(u.u_wave, st.wave ?? 0);
     gl.uniform1f(u.u_shell, st.shell ?? 0);
     // texel centres sit exactly on grid positions: texel i of the cache is at -PAD + i / per
@@ -1201,7 +1238,14 @@ export class EngineRenderer implements WorldRenderer {
     if (jumped) { this.shards.clear(); this.sparks.clear(); } else this.spawnEvents(w);
     if (this.quality.fine !== this.v7) { this.quality.fine = this.v7; this.quality.scaleIdx = 0; }
     this.quality.v8 = this.v7 && this.fx8 !== 0 && !this.off7.has('ng8');
-    this.quality.v10 = this.v7 && (this.fx10On & FX10_SHED) !== 0 && !this.off7.has('shed10');
+    if (this.quality.steady !== this.lean10) { this.quality.steady = this.lean10; this.quality.scaleIdx = 0; this.quality.shed = 0; this.quality.newScene('', performance.now()); this.scale10 = this.quality.scale; if (this.lean10) { this.ebrOn = false; } }
+    this.quality.rays10 = (this.fx10On & FX10_RAYS) !== 0;
+    {
+      // half a second from one step to the next; at once for a new scene and for the benchmark's fixed scales
+      const to = this.quality.scale, d = sec * 0.25;
+      this.scale10 = jumped || this.quality.forceScale !== undefined || this.syncBuild ? to : this.scale10 < to ? Math.min(to, this.scale10 + d) : Math.max(to, this.scale10 - d);
+    }
+    this.quality.v10 = !this.lean10 && this.v7 && (this.fx10On & FX10_SHED) !== 0 && !this.off7.has('shed10');
     if (this.fx10On) this.easeShed10(sec);
     const only10 = this.built && !this.syncBuild; // a v10 part alone switched: build behind the running picture
     if (!this.built || this.physOn !== this.dynBuilt || this.v7 !== this.v7Built || (this.v7 && !this.off7.has('shader')) !== this.v7Shader || this.fx8 !== this.fx8Built || (this.fx9 & ~FX9_WX) !== this.fx9Built) this.buildPrograms();
@@ -1404,7 +1448,7 @@ export class EngineRenderer implements WorldRenderer {
 
     // v8.2: bake bounce light after the uploads (it reads their mips); the scene pass sets its own state after this
     // (not while shedding: the plate skips bounce then; the bake stays dirty and runs once shedding ends)
-    if ((this.fx8 & FX8.bounce) && !this.shed8 && (this.bnc8Dirty || this.bake8Always || !this.bnc8Tex)) { this.bakeBounce8(); draws0++; tp = this.mark('bake8', tp); }
+    if ((this.fx8 & FX8.bounce) && !this.shed8 && (this.bnc8Dirty || this.bake8Always || !this.bnc8Tex || this.bncLean !== this.lean10)) { this.bakeBounce8(); draws0++; tp = this.mark('bake8', tp); }
     // ---- scene
     // v10: draw into the other target and keep the last one readable
     const wantH = (this.fx10On & FX10_HIST) !== 0 && this.scene !== null;
@@ -1423,7 +1467,7 @@ export class EngineRenderer implements WorldRenderer {
     gl.bindFramebuffer(gl.FRAMEBUFFER, tgt ? tgt.fb : null);
     // EBR (v7.0.4): on a busy frame draw the scene into the lower-left part of its target; the composite scales it up
     const auto = this.v7 ? this.quality.scale : 1;
-    const fr = tgt && this.sub8 ? (this.ebrOn ? Math.min(auto, this.ebrScale) : auto) : tgt && this.ebrOn ? Math.min(1, this.ebrScale / auto) : 1;
+    const fr = tgt && this.lean10 && this.sub8 ? this.scale10 : tgt && this.sub8 ? (this.ebrOn ? Math.min(auto, this.ebrScale) : auto) : tgt && this.ebrOn ? Math.min(1, this.ebrScale / auto) : 1;
     const sw = tgt ? Math.max(1, Math.round(tgt.w * fr)) : this.canvas.width, sh = tgt ? Math.max(1, Math.round(tgt.h * fr)) : this.canvas.height;
     this.sceneFrac = fr;
     this.why7.ebr = fr < 1 ? 1 : 0;
@@ -1440,6 +1484,9 @@ export class EngineRenderer implements WorldRenderer {
     const per8 = this.forceDensity !== undefined && this.fx8 !== 0 ? this.forceDensity : lvl.density;
     this.meshPer8 = per8;
     const mesh = this.reliefMesh(per8);
+    // rows of the picture (from below) that the tool bars hide, less a margin that keeps the seam behind the first bar
+    const dockPx = this.lean10 && this.dockTop > 0 && !this.off7.has('dock10') ? Math.max(0, Math.floor(((v.cssH - this.dockTop - 14) / v.cssH) * sh)) : 0;
+    const dockLo = dockPx > 0 ? Math.max(0, Math.ceil(((v.cssH - this.dockEnd + 8) / v.cssH) * sh)) : 0;
     const drawBg = (far: boolean) => {
       const bp = far ? this.P.bgFar : this.P.bg;
       gl.useProgram(bp.prog);
@@ -1455,7 +1502,16 @@ export class EngineRenderer implements WorldRenderer {
         gl.activeTexture(gl.TEXTURE12); gl.bindTexture(gl.TEXTURE_CUBE_MAP, this.sky9Tex); gl.uniform1i(bp.u.u_sky9, 12);
       }
       gl.bindVertexArray(this.quad);
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      if (far && dockPx > 0 && (this.fx9 & FX9.sky) && this.sky9Tex) {
+        // v10.10: the land behind the tool bars comes from the sky cube (one read a pixel); the rest is drawn in full
+        gl.enable(gl.SCISSOR_TEST);
+        gl.scissor(0, dockPx, sw, sh - dockPx); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        if (dockLo > 0) { gl.scissor(0, 0, sw, dockLo); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); draws++; }
+        this.ter9Detail = false; this.setSky9(bp.u);
+        gl.scissor(0, dockLo, sw, Math.max(0, dockPx - dockLo)); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        gl.disable(gl.SCISSOR_TEST);
+        this.ter9Detail = true; draws++;
+      } else gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       draws++;
     };
     const drawMicro = () => {
@@ -1496,8 +1552,9 @@ export class EngineRenderer implements WorldRenderer {
     const drawVeg9 = () => {
       this.veg9Count = 0;
       if ((this.fx9 & FX9.veg) && (this.fx9 & FX9.terrain) && (this.fx9 & FX9.sky) && this.ground9Tex && this.s9[4] > 0 && !this.skip.has('veg')) {
-        if (!this.veg9Prog) this.veg9Prog = program(gl, VEG9_VS, VEG9_FS, 'veg9');
-        const p = this.veg9Prog, u = p.u, VS9 = VEG_SETS[this.landscape] ?? VEG_SETS[0];
+        const lean = this.lean10;
+        if (lean ? !this.veg10Prog : !this.veg9Prog) { if (lean) this.veg10Prog = program(gl, VEG9_VS, VEG10_FS, 'veg10'); else this.veg9Prog = program(gl, VEG9_VS, VEG9_FS, 'veg9'); }
+        const p = (lean ? this.veg10Prog : this.veg9Prog)!, u = p.u, VS9 = VEG_SETS[this.landscape] ?? VEG_SETS[0];
         // the floor the camera sees: corner and edge rays meet the ground plane (rays above the horizon stop at R)
         const R = 7000, gy = TERRAIN9.groundY, I = v.inv, e = v.eye;
         let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
@@ -1517,6 +1574,8 @@ export class EngineRenderer implements WorldRenderer {
         let cell = 22;
         const area = Math.max(1, (x1 - x0) * (z1 - z0));
         if (area / (cell * cell) > NMAX) cell = Math.sqrt(area / NMAX);
+        // v10.10: whole steps only; a spacing that followed the view moved every plant on every frame of a pinch
+        if (lean && cell > 22) cell = 22 * Math.pow(1.25, Math.ceil(Math.log(cell / 22) / Math.log(1.25)));
         const gx0 = Math.floor(x0 / cell) * cell, gz0 = Math.floor(z0 / cell) * cell;
         const nxC = Math.max(1, Math.ceil((x1 - gx0) / cell)), nzC = Math.max(1, Math.ceil((z1 - gz0) / cell));
         // whole rows only: cutting the count at NMAX dropped the nearest rows, which ended the grass on a line above the
@@ -1548,7 +1607,13 @@ export class EngineRenderer implements WorldRenderer {
           gl.uniform4f(u.u_occ9, ax + sx, ay + sy, bx - sx, by - sy); }
         gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND);
         gl.bindVertexArray(this.quad);
+        if (dockPx > 0) {
+          gl.enable(gl.SCISSOR_TEST);
+          if (dockLo > 0) { gl.scissor(0, 0, sw, dockLo); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n); draws++; tris += n * 2; }
+          gl.scissor(0, dockPx, sw, sh - dockPx);
+        }
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
+        if (dockPx > 0) gl.disable(gl.SCISSOR_TEST);
         draws++; tris += n * 2;
       }
     };
@@ -1761,7 +1826,7 @@ export class EngineRenderer implements WorldRenderer {
     const td = this.tileDirty, n = td.length;
     let dirty = 0;
     for (let i = 0; i < n; i++) dirty += td[i];
-    const allowed = this.v7 && !this.off7.has('ebr');
+    const allowed = this.v7 && !this.off7.has('ebr') && !this.lean10; // v10.10: no part of the picture comes and goes with busy frames
     const busy = allowed && !this.why7.touch && dirty >= n * B2A_BUSY;
     if (busy) {
       this.ebrBusyN++;
@@ -1971,13 +2036,59 @@ export class EngineRenderer implements WorldRenderer {
 
   /** v8.2: bake the view-independent bounce term into a grid-resolution texture (half float where the context can
    *  render to float targets, else 8-bit; values are 0..1). One small pass, only when the field or classes changed. */
+  private noise10Tex: WebGLTexture | null = null;
+  private grain10Tex: WebGLTexture | null = null;
+  /** v10.10: the packed pebbles of grainDetail as a repeating table (dome height, its slope, pebble radius), with smaller copies. */
+  private makeGrain10(): void {
+    const gl = this.gl, C = 64, R = 8, n = C * R, d = new Float32Array(n * n * 4), fr = (x: number) => x - Math.floor(x);
+    const jx = new Float32Array(C * C), jy = new Float32Array(C * C);
+    for (let y = 0; y < C; y++) for (let x = 0; x < C; x++) {
+      jx[y * C + x] = fr(Math.sin(x * 127.1 + y * 311.7) * 43758.5453); jy[y * C + x] = fr(Math.sin(x * 269.5 + y * 183.3) * 43758.5453);
+    }
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const px = (x + 0.5) / R, py = (y + 0.5) / R, ix = Math.floor(px), iy = Math.floor(py), fx = px - ix, fy = py - iy;
+      let best = 9, r2 = 1, bx = 0, by = 0;
+      for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+        const k = ((iy + j + C) % C) * C + ((ix + i + C) % C), hx = jx[k], dx = i + hx * 0.72 + 0.14 - fx, dy = j + jy[k] * 0.72 + 0.14 - fy, rr = 0.42 + 0.16 * hx;
+        const q = (dx * dx + dy * dy) / (rr * rr);
+        if (q < best) { best = q; r2 = rr; bx = dx; by = dy; }
+      }
+      const dome = Math.sqrt(Math.max(0, 1 - best)), s = best < 1 ? 1.27 / (r2 * r2 * Math.max(dome, 0.18)) : 0, o = (y * n + x) * 4;
+      d[o] = dome; d[o + 1] = bx * s; d[o + 2] = by * s; d[o + 3] = r2;
+    }
+    this.grain10Tex = gl.createTexture()!;
+    gl.activeTexture(gl.TEXTURE15); gl.bindTexture(gl.TEXTURE_2D, this.grain10Tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, n, n, 0, gl.RGBA, gl.FLOAT, d);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+  }
+  /** v10.10: the shaders' value-noise lattice (hash12 at whole numbers) as a table. */
+  private makeNoise10(): void {
+    const gl = this.gl, n = 256, d = new Uint8Array(n * n), fr = (x: number) => x - Math.floor(x);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      let a = fr(x * 0.1031), b = fr(y * 0.1031), c = a;
+      const k = a * (b + 33.33) + b * (c + 33.33) + c * (a + 33.33);
+      a += k; b += k; c += k;
+      d[y * n + x] = Math.round(fr((a + b) * c) * 255);
+    }
+    this.noise10Tex = gl.createTexture()!;
+    gl.activeTexture(gl.TEXTURE14); gl.bindTexture(gl.TEXTURE_2D, this.noise10Tex);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.R8, n, n);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, n, n, gl.RED, gl.UNSIGNED_BYTE, d);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+  }
   private bakeBounce8(): void {
     const gl = this.gl;
-    if (!this.bnc8Prog) this.bnc8Prog = program(gl, QUAD_VS, BOUNCE8_BAKE_FS, 'bounce8-bake');
+    const lean = this.lean10, res = lean ? 2 : this.bnc8Res;
+    if (lean !== this.bncLean) { if (this.bnc8Tex) { gl.deleteTexture(this.bnc8Tex); gl.deleteFramebuffer(this.bnc8Fb); this.bnc8Tex = null; this.bnc8Fb = null; } this.bncLean = lean; }
+    if (lean ? !this.bnc10Prog : !this.bnc8Prog) { if (lean) this.bnc10Prog = program(gl, QUAD_VS, BOUNCE10_BAKE_FS, 'bounce10-bake'); else this.bnc8Prog = program(gl, QUAD_VS, BOUNCE8_BAKE_FS, 'bounce8-bake'); }
     if (!this.bnc8Tex) {
       this.bnc8Tex = gl.createTexture()!;
       gl.bindTexture(gl.TEXTURE_2D, this.bnc8Tex);
-      gl.texStorage2D(gl.TEXTURE_2D, 1, this.hdr ? gl.RGBA16F : gl.RGBA8, this.gw * this.bnc8Res, this.gh * this.bnc8Res);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, this.hdr ? gl.RGBA16F : gl.RGBA8, this.gw * res, this.gh * res);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
@@ -1986,14 +2097,15 @@ export class EngineRenderer implements WorldRenderer {
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.bnc8Fb);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.bnc8Tex, 0);
     }
-    const p = this.bnc8Prog, u = p.u;
+    const p = (lean ? this.bnc10Prog : this.bnc8Prog)!, u = p.u;
     gl.useProgram(p.prog);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.bnc8Fb);
-    gl.viewport(0, 0, this.gw * this.bnc8Res, this.gh * this.bnc8Res);
+    gl.viewport(0, 0, this.gw * res, this.gh * res);
     gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.disable(gl.SCISSOR_TEST);
-    gl.uniform2f(u.u_grid, this.gw * this.bnc8Res, this.gh * this.bnc8Res); // uv = fragment / (grid x res)
+    gl.uniform2f(u.u_grid, this.gw * res, this.gh * res); // uv = fragment / (grid x res)
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.texField); gl.uniform1i(u.u_field, 0);
     gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, this.texCls); gl.uniform1i(u.u_cls, 3);
+    if (lean) { gl.uniform2f(u.u_cells, this.gw, this.gh); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.texAttr); gl.uniform1i(u.u_attr, 1); }
     gl.bindVertexArray(this.quad);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     gl.bindVertexArray(null);

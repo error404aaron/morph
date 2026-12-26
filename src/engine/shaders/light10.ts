@@ -11,6 +11,7 @@ export const light10FS = (): string => `${HEADER}
 uniform sampler2D u_cacheA;
 uniform sampler2D u_occ;
 uniform vec4 u_cacheRect;
+uniform vec4 u_rectC; // this target's own rectangle on the grid (it can be coarser than the heights it reads)
 uniform vec2 u_grid;
 uniform vec3 u_lightDir;
 uniform float u_maxDepth;
@@ -19,8 +20,8 @@ out vec4 o;
 vec2 g2uv(vec2 g) { return (g - u_cacheRect.xy) / (u_cacheRect.zw - u_cacheRect.xy); }
 float hAt(vec2 g) { return textureLod(u_cacheA, g2uv(g), 0.0).r; }
 void main() {
-  vec2 g = mix(u_cacheRect.xy, u_cacheRect.zw, v_uv);
-  vec4 A = textureLod(u_cacheA, v_uv, 0.0);
+  vec2 g = mix(u_rectC.xy, u_rectC.zw, v_uv);
+  vec4 A = textureLod(u_cacheA, g2uv(g), 0.0);
   float h = A.r;
   vec3 N = vec3(A.g, A.b, sqrt(max(1.0 - dot(A.gb, A.gb), 0.0))); // world: y up
   // ---- shadow: march toward the light over the finished heights; steps start inside one texel, so small relief counts
@@ -82,6 +83,7 @@ void main() {
 export const LIGHT10_USE = `
 #if defined(V10_MICRO) || defined(V10_AO)
 uniform sampler2D u_cacheC;
+uniform vec4 u_uvC10; // from the heights' texture coordinates to this target's (scale, offset)
 #endif
 #ifdef V10_AO
 vec3 g_bent10 = vec3(0.0); // open direction at the shaded point (zero: not set)
