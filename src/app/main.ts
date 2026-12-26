@@ -110,20 +110,20 @@ const FX8_ALL = FX8_ROWS.reduce((a, r) => a | r.bit, 0);
 // v9.1 sky and atmosphere: one switch and strength, a part that lets the sky light the scene, and the sky's look.
 // Off draws v8's image exactly.
 const PREF_FX9 = PREF_NS + 'v9.fx';
-const FX9_MASK = FX9.sky | FX9.skyEnv | FX9.terrain | FX9.ground | FX9.veg | FX9.clouds; // v9.4 vegetation, v9.5 clouds: on by default
+const FX9_MASK = FX9.sky | FX9.skyEnv | FX9.terrain | FX9.ground | FX9.veg | FX9.clouds | FX9.shadows | FX9.detail; // v9.4 vegetation, v9.5 clouds, v9.8 shadows and distance detail: on by default
 // default look: Deep atmosphere (owner, Dec 24 15:14 "Publish with Deep"); v9.2: terrain with ridgelines and valley floor
 const FX9_WX = FX9.rain | FX9.snow;
 // v9.3: weather is off until chosen (it changes the whole frame); landscape Highlands is 9.2's land
-const FX9_DEF = { fx: FX9_MASK, s: 1, t: 1, look: 1, land: 0, wi: 0.6, ww: 0.3, vw: 0, g: 1, c: 0.35 };
-type Fx9Pref = { fx: number; s: number; t: number; look: number; land: number; wi: number; ww: number; vw: number; g: number; c: number };
+const FX9_DEF = { fx: FX9_MASK, s: 1, t: 1, look: 1, land: 0, wi: 0.6, ww: 0.3, vw: 0, g: 1, c: 0.35, sh: 1 };
+type Fx9Pref = { fx: number; s: number; t: number; look: number; land: number; wi: number; ww: number; vw: number; g: number; c: number; sh: number };
 function readFx9(): Fx9Pref {
   try {
     const j = JSON.parse(readPref(PREF_FX9) ?? 'null');
     if (j && typeof j.fx === 'number') {
       // settings saved by 9.1 (no terrain strength yet) get the terrain parts added on, at full strength
-      const added = (j.t === undefined ? FX9.terrain | FX9.ground : 0) | (j.g === undefined ? FX9.veg : 0) | (j.c === undefined ? FX9.clouds : 0); // v9.4 vegetation, v9.5 clouds added to older settings
+      const added = (j.t === undefined ? FX9.terrain | FX9.ground : 0) | (j.g === undefined ? FX9.veg : 0) | (j.c === undefined ? FX9.clouds : 0) | (j.sh === undefined ? FX9.shadows | FX9.detail : 0); // v9.4 vegetation, v9.5 clouds, v9.8 shadows and detail added to older settings
       const cl = (v: unknown, d: number) => (typeof v === 'number' && isFinite(v) ? Math.min(1, Math.max(0, v)) : d);
-      return { fx: (j.fx | added) & (FX9_MASK | FX9_WX), s: Math.min(1.5, Math.max(0, Number(j.s) || 0)), t: j.t === undefined ? 1 : Math.min(1, Math.max(0, Number(j.t) || 0)), look: SKY_LOOKS[j.look] ? j.look : 0, land: LANDSCAPES[j.land] ? j.land : 0, wi: cl(j.wi, FX9_DEF.wi), ww: cl(j.ww, FX9_DEF.ww), vw: j.vw === 1 ? 1 : 0, g: cl(j.g, 1), c: cl(j.c, FX9_DEF.c) };
+      return { fx: (j.fx | added) & (FX9_MASK | FX9_WX), s: Math.min(1.5, Math.max(0, Number(j.s) || 0)), t: j.t === undefined ? 1 : Math.min(1, Math.max(0, Number(j.t) || 0)), look: SKY_LOOKS[j.look] ? j.look : 0, land: LANDSCAPES[j.land] ? j.land : 0, wi: cl(j.wi, FX9_DEF.wi), ww: cl(j.ww, FX9_DEF.ww), vw: j.vw === 1 ? 1 : 0, g: cl(j.g, 1), c: cl(j.c, FX9_DEF.c), sh: 1 };
     }
   } catch { /* defaults */ }
   return { ...FX9_DEF };
@@ -533,6 +533,8 @@ class App {
       <input class="range" id="v9-cl-amt" type="range" min="5" max="90" step="5" aria-label="Cloud cover" />
       <div class="row-between"><span>Vegetation <span class="muted small" id="veg9v"></span></span><button class="switch" id="v9-veg" role="switch" aria-checked="true" aria-label="Vegetation"></button></div>
       <input class="range" id="v9-veg-amt" type="range" min="10" max="100" step="5" aria-label="Vegetation density" />
+      <div class="row-between"><span>Shadows <span class="muted small">hills shade the floor and ridges</span></span><button class="switch" id="v9-sh" role="switch" aria-checked="true" aria-label="Shadows"></button></div>
+      <div class="row-between"><span>Distance detail <span class="muted small">less work on far scenery</span></span><button class="switch" id="v9-lod" role="switch" aria-checked="true" aria-label="Distance detail"></button></div>
       <div class="row-between"><span>Wider view <span class="muted small">smaller plate, more landscape</span></span><button class="switch" id="v9-vista" role="switch" aria-checked="false" aria-label="Wider view"></button></div>
       <div class="seg" id="land9" style="flex-wrap:wrap">${LANDSCAPES.map((l, i) => `<button data-n="${i}">${l.name}</button>`).join('')}</div>
       <div class="row-between"><span>Weather <span class="muted small" id="wx9v"></span></span><div class="seg" id="wx9" style="min-width:180px"><button data-w="0">Off</button><button data-w="1">Rain</button><button data-w="2">Snow</button></div></div>
@@ -601,13 +603,15 @@ class App {
       this.syncMenu();
     }));
     const saveFx8 = (r: EngineRenderer) => writePref(PREF_FX8, JSON.stringify({ fx: r.fx8, s: FX8_ROWS.map((x) => +r.s8[x.idx].toFixed(2)) }));
-    const saveFx9 = (r: EngineRenderer) => writePref(PREF_FX9, JSON.stringify({ fx: r.fx9, s: +r.s9[0].toFixed(2), t: +r.s9[1].toFixed(2), look: r.skyLook, land: r.landscape, wi: +r.s9[2].toFixed(2), ww: +r.s9[3].toFixed(2), vw: r.view.vista ? 1 : 0, g: +r.s9[4].toFixed(2), c: +r.s9[5].toFixed(2) }));
+    const saveFx9 = (r: EngineRenderer) => writePref(PREF_FX9, JSON.stringify({ fx: r.fx9, s: +r.s9[0].toFixed(2), t: +r.s9[1].toFixed(2), look: r.skyLook, land: r.landscape, wi: +r.s9[2].toFixed(2), ww: +r.s9[3].toFixed(2), vw: r.view.vista ? 1 : 0, g: +r.s9[4].toFixed(2), c: +r.s9[5].toFixed(2), sh: 1 }));
     const eng = (): EngineRenderer | null => (this.renderer.kind === 'engine' ? (this.renderer as EngineRenderer) : null);
     // the sky switch turns its parts on and off together; terrain and its valley floor need the sky
     $('#fx9-sky', sheet).addEventListener('click', () => { const r = eng(); if (!r) return; r.fx9 = r.fx9 & FX9.sky ? r.fx9 & FX9_WX : FX9_MASK | (r.fx9 & FX9_WX); saveFx9(r); this.syncMenu(); });
     // v9.3: landscape, weather (independent of the sky switch), intensity and wind
     $('#v9-cl', sheet).addEventListener('click', () => { const r = eng(); if (!r || !(r.fx9 & FX9.sky)) return; r.fx9 ^= FX9.clouds; saveFx9(r); this.syncMenu(); });
     $('#v9-cl-amt', sheet).addEventListener('input', (e) => { const r = eng(); if (!r) return; r.s9[5] = Number((e.target as HTMLInputElement).value) / 100; saveFx9(r); this.syncMenu(); });
+    $('#v9-sh', sheet).addEventListener('click', () => { const r = eng(); if (!r || !(r.fx9 & FX9.terrain)) return; r.fx9 ^= FX9.shadows; saveFx9(r); this.syncMenu(); });
+    $('#v9-lod', sheet).addEventListener('click', () => { const r = eng(); if (!r || !(r.fx9 & FX9.terrain)) return; r.fx9 ^= FX9.detail; saveFx9(r); this.syncMenu(); });
     $('#v9-veg', sheet).addEventListener('click', () => { const r = eng(); if (!r || !(r.fx9 & FX9.terrain)) return; r.fx9 ^= FX9.veg; saveFx9(r); this.syncMenu(); });
     $('#v9-veg-amt', sheet).addEventListener('input', (e) => { const r = eng(); if (!r) return; r.s9[4] = Number((e.target as HTMLInputElement).value) / 100; saveFx9(r); this.syncMenu(); });
     $('#v9-vista', sheet).addEventListener('click', () => { const r = eng(); if (!r) return; r.view.vista = r.view.vista ? 0 : 1; saveFx9(r); this.syncMenu(); });
@@ -737,6 +741,8 @@ class App {
       const vgs = $('#v9-veg') as HTMLButtonElement; vgs.setAttribute('aria-checked', String(vegOn)); vgs.disabled = !ter;
       const vga = $('#v9-veg-amt') as HTMLInputElement; const vgp = r ? Math.round(r.s9[4] * 100) : 100; vga.value = String(vgp); vga.disabled = !vegOn;
       $('#veg9v').textContent = vegOn ? `${vgp}%` : 'off';
+      const shs = $('#v9-sh') as HTMLButtonElement; shs.setAttribute('aria-checked', String(ter && (r!.fx9 & FX9.shadows) !== 0)); shs.disabled = !ter;
+      const lds = $('#v9-lod') as HTMLButtonElement; lds.setAttribute('aria-checked', String(ter && (r!.fx9 & FX9.detail) !== 0)); lds.disabled = !ter;
       const vsw = $('#v9-vista') as HTMLButtonElement; vsw.setAttribute('aria-checked', String(!!r && r.view.vista === 1)); vsw.disabled = !r;
       document.querySelectorAll<HTMLButtonElement>('#land9 [data-n]').forEach((b) => { b.setAttribute('aria-pressed', String(!!r && Number(b.dataset.n) === r.landscape)); b.disabled = !ter; });
       const wx = r ? (r.fx9 & FX9.rain ? 1 : r.fx9 & FX9.snow ? 2 : 0) : 0;

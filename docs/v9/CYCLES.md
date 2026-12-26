@@ -437,4 +437,27 @@ artifacts/v9/cost-v94.json (exp.1), cost-v94e2.json (exp.2).
 - P27a: all v9 off = v8 (24/24).
 - P27b: cost within 3 points of 9.6 on every scene (the new terms are a few ALU ops in shaders that already run; the apron
   bake runs once per landscape change).
-- P27c: Dunes and Lunar draw exactly as in 9.6 except for floor-strata contrast (both have no erosion and no strata).
+- P27c: Dunes draws exactly as in 9.6 (no erosion, no strata, apron bake skipped).
+
+## 9.8 Environmental shadows and distance-based detail (Dec 26)
+
+### What changed
+- Shadows (own switch, FX9 bit 512, on by default):
+  - Valley floor: a short march toward the sun through the baked ground height (7 samples, coarser mips further out);
+    the ground is lit where its horizon toward the sun stays under the sun's elevation, with soft edges that widen away
+    from the occluder. Height per texture unit matches the floor's lighting normal, so shadows agree with the shading.
+  - Hollows: ground below its broad surroundings (a coarse mip) sees less sky and gets less ambient light.
+  - Ridges: each layer shades itself where a higher stretch toward the sun's side rises above the sun's line.
+  - Plants and rocks take the shadow of the ground they stand on (4 samples per card, not under load).
+  - Not in the sky cube bake (reflections and the under-load fallback keep the 9.7 look).
+- Distance detail (own switch, FX9 bit 1024, on by default):
+  - Far valley floor: 3 shadow samples beyond half haze, none past 85% haze.
+  - The two farthest ridge layers use one noise read instead of two and skip the ridge shadow.
+  - Far plants draw four blades instead of seven to ten, slightly wider.
+- Both switches off give exactly the 9.7 image; all v9 off gives v8.
+- Technique credit: heightfield horizon soft shadows after Inigo Quilez's soft-shadow articles; own code.
+
+### Predictions
+- P28a: all v9 off = v8 (24/24); shadows and detail off = 9.7 (same scene, same build).
+- P28b: shadows cost under 5 points over 9.7 on every scene (EMU, interleaved).
+- P28c: distance detail saves at least 1 point with shadows on (EMU).
