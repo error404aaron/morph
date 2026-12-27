@@ -311,7 +311,8 @@ export const WET_SCENES: Experiment[] = [
       rect(w, 72, 112, 76, w.h - 2, M.WALL);
       ramp(w, 1, 100, 98, 78, 4);
       ramp(w, 99, 78, w.w - 2, 90, 4);
-      rect(w, 6, w.h - 6, 66, w.h - 2, M.HEATER);
+      rect(w, 1, w.h - 6, 71, w.h - 2, M.WALL);
+      rect(w, 18, w.h - 7, 54, w.h - 5, M.HEATER);
       pour(w, f, 1, 124, 71, w.h - 7);
       rect(w, 77, w.h - 6, w.w - 2, w.h - 2, M.WALL);
       // the pool starts warm, so the first steam comes within seconds
