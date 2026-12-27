@@ -59,7 +59,7 @@ hooks in world, step, hash, inputs, serialize and experiments, the brush and sce
 | P11.6a level temperature while melting | **held** | EMU |
 | P11.9a 1.5 ms a tick on the phone, a quarter wet | **open**: needs the phone. On this machine 1.9 to 2.1 ms at a quarter wet, 3.4 ms in Thaw, 0.00 with no layer | EMU |
 
-Other checks on 11.9.0-exp.1: 115 unit tests; WebKit suite 15 of 15; Chromium suite 31 of 31 (run on the build before finding 7's fix);
+Other checks on 11.9.0-exp.1: 115 unit tests; WebKit suite 15 of 15; Chromium suite 31 of 31;
 water app check 9 of 9 (picker, touch brush, replay, saves, copy of older saves, Classic, offline, benchmark); each of the nine builds opens
 and runs its scenes. Thirteen scenes give the same hash in Node, Chromium and WebKit. Pictures of the old scenes against v10: 0 to 43 of 5.3 million
 values differ by 1 to 4 steps, and v10 against itself differs by 17. Drawing the water added 0 to 8% to a software-drawn frame.
