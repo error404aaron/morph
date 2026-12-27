@@ -31,6 +31,8 @@ import { ridgeProfile, RIDGE9_W } from './ridge9';
 import { FX10_RAYS, FX10, FX10_POST, FX10_LIGHT, FX10_HIST, FX10_SHED, SHED10, fx10Defines, S10_DEF, shFromFaces } from './fx10';
 import { light10FS } from './shaders/light10';
 import { air10FS } from './shaders/air10';
+import { WaterLayer } from './water11';
+import { TONEMAP } from './shaders/common';
 
 export interface EngineLevel {
   name: string;
@@ -439,6 +441,8 @@ export class EngineRenderer implements WorldRenderer {
   /** v9.3 weather program (compiled on first use) and the particle count drawn last frame */
   private wx9Prog: Program | null = null;
   wx9Count = 0;
+  /** v11: the liquid layer's own sheet; made the first time a world has a layer, so other worlds never touch it */
+  water11: WaterLayer | null = null;
   private veg9Prog: Program | null = null;
   private veg10Prog: Program | null = null;
   /** v9.4 vegetation objects drawn last frame (0 = off) */
@@ -598,6 +602,7 @@ export class EngineRenderer implements WorldRenderer {
     this.gl = gl;
     this.relief.clear();
     this.progSets.clear(); // programs of a lost context are gone
+    this.water11 = null; // v11: likewise, made again when needed
     const fl = gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float');
     this.hdr = !!fl;
     this.direct = !this.hdr;
@@ -1358,6 +1363,8 @@ export class EngineRenderer implements WorldRenderer {
     this.instCount = nInst;
     this.shards.step(sec, w.params.gx, w.params.gy, 14, 1.2);
     this.sparks.step(sec, w.params.gx, w.params.gy, 2, 1.8);
+    if (w.ext?.fluid && !this.water11) this.water11 = new WaterLayer(gl, this.gw, this.gh, TONEMAP);
+    const wet = !!w.ext?.fluid && this.water11!.prepare(w);
     const nShard = this.shards.pack(false);
     const nSpark = this.sparks.pack(true);
     this.uploadMs = performance.now() - t0;
@@ -1666,6 +1673,11 @@ export class EngineRenderer implements WorldRenderer {
     }
     if (!v7) tp = this.mark('micro', tp);
     else tp = this.mark('shell', tp);
+    // v11 water, ice and steam: one translucent sheet over the finished scene (see water11.ts)
+    if (wet && !this.skip.has('water')) {
+      draws += this.water11!.draw({ viewProj: v.viewProj, eye: v.eye, lightDir: this.style.light.dir, lightCol: this.style.light.color, time: this.time, direct: this.direct, env: this.fx8 & FX8.env ? this.env8Tex : null, quad: this.quad });
+      tp = this.mark('water', tp);
+    }
     // particles
     if (nShard + nSpark > 0 && !this.skip.has('particles')) {
       gl.bindVertexArray(this.partVao);

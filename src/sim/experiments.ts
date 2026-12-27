@@ -2,6 +2,7 @@ import { M } from './materials';
 import { nextInt, chance } from './rng';
 import { createWorld, defaultParams, GRID_H, type Params, type World } from './world';
 import { placeCell } from './inputs';
+import { createFluid, FR_ALL, FULL, HEAD, LIQUID, type Fluid } from './fluid';
 
 const Y = (f: number) => Math.round(GRID_H * f);
 /** Key coordinates, exported so tests and docs can target structures. */
@@ -13,6 +14,8 @@ export const LAYOUT = {
 } as const;
 
 export interface Experiment {
+  /** v11: a scene with the liquid layer, and the release it belongs to. */
+  wet?: number;
   id: string;
   name: string;
   blurb: string;
@@ -166,8 +169,204 @@ export const EXPERIMENTS: Experiment[] = [
   },
 ];
 
+/** Gives a world the liquid layer. Everything after this may place liquid. */
+function wet(w: World, seed: number, rules = FR_ALL): Fluid {
+  const f = createFluid(w.n, w.h, seed, rules);
+  w.ext = { fluid: f };
+  return f;
+}
+function pour(w: World, f: Fluid, x0: number, y0: number, x1: number, y1: number, to: 'liq' | 'ice' = 'liq', kind: number = LIQUID.WATER): void {
+  for (let y = y0; y <= y1; y++)
+    for (let x = x0; x <= x1; x++) {
+      const i = y * w.w + x;
+      if (w.type[i] !== M.EMPTY || f.liq[i] + f.ice[i] > 0) continue;
+      // standing water starts with the pressure of the water above it, so a pool is still from the first tick
+      const up = i - w.w;
+      const m = to === 'liq' && w.params.gy > 0 && f.liq[up] >= FULL ? f.liq[up] + HEAD : FULL;
+      f[to][i] = m;
+      f.kind[i] = kind;
+      f.added += m;
+    }
+}
+/** A wall drawn as a slope, `t` cells thick. */
+function ramp(w: World, x0: number, y0: number, x1: number, y1: number, t: number, mat: number = M.WALL): void {
+  const n = Math.abs(x1 - x0);
+  for (let k = 0; k <= n; k++) {
+    const x = x0 + (x1 > x0 ? k : -k), y = Math.round(y0 + ((y1 - y0) * k) / n);
+    rect(w, x, y, x, y + t - 1, mat);
+  }
+}
+
+/** v11 scenes: the only ones with a liquid layer. The six above are never given one. */
+export const WET_SCENES: Experiment[] = [
+  {
+    id: 'dam',
+    name: 'The Dam',
+    blurb: 'A mesh dam holds back a lake above a dry valley.',
+    hint: 'Pick Cut and open the dam.',
+    wet: 2,
+    build(seed) {
+      const w = world(seed, { gx: 0, gy: 1, ambient: 0.2 });
+      const f = wet(w, seed);
+      rect(w, 1, 104, 57, w.h - 2, M.WALL);
+      ramp(w, 58, 104, 84, 140, w.h - 141);
+      rect(w, 85, 140, w.w - 2, w.h - 2, M.WALL);
+      for (let x = 58; x < 85; x++) for (let y = 139; y < w.h - 1; y++) placeCell(w, y * w.w + x, M.WALL);
+      for (let y = 141; y < 164; y++) for (let x = 90; x < 121; x++) placeCell(w, y * w.w + x, M.EMPTY);
+      for (let x = 90; x < 121; x++) placeCell(w, 140 * w.w + x, M.EMPTY);
+      rect(w, 50, 52, 55, 103, M.MESH);
+      pour(w, f, 1, 58, 49, 103);
+      // grains in the valley for the flood to move
+      for (let k = 0; k < 12; k++) rect(w, 94 + k, 163 - k, 116 - k, 163 - k, M.FEED);
+      return w;
+    },
+  },
+  {
+    id: 'drops',
+    name: 'Drops',
+    blurb: 'Water and syrup without weight pull themselves round.',
+    hint: 'Push the drops together, or pour a new one.',
+    wet: 3,
+    build(seed) {
+      const w = world(seed, { gx: 0, gy: 0, ambient: 0.2 });
+      const f = wet(w, seed);
+      pour(w, f, 16, 22, 46, 52);
+      pour(w, f, 76, 30, 112, 42);
+      pour(w, f, 20, 80, 30, 120);
+      pour(w, f, 62, 68, 98, 104, 'liq', LIQUID.SYRUP);
+      pour(w, f, 40, 134, 60, 154);
+      pour(w, f, 80, 126, 112, 134, 'liq', LIQUID.SYRUP);
+      for (let k = 0; k < 14; k++) {
+        const x = 6 + nextInt(w.rng, w.w - 16), y = 6 + nextInt(w.rng, w.h - 16), r = 2 + nextInt(w.rng, 3);
+        pour(w, f, x, y, x + r, y + r);
+      }
+      return w;
+    },
+  },
+  {
+    id: 'filter',
+    name: 'Sand Filter',
+    blurb: 'Water seeps through grains and drips out below.',
+    hint: 'Drop feed into the water, or cut the mesh floor.',
+    wet: 4,
+    build(seed) {
+      const w = world(seed, { gx: 0, gy: 1, ambient: 0.2 });
+      const f = wet(w, seed);
+      ramp(w, 1, 40, 44, 82, 4);
+      ramp(w, w.w - 2, 40, w.w - 45, 82, 4);
+      rect(w, 41, 82, 44, 112, M.WALL);
+      rect(w, w.w - 45, 82, w.w - 42, 112, M.WALL);
+      // the floor has slots with a ledge under each: a grain comes to rest on the ledge, water runs off its sides
+      for (let x = 45; x < w.w - 45; x++) if (x % 9 !== 4) placeCell(w, 112 * w.w + x, M.WALL);
+      for (let x = 49; x < w.w - 45; x += 9) rect(w, x - 2, 114, x + 2, 114, M.WALL);
+      rect(w, 45, 84, w.w - 46, 111, M.FEED);
+      for (let y = 14; y < 84; y++) for (let x = 1; x < w.w - 1; x++) {
+        const edge = Math.min(x, w.w - 1 - x);
+        if (y >= 30 && (y < 40 || edge > y - 40)) pour(w, f, x, y, x, y);
+      }
+      ramp(w, 20, 128, 70, 140, 3);
+      ramp(w, 108, 146, 58, 158, 3);
+      rect(w, 88, 118, 104, 122, M.FEED);
+      return w;
+    },
+  },
+  {
+    id: 'thaw',
+    name: 'Thaw',
+    blurb: 'Ice hangs in the cold. Heaters melt it, and drips freeze again.',
+    hint: 'Heat the ice or cool the pool.',
+    wet: 6,
+    build(seed) {
+      const w = world(seed, { gx: 0, gy: 1, ambient: 0.08 });
+      const f = wet(w, seed);
+      rect(w, 1, 14, w.w - 2, 18, M.WALL);
+      rect(w, 27, 44, 33, 47, M.HEATER);
+      rect(w, 64, 34, 70, 37, M.HEATER);
+      rect(w, 99, 50, 105, 53, M.HEATER);
+      for (let k = 0; k < 9; k++) {
+        const x = 9 + k * 13 + nextInt(w.rng, 5), len = 22 + nextInt(w.rng, 34), r = 3 + nextInt(w.rng, 3);
+        for (let y = 19; y < 19 + len; y++) {
+          const h = Math.max(0, Math.round(r * (1 - (y - 19) / len)));
+          pour(w, f, Math.max(1, x - h), y, Math.min(w.w - 2, x + h), y, 'ice');
+        }
+      }
+      ramp(w, 8, 112, 58, 122, 3);
+      ramp(w, 119, 128, 70, 138, 3);
+      pour(w, f, 1, 150, w.w - 2, 162);
+      pour(w, f, 1, 163, w.w - 2, w.h - 2);
+      w.temp.fill(Math.fround(0.08));
+      for (let y = 140; y < w.h; y++) for (let x = 0; x < w.w; x++) w.temp[y * w.w + x] = Math.fround(0.14);
+      return w;
+    },
+  },
+  {
+    id: 'still',
+    name: 'The Still',
+    blurb: 'A heater boils the pool; steam cools on the roof and runs down the far side.',
+    hint: 'Watch the right tank fill. Cool the roof to speed it up.',
+    wet: 6,
+    build(seed) {
+      const w = world(seed, { gx: 0, gy: 1, ambient: 0.2 });
+      const f = wet(w, seed);
+      rect(w, 72, 112, 76, w.h - 2, M.WALL);
+      ramp(w, 1, 100, 98, 78, 4);
+      ramp(w, 99, 78, w.w - 2, 90, 4);
+      rect(w, 6, w.h - 6, 66, w.h - 2, M.HEATER);
+      pour(w, f, 1, 124, 71, w.h - 7);
+      rect(w, 77, w.h - 6, w.w - 2, w.h - 2, M.WALL);
+      // the pool starts warm, so the first steam comes within seconds
+      for (let y = 124; y < w.h - 6; y++) for (let x = 1; x < 72; x++) w.temp[y * w.w + x] = Math.fround(0.56);
+      return w;
+    },
+  },
+  {
+    id: 'river',
+    name: 'River',
+    blurb: 'A spring cuts its bed and lays the grains down where it slows.',
+    hint: 'Put a wall in the stream and see where it goes.',
+    wet: 7,
+    build(seed) {
+      const w = world(seed, { gx: 0, gy: 1, ambient: 0.2 });
+      const f = wet(w, seed);
+      for (let x = 1; x < w.w - 1; x++) {
+        const top = 58 + Math.round(x * 0.52 + 5 * Math.max(0, 1 - Math.abs(x - 52) / 12));
+        rect(w, x, top, x, w.h - 2, M.FEED);
+      }
+      rect(w, 1, 150, w.w - 2, w.h - 2, M.WALL);
+      rect(w, 1, 70, 5, 149, M.WALL);
+      // the stream leaves over a sill into a drained shaft
+      rect(w, 108, 60, w.w - 2, 149, M.EMPTY);
+      rect(w, 106, 118, 108, 149, M.WALL);
+      rect(w, 78, 112, 88, 118, M.WALL);
+      rect(w, 1, 24, 14, 26, M.WALL);
+      f.taps.push({ x: 13, y: 21, r: 2, rate: FULL >> 3, kind: LIQUID.WATER, temp: 0.2 }, { x: 117, y: 141, r: 8, rate: -(FULL >> 1), kind: LIQUID.WATER, temp: 0.2 });
+      return w;
+    },
+  },
+  {
+    id: 'basin',
+    name: 'Open Basin',
+    blurb: 'An empty tank, a little water and some grains. Yours to fill.',
+    hint: 'Pour water, syrup, ice or steam and build around it.',
+    wet: 8,
+    build(seed) {
+      const w = world(seed, { gx: 0, gy: 1, ambient: 0.2 });
+      const f = wet(w, seed);
+      ramp(w, 1, 130, 40, w.h - 6, 5);
+      ramp(w, w.w - 2, 130, w.w - 41, w.h - 6, 5);
+      for (let y = 131; y < w.h - 1; y++) for (let x = 1; x < w.w - 1; x++) {
+        const e = Math.min(x, w.w - 1 - x);
+        if (w.type[y * w.w + x] === M.EMPTY && e < 40 && y > 130 + e) placeCell(w, y * w.w + x, M.WALL);
+      }
+      pour(w, f, 1, 150, w.w - 2, w.h - 2);
+      rect(w, 6, 122, 26, 129, M.FEED);
+      return w;
+    },
+  },
+];
+/** Every scene by id: the six originals, then the wet ones. */
 export function getExperiment(id: string): Experiment {
-  const e = EXPERIMENTS.find((x) => x.id === id);
+  const e = EXPERIMENTS.find((x) => x.id === id) ?? WET_SCENES.find((x) => x.id === id);
   if (!e) throw new Error(`Unknown experiment: ${id}`);
   return e;
 }

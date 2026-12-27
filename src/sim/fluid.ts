@@ -314,13 +314,23 @@ function cohesion(w: World, f: Fluid, weight: boolean): void {
       if (x < W - 1 && cls[i + 1] !== SOLID) l += (liq[i + 1] > FULL ? FULL : liq[i + 1]) - c;
       if (y > 0 && cls[i - W] !== SOLID) l += (liq[i - W] > FULL ? FULL : liq[i - W]) - c;
       if (y < H - 1 && cls[i + W] !== SOLID) l += (liq[i + W] > FULL ? FULL : liq[i + W]) - c;
-      if (weight) s[i] = (-l / 1024) | 0;
-      else s[i] = -(c >> GATHER) - (l >> EDGE);
+      if (weight) { s[i] = (-l / 1024) | 0; continue; }
+      // the diagonals too, so the pull is the same in every direction and a large drop ends round, not square
+      let k = 0;
+      if (y > 0) {
+        if (x > 0 && cls[i - W - 1] !== SOLID) k += (liq[i - W - 1] > FULL ? FULL : liq[i - W - 1]) - c;
+        if (x < W - 1 && cls[i - W + 1] !== SOLID) k += (liq[i - W + 1] > FULL ? FULL : liq[i - W + 1]) - c;
+      }
+      if (y < H - 1) {
+        if (x > 0 && cls[i + W - 1] !== SOLID) k += (liq[i + W - 1] > FULL ? FULL : liq[i + W - 1]) - c;
+        if (x < W - 1 && cls[i + W + 1] !== SOLID) k += (liq[i + W + 1] > FULL ? FULL : liq[i + W + 1]) - c;
+      }
+      s[i] = ((-c / GATHER) | 0) - (((4 * l + k) / EDGE) | 0);
     }
   }
 }
-const GATHER = 6;
-const EDGE = 5;
+const GATHER = 64;
+const EDGE = 192;
 
 /** What an edge passes this step: `v` is its flow for a full donor, scaled by how full the donor is. */
 function through(v: number, m: number): number {
@@ -385,7 +395,7 @@ function flow(w: World, f: Fluid): void {
         if (ca === OPEN && cb === OPEN) {
           const thick = kind[ma > 0 ? a : b] === LIQUID.SYRUP;
           u = v[a] + (((dp * 3) / 8) | 0);
-          u -= thick ? ((u / 2) | 0) : ((u / 256) | 0) + ((((u / 1024) | 0) * ((u < 0 ? -u : u) >> 10)) / 16 | 0);
+          u -= thick ? ((u / 4) | 0) : ((u / 256) | 0) + ((((u / 1024) | 0) * ((u < 0 ? -u : u) >> 10)) / 16 | 0);
           if (push) u += (axis === 0 ? fx[a] + fx[b] : fy[a] + fy[b]) * (FULL >> 8);
           if (u > FULL >> 1) u = FULL >> 1; else if (u < -(FULL >> 1)) u = -(FULL >> 1);
           t = through(u, u > 0 ? ma : mb);
@@ -770,7 +780,7 @@ function changeState(w: World, f: Fluid): void {
       const holds = t > PH.DAMP ? Math.floor((t - PH.DAMP) * 1.5 * FULL) : 0;
       if (v > holds && water && z < (FULL >> 2) * 3) {
         let d = v - holds;
-        if (d > CRUMB) d = (d + 15) >> 4;
+        if (d > CRUMB) d = (d + 63) >> 6;
         d = Math.min(d, Math.max(0, Math.floor(((PH.BOIL - t) * c * FULL) / PH.L_STEAM)));
         if (d > 0) {
           if (m === 0) kind[i] = LIQUID.WATER;
@@ -820,28 +830,36 @@ function moveSteam(w: World, f: Fluid): void {
   }
 }
 
-/** A piece of ice that touches no other ice and no matter, with nothing under it, drops. */
+/**
+ * Ice without support drops: a solid piece when it touches no other ice and no matter, thin ice (a frozen drop, snow)
+ * whenever there is room under it. What lands on ice joins it.
+ */
 function dropIce(w: World, f: Fluid): void {
   const { ice, liq, cls } = f;
   const { gx, gy } = w.params;
   if (gx === 0 && gy === 0) return;
   const W = w.w, H = w.h;
   const g = gy * W + gx;
+  const heat = (f.rules & FR.heat) !== 0;
   for (let k = 0; k < w.n; k++) {
     const i = g > 0 ? w.n - 1 - k : k;
     const z = ice[i];
-    if (z === 0 || cls[i] === PORES) continue;
+    if (z === 0 || cls[i] === PORES || cls[i] === SOLID) continue;
     const x = i % W, y = (i / W) | 0;
     const bx = x + gx, by = y + gy;
     if (bx < 0 || by < 0 || bx >= W || by >= H) continue;
     const j = by * W + bx;
-    if (cls[j] !== OPEN || ice[j] > 0 || liq[j] > FULL >> 2 || (liq[j] > 0 && f.kind[j] !== LIQUID.WATER)) continue;
-    const held = (a: number) => cls[a] === SOLID || cls[a] === PORES || ice[a] > 0;
-    if ((x > 0 && held(i - 1)) || (x < W - 1 && held(i + 1)) || (y > 0 && held(i - W)) || (y < H - 1 && held(i + W))) continue;
-    if (f.rules & FR.heat) w.temp[j] = mixed(w.temp[j], liq[j], w.temp[i], z);
-    ice[j] = z;
+    if (cls[j] !== OPEN || ice[j] + z > FULL || liq[j] > FULL >> 2 || (liq[j] > 0 && f.kind[j] !== LIQUID.WATER)) continue;
+    if (z >= FULL >> 2) {
+      if (ice[j] > 0) continue;
+      const held = (a: number) => cls[a] === SOLID || cls[a] === PORES || ice[a] >= FULL >> 2;
+      if ((x > 0 && held(i - 1)) || (x < W - 1 && held(i + 1)) || (y > 0 && held(i - W)) || (y < H - 1 && held(i + W))) continue;
+    }
+    if (heat) w.temp[j] = mixed(w.temp[j], liq[j] + ice[j], w.temp[i], z);
+    ice[j] += z;
     ice[i] = 0;
-    const c = cls[i]; cls[i] = OPEN; cls[j] = c;
+    cls[i] = OPEN;
+    cls[j] = ice[j] >= (FULL >> 2) * 3 ? ICED : OPEN;
   }
 }
 
