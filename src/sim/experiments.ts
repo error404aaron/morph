@@ -231,7 +231,7 @@ const WET: Experiment[] = [
   {
     id: 'drops',
     name: 'Drops',
-    blurb: 'Water and syrup without weight pull themselves round.',
+    blurb: 'Water and oil without weight pull themselves round.',
     hint: 'Push the drops together, or pour a new one.',
     wet: 3,
     build(seed) {
@@ -240,9 +240,9 @@ const WET: Experiment[] = [
       pour(w, f, 16, 22, 46, 52);
       pour(w, f, 76, 30, 112, 42);
       pour(w, f, 20, 80, 30, 120);
-      drop(w, f, 82, 84, 18, LIQUID.SYRUP);
+      drop(w, f, 82, 84, 18, LIQUID.OIL);
       pour(w, f, 40, 134, 60, 154);
-      drop(w, f, 96, 132, 6, LIQUID.SYRUP, 17);
+      drop(w, f, 96, 132, 6, LIQUID.OIL, 17);
       for (let k = 0; k < 14; k++) {
         const x = 6 + nextInt(w.rng, w.w - 16), y = 6 + nextInt(w.rng, w.h - 16), r = 2 + nextInt(w.rng, 3);
         pour(w, f, x, y, x + r, y + r);
@@ -347,7 +347,7 @@ const WET: Experiment[] = [
       rect(w, 106, 118, 108, 149, M.WALL);
       rect(w, 78, 112, 88, 118, M.WALL);
       rect(w, 1, 24, 14, 26, M.WALL);
-      f.taps.push({ x: 13, y: 21, r: 2, rate: FULL >> 3, kind: LIQUID.WATER, temp: 0.2 }, { x: 117, y: 141, r: 8, rate: -(FULL >> 1), kind: LIQUID.WATER, temp: 0.2 });
+      f.taps.push({ x: 13, y: 21, r: 2, rate: FULL >> 3, kind: LIQUID.WATER, temp: 0.2 }, ...[112, 118, 124].map((x) => ({ x, y: 146, r: 3, rate: -(FULL >> 1), kind: LIQUID.WATER, temp: 0.2 })));
       return w;
     },
   },

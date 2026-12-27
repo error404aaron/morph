@@ -97,7 +97,7 @@ describe('v11.1: the layer in saves and replays', () => {
   const drive = (e: Engine, ticks: number) => {
     for (let t = 0; t < ticks; t++) {
       const k = e.world.tick;
-      if (k % 31 === 0) e.queue({ k: 'pour', what: (['water', 'ice', 'steam', 'water', 'syrup'] as const)[(k / 31) % 5], x: 20 + (k % 80), y: 30 + (k % 60), r: 3 });
+      if (k % 31 === 0) e.queue({ k: 'pour', what: (['water', 'ice', 'steam', 'water', 'oil'] as const)[(k / 31) % 5], x: 20 + (k % 80), y: 30 + (k % 60), r: 3 });
       if (k % 47 === 0) e.queue({ k: 'brush', tool: 'draw', mat: M.FEED, x: 60, y: 20, r: 4 });
       if (k % 59 === 0) e.queue({ k: 'brush', tool: 'heat', x: 40 + (k % 50), y: 120, r: 6 });
       if (k % 89 === 0) e.queue({ k: 'brush', tool: 'erase', x: 40 + (k % 50), y: 130, r: 4 });
@@ -154,7 +154,7 @@ describe('v11.2: flow', () => {
     for (let k = 0; k < 8000; k++) {
       if (k % 13 === 0) {
         const x = nextInt(r, 40), y = nextInt(r, 40), n = nextInt(r, 12);
-        const what = (['water', 'water', 'syrup', 'ice', 'steam'] as const)[n % 5];
+        const what = (['water', 'water', 'oil', 'ice', 'steam'] as const)[n % 5];
         if (n < 5) applyInput(w, { k: 'pour', t: k, what, x, y, r: nextInt(r, 5) });
         else if (n < 7) applyInput(w, { k: 'brush', t: k, tool: 'draw', mat: [M.FEED, M.WALL, M.MESH, M.CRYSTAL][nextInt(r, 4)], x, y, r: 2 });
         else if (n < 9) applyInput(w, { k: 'brush', t: k, tool: 'erase', x, y, r: 3 });
@@ -208,7 +208,7 @@ describe('v11.3: drops and thick liquid', () => {
     }
     expect(Math.max(...R) / Math.min(...R)).toBeLessThan(1.12); // a square: 1.41
   });
-  it('syrup takes at least five times as long to spread as water', () => {
+  it('oil takes at least five times as long to spread as water', () => {
     const time = (kind: number) => {
       const w = tank(66, 30);
       fill(w, 1, 9, 15, 28, kind);
@@ -342,7 +342,42 @@ describe('v11.5 and v11.6: heat and phases', () => {
     w.temp.fill(0.2);
     run(w, 1200);
     expect(sum(F(w).vap)).toBeLessThan(FULL / 2);
-    expect(cy(F(w).liq)).toBeGreaterThan(56);
+    // most of it lies on the floor again; a film may cling to the roof
+    expect(sum(F(w).liq.filter((_, i) => i >= 30 * 56))).toBeGreaterThan(sum(F(w).liq) * 0.75);
+    expect(sum(F(w).liq.filter((_, i) => i >= 30 * 3 && i < 30 * 50))).toBeLessThan(sum(F(w).liq) * 0.15);
+  });
+});
+
+describe('v11.6: loose ice and oil', () => {
+  const mean = (w: World, a: Int32Array, ok: (i: number) => boolean = () => true) => { let m = 0, c = 0; for (let i = 0; i < w.n; i++) if (ok(i)) { m += a[i]; c += a[i] * ((i / w.w) | 0); } return c / m; };
+  it('ice that nothing holds falls as one piece and floats mostly under water; held ice stays', () => {
+    const w = tank(40, 60, FR_ALL, [0, 1], 0.11); // between the marks: nothing freezes, nothing melts
+    w.temp.fill(0.11);
+    fill(w, 1, 40, 38, 58);
+    for (let y = 10; y < 20; y++) for (let x = 15; x < 25; x++) applyInput(w, { k: 'pour', t: 0, what: 'ice', x, y, r: 0 });
+    for (let y = 1; y < 8; y++) applyInput(w, { k: 'pour', t: 0, what: 'ice', x: 5, y, r: 0 });
+    const t0 = fluidTotal(F(w));
+    run(w, 400);
+    const ice = F(w).ice, inBlock = (i: number) => i % 40 >= 10;
+    let rows = 0, under = 0, level = 60;
+    for (let y = 0; y < 60; y++) { let c = 0; for (let x = 10; x < 39; x++) if (ice[y * 40 + x] > 0) c++; if (c) { rows++; expect(c).toBe(10); } }
+    for (let y = 59; y > 0; y--) if (F(w).liq[y * 40 + 35] > FULL / 2) level = y;
+    for (let y = level; y < 60; y++) if (ice[y * 40 + 20] > 0) under++;
+    expect(rows).toBe(10);
+    expect(under).toBeGreaterThanOrEqual(8);
+    expect(mean(w, ice, inBlock)).toBeGreaterThan(35);
+    for (let y = 1; y < 8; y++) expect(ice[y * 40 + 5]).toBe(FULL);
+    expect(fluidTotal(F(w))).toBe(t0);
+  });
+  it('oil under water comes up and stays on top', () => {
+    const w = tank(30, 40);
+    fill(w, 1, 30, 28, 38, 1);
+    fill(w, 1, 18, 28, 29, 0);
+    const t0 = fluidTotal(F(w));
+    run(w, 600);
+    const oil = (i: number) => F(w).kind[i] === 1;
+    expect(mean(w, F(w).liq, oil) + 8).toBeLessThan(mean(w, F(w).liq, (i) => !oil(i)));
+    expect(fluidTotal(F(w))).toBe(t0);
   });
 });
 

@@ -21,6 +21,7 @@ export const HEAD = FULL >> 8;
 export const PORE = FULL >> 2;
 /** Smallest amount that wets a dry neighbour sideways. */
 const WET_MIN = FULL >> 6;
+const DRIP = FULL >> 2;
 /** A cell this overfull takes nothing more in. */
 const OVER = FULL * 8;
 /** Less than this beside a fuller neighbour joins it. */
@@ -60,14 +61,14 @@ export const FR = {
 } as const;
 export const FR_ALL = 127;
 
-export const LIQUID = { WATER: 0, SYRUP: 1 } as const;
-export const LIQUID_NAMES = ['Water', 'Syrup'];
+export const LIQUID = { WATER: 0, OIL: 1 } as const;
+export const LIQUID_NAMES = ['Water', 'Oil'];
 
 export interface Tap {
   x: number;
   y: number;
   r: number;
-  rate: number; // units per cell and tick; negative drains
+  rate: number; // units per cell and tick; negative drains, and takes grains with the water
   kind: number;
   temp: number;
 }
@@ -176,15 +177,19 @@ export function stepFluid(w: World, f: Fluid): void {
   survey(f);
   classify(w, f);
   if (f.taps.length) runTaps(w, f);
+  const weight = w.params.gx !== 0 || w.params.gy !== 0;
   if (R & FR.phase) {
-    if (f.anyVap) moveSteam(w, f);
-    if (f.anyIce) dropIce(w, f);
+    if (f.anyVap) for (let k = 0; k < 2; k++) moveSteam(w, f);
+    if (f.anyIce && weight) {
+      moveIce(w, f);
+      dropIce(w, f);
+    }
   }
+  if (f.two && weight) riseOil(w, f);
   f.tr.fill(0);
   f.td.fill(0);
   f.qr.fill(0);
   f.qd.fill(0);
-  const weight = w.params.gx !== 0 || w.params.gy !== 0;
   if (spans(w, f)) {
     if ((w.tick & 1) === 0) sweep(w, f);
     // drops without weight move slowly enough for half the steps
@@ -317,6 +322,11 @@ function runTaps(w: World, f: Fluid): void {
           const d = Math.min(liq[i], -t.rate);
           liq[i] -= d;
           f.added -= d;
+          // a drain takes the grains the water brings as well, or a stream would soon bury it
+          if (f.rules & FR.erode && t.kind === LIQUID.WATER) {
+            f.sed[i] = 0;
+            if (w.type[i] === M.FEED) { w.type[i] = M.EMPTY; w.energy[i] = 0; w.gene[i] = 0; w.age[i] = 0; cls[i] = OPEN; }
+          }
         } else if (cls[i] === OPEN && (liq[i] === 0 || kind[i] === t.kind)) {
           const d = Math.max(0, Math.min(t.rate, FULL - ice[i] - liq[i]));
           if (d === 0) continue;
@@ -415,7 +425,7 @@ function flow(w: World, f: Fluid, weight: boolean): void {
         let u = 0;
         let t = 0;
         if (ca === OPEN && cb === OPEN) {
-          const thick = kind[ma !== 0 ? a : b] === LIQUID.SYRUP;
+          const thick = kind[ma !== 0 ? a : b] === LIQUID.OIL;
           u = v[a] + (((dp * 3) / 8) | 0);
           if (thick) u -= (u / 4) | 0;
           else {
@@ -444,15 +454,22 @@ function flow(w: World, f: Fluid, weight: boolean): void {
         } else if (ca === SOLID || cb === SOLID) {
           // matter that moved onto liquid pushes it out; nothing flows into a solid
           t = ca === cb ? 0 : ca === SOLID ? ma >> 2 : -(mb >> 2);
-        } else if (seep) t = (dp / 8) | 0; // through grains: slow, no memory
+        } else if (seep) {
+          // through grains: half of the speed goes every step, so it creeps
+          u = v[a] + (((dp * 3) / 8) | 0);
+          u = (u / 2) | 0;
+          t = u;
+        }
         if (t > 0) {
           if (ma === 0 || mb > OVER || (mb === 0 && weight && G === 0 && t < WET_MIN && ca === OPEN)) t = 0;
           if (ma === 0) u = 0;
+          if (mb === 0 && G > 0 && ma < DRIP && ca === OPEN) t = 0; // the fall pass moves thin water down
           if (t > ma) t = ma;
           if ((out[a] += t) > ma) over = true;
         } else if (t < 0) {
           if (mb === 0 || ma > OVER || (ma === 0 && weight && G === 0 && -t < WET_MIN && cb === OPEN)) t = 0;
           if (mb === 0) u = 0;
+          if (ma === 0 && G < 0 && mb < DRIP && cb === OPEN) t = 0;
           if (-t > mb) t = -mb;
           if ((out[b] -= t) > mb) over = true;
         }
@@ -594,6 +611,8 @@ function fallAxis(w: World, f: Fluid, start: number, dir: number, count: number,
       if (cb === ICED || cb === SOLID) continue;
       const mb = liq[b];
       if (mb > 0 && kind[b] !== kind[a]) continue;
+      // a film under a ledge clings until there is enough of it for a drop
+      if (m < DRIP && mb === 0 && ca === OPEN && cb === OPEN && a - down >= 0 && a - down < cls.length && cls[a - down] !== OPEN) continue;
       const room = capOf(cb, ice[b]) - mb;
       if (room <= 0) continue;
       let d = m < room ? m : room;
@@ -601,7 +620,7 @@ function fallAxis(w: World, f: Fluid, start: number, dir: number, count: number,
         if (!seep) continue;
         if (d > PORE >> 4) d = PORE >> 4;
       }
-      else if (kind[a] === LIQUID.SYRUP && d > FULL >> 3 && mb > 0) d = FULL >> 3;
+      else if (kind[a] === LIQUID.OIL && d > FULL >> 3 && mb > 0) d = FULL >> 3;
       if (mb === 0) kind[b] = kind[a];
       if (heat && temp[a] !== temp[b]) temp[b] = mixed(temp[b], mb + ice[b], temp[a], d);
       if (sed[a] > 0) {
@@ -834,7 +853,7 @@ function changeState(w: World, f: Fluid): void {
       if (v > holds && water && z < (FULL >> 2) * 3) {
         // thick steam turns to mist in the air; thin steam only where it meets something: a wall, grains, ice or water
         let d = v - holds;
-        if (d > CRUMB) d = d > FULL >> 4 || meets(w, f, i) ? (d + 63) >> 6 : 0;
+        if (d > CRUMB) d = meets(w, f, i) ? (d + 15) >> 4 : d > FULL >> 4 ? (d + 63) >> 6 : 0;
         else if (!meets(w, f, i)) d = 0;
         d = Math.min(d, Math.max(0, Math.floor(((PH.BOIL - t) * c * FULL) / PH.L_STEAM)));
         if (d > 0) {
@@ -868,55 +887,157 @@ function meets(w: World, f: Fluid, i: number): boolean {
 function moveSteam(w: World, f: Fluid): void {
   const { vap, cls, qr, qd } = f;
   const W = w.w, H = w.h, n = w.n;
-  let any = false;
-  for (let i = 0; i < n; i++) if (vap[i] !== 0) { any = true; break; }
-  if (!any) return;
+  let lo = 0, hi = n - 1;
+  while (lo < n && vap[lo] === 0) lo++;
+  if (lo === n) return;
+  while (vap[hi] === 0) hi--;
+  const top = Math.max(0, ((lo / W) | 0) - 1), end = Math.min(H, ((hi / W) | 0) + 2);
   const { gx, gy } = w.params;
+  const lift = gx !== 0 && gy !== 0 ? 4 : 3;
   for (let axis = 0; axis < 2; axis++) {
     const step = axis === 0 ? 1 : W, q = axis === 0 ? qr : qd, g = axis === 0 ? gx : gy;
-    for (let y = 0; y < (axis === 0 ? H : H - 1); y++) {
+    for (let y = top; y < (axis === 0 || end < H ? end : H - 1); y++) {
       for (let x = 0; x < (axis === 0 ? W - 1 : W); x++) {
         const a = y * W + x, b = a + step;
         const va = vap[a], vb = vap[b];
         if ((va | vb) === 0 || cls[a] === SOLID || cls[b] === SOLID || cls[a] === ICED || cls[b] === ICED) { q[a] = 0; continue; }
-        let t = ((va - vb) / 8) | 0;
-        if (g > 0) t -= vb >> 2; else if (g < 0) t += va >> 2;
+        // it spreads as fast as one pass can without a cell giving more than it holds, and rises an eighth a pass
+        let t = (((va - vb) * 7) / 32) | 0;
+        if (g > 0) t -= vb >> lift; else if (g < 0) t += va >> lift;
         q[a] = t;
       }
     }
   }
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+  for (let y = top; y < end; y++) for (let x = 0; x < W; x++) {
     const a = y * W + x;
     if (x < W - 1 && qr[a] !== 0) { vap[a] -= qr[a]; vap[a + 1] += qr[a]; }
     if (y < H - 1 && qd[a] !== 0) { vap[a] -= qd[a]; vap[a + W] += qd[a]; }
   }
 }
 
+/** Everything the layer holds in one cell changes places with another's, heat included. */
+function swapCells(w: World, f: Fluid, a: number, b: number): void {
+  const { liq, ice, vap, kind, sed, cls } = f;
+  let t = liq[a]; liq[a] = liq[b]; liq[b] = t;
+  t = ice[a]; ice[a] = ice[b]; ice[b] = t;
+  t = vap[a]; vap[a] = vap[b]; vap[b] = t;
+  t = kind[a]; kind[a] = kind[b]; kind[b] = t;
+  t = sed[a]; sed[a] = sed[b]; sed[b] = t;
+  t = cls[a]; cls[a] = cls[b]; cls[b] = t;
+  if (f.rules & FR.heat) { t = w.temp[a]; w.temp[a] = w.temp[b]; w.temp[b] = t; }
+}
+
+/** Oil is lighter than water: where water lies on oil they change places, so oil comes up and stays on top. */
+function riseOil(w: World, f: Fluid): void {
+  const { liq, ice, kind } = f;
+  const { gx, gy } = w.params;
+  const W = w.w, H = w.h;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    if ((x + y + w.tick) & 1) continue;
+    const a = y * W + x, bx = x + gx, by = y + gy;
+    if (liq[a] === 0 || kind[a] !== LIQUID.WATER || bx < 0 || by < 0 || bx >= W || by >= H) continue;
+    const b = by * W + bx;
+    if (liq[b] === 0 || kind[b] !== LIQUID.OIL || (ice[a] | ice[b]) !== 0 || w.type[a] !== M.EMPTY || w.type[b] !== M.EMPTY) continue;
+    swapCells(w, f, a, b);
+  }
+}
+
+const THICK = FULL >> 2;
 /**
- * Ice without support drops: a solid piece when it touches no other ice and no matter, thin ice (a frozen drop, snow)
- * whenever there is room under it. What lands on ice joins it.
+ * A piece of ice that touches nothing that holds it falls as one body, a cell a tick. Water it lands in is pushed up past
+ * it, so nothing is lost, and it floats with about nine tenths under the surface.
  */
+function moveIce(w: World, f: Fluid): void {
+  const { ice, liq, sin: mark, out: q } = f;
+  const { type } = w;
+  const { gx, gy } = w.params;
+  const W = w.w, H = w.h, n = w.n;
+  const g = gy * W + gx;
+  mark.fill(0);
+  let tail = 0;
+  const near = (i: number, k: number): number => {
+    const x = i % W;
+    if (k === 0) return x > 0 ? i - 1 : -1;
+    if (k === 1) return x < W - 1 ? i + 1 : -1;
+    if (k === 2) return i >= W ? i - W : -1;
+    return i < n - W ? i + W : -1;
+  };
+  let loose = 0;
+  for (let i = 0; i < n; i++) {
+    if (ice[i] < THICK) continue;
+    let held = type[i] !== M.EMPTY;
+    for (let k = 0; k < 4 && !held; k++) { const j = near(i, k); held = j < 0 || type[j] !== M.EMPTY; }
+    if (held) { mark[i] = 1; q[tail++] = i; } else loose++;
+  }
+  if (loose === 0) return;
+  const spread = (from: number, id: number): void => {
+    for (let h = from; h < tail; h++) for (let k = 0; k < 4; k++) {
+      const j = near(q[h], k);
+      if (j >= 0 && mark[j] === 0 && ice[j] >= THICK) { mark[j] = id; q[tail++] = j; }
+    }
+  };
+  spread(0, 1);
+  const depth = (i: number): number => gy * ((i / W) | 0) + gx * (i % W);
+  let id = 1;
+  for (let k = 0; k < n; k++) {
+    const i = g > 0 ? n - 1 - k : k;
+    if (ice[i] < THICK || mark[i] !== 0) continue;
+    const from = tail;
+    mark[i] = ++id;
+    q[tail++] = i;
+    spread(from, id);
+    let line = 1 << 30, top = 1 << 30, down = true, up = true;
+    for (let h = from; h < tail; h++) {
+      const c = q[h], x = c % W, y = (c / W) | 0;
+      top = Math.min(top, depth(c));
+      for (let e = 0; e < 4; e++) {
+        const j = near(c, e);
+        if (j >= 0 && j !== c - g && mark[j] !== id && liq[j] > FULL >> 1) line = Math.min(line, depth(j));
+      }
+      const clear = (sx: number, sy: number): number => {
+        const bx = x + sx, by = y + sy;
+        if (bx < 0 || by < 0 || bx >= W || by >= H) return -1;
+        const j = by * W + bx;
+        return mark[j] === id || (type[j] === M.EMPTY && ice[j] < THICK) ? j : -1;
+      };
+      if (clear(gx, gy) < 0) down = false;
+      const j = clear(-gx, -gy);
+      if (j < 0 || (mark[j] !== id && liq[j] <= FULL >> 1)) up = false;
+    }
+    if (down && line < 1 << 30) {
+      let under = 0;
+      for (let h = from; h < tail; h++) if (depth(q[h]) >= line - 1) under++;
+      if (under * 10 > (tail - from) * 9) down = false;
+    }
+    if (line > top) up = false; // water that only lies on it does not lift it
+    if (up) down = false;
+    if (!up && !down) continue;
+    const s = down ? g : -g, way = down ? -1 : 1;
+    q.subarray(from, tail).sort((a, b) => way * (depth(a) - depth(b)) || a - b);
+    for (let h = from; h < tail; h++) {
+      const c = q[h];
+      swapCells(w, f, c, c + s);
+      mark[c + s] = id;
+    }
+  }
+}
+
+/** Thin ice (a frozen drop, snow) drops whenever there is room under it. What lands on ice joins it. */
 function dropIce(w: World, f: Fluid): void {
   const { ice, liq, cls } = f;
   const { gx, gy } = w.params;
-  if (gx === 0 && gy === 0) return;
   const W = w.w, H = w.h;
   const g = gy * W + gx;
   const heat = (f.rules & FR.heat) !== 0;
   for (let k = 0; k < w.n; k++) {
     const i = g > 0 ? w.n - 1 - k : k;
     const z = ice[i];
-    if (z === 0 || cls[i] === PORES || cls[i] === SOLID) continue;
+    if (z === 0 || z >= THICK || cls[i] === PORES || cls[i] === SOLID) continue;
     const x = i % W, y = (i / W) | 0;
     const bx = x + gx, by = y + gy;
     if (bx < 0 || by < 0 || bx >= W || by >= H) continue;
     const j = by * W + bx;
     if (cls[j] !== OPEN || ice[j] + z > FULL || liq[j] > FULL >> 2 || (liq[j] > 0 && f.kind[j] !== LIQUID.WATER)) continue;
-    if (z >= FULL >> 2) {
-      if (ice[j] > 0) continue;
-      const held = (a: number) => cls[a] === SOLID || cls[a] === PORES || ice[a] >= FULL >> 2;
-      if ((x > 0 && held(i - 1)) || (x < W - 1 && held(i + 1)) || (y > 0 && held(i - W)) || (y < H - 1 && held(i + W))) continue;
-    }
     if (heat) w.temp[j] = mixed(w.temp[j], liq[j] + ice[j], w.temp[i], z);
     ice[j] += z;
     ice[i] = 0;
@@ -926,7 +1047,7 @@ function dropIce(w: World, f: Fluid): void {
 }
 
 // ---------- tools ----------
-export type Pour = 'water' | 'syrup' | 'ice' | 'steam';
+export type Pour = 'water' | 'oil' | 'ice' | 'steam';
 
 export function pourCell(w: World, f: Fluid, what: Pour, i: number): void {
   if (w.type[i] !== M.EMPTY) return;
@@ -943,7 +1064,7 @@ export function pourCell(w: World, f: Fluid, what: Pour, i: number): void {
     if (f.liq[i] > 0 && f.kind[i] !== LIQUID.WATER) return;
     f.ice[i] += d;
   } else {
-    const kind = what === 'syrup' ? LIQUID.SYRUP : LIQUID.WATER;
+    const kind = what === 'oil' ? LIQUID.OIL : LIQUID.WATER;
     if (f.liq[i] > 0 && f.kind[i] !== kind) return;
     if (kind !== LIQUID.WATER && f.ice[i] > 0) return;
     f.liq[i] += d;

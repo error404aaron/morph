@@ -22,11 +22,11 @@ await page.goto(`http://127.0.0.1:${srv.address().port}/?renderer=engine`);
 await page.waitForFunction(() => !!window.__morph, null, { timeout: 60000 });
 await page.evaluate(() => { const r = window.__morph.renderer; window.__draw = r.draw.bind(r); r.draw = () => {}; });
 for (const s of spec) {
-  await page.evaluate((s) => { const m = window.__morph; m.loadExperiment(s.exp, 1); m.playing = false; m.syncControls(); m.setQuality(s.q ?? 2); const r = m.renderer; r.syncBuild = true; r.off7.add('ebr'); r.time = 3; r.fx10 = s.fx10 ?? 455; for (const k of [...r.skip]) r.skip.delete(k); r.skip.add('particles'); for (const k of s.off ?? []) r.skip.add(k); }, s);
+  await page.evaluate((s) => { const m = window.__morph; m.loadExperiment(s.exp, 1); m.playing = false; m.syncControls(); m.setQuality(s.q ?? 2); const r = m.renderer; r.syncBuild = true; r.off7.add('ebr'); r.time = 3; r.fx10 = s.fx10 ?? 455; for (const k of [...r.skip]) r.skip.delete(k); r.skip.add('particles'); r.vs.lastTick = -1; for (let i = 0; i < 120; i++) { const j = r.vs.update(m.engine.world, 16); if (r.physOn) r.dyn6.update(m.engine.world, r.vs, 16, j, r.vs.touch); } for (const k of s.off ?? []) r.skip.add(k); }, s);
   for (const at of s.at) {
     const d = await page.evaluate(async ([s, at]) => {
       const m = window.__morph, r = m.renderer, e = m.engine;
-      while (e.world.tick < at) { for (const a of s.acts ?? []) if (a.t === e.world.tick) e.queue(a); e.tick(); if (at - e.world.tick < 30) { r.water11?.prepare(e.world); r.vs.update(e.world, 16); if (r.physOn) r.dyn6.update(e.world, r.vs, 16, false, r.vs.touch); } }
+      while (e.world.tick < at) { for (const a of s.acts ?? []) if (a.t === e.world.tick) e.queue(a); e.tick(); if (at - e.world.tick < 90) { r.water11?.prepare(e.world); r.vs.update(e.world, 16); if (r.physOn) r.dyn6.update(e.world, r.vs, 16, false, r.vs.touch); } }
       const c = r.view.camera; c.reset(true); if (s.z) c.zoomAt(s.z, c.gw * (s.cx ?? 0.5), c.gh * (s.cy ?? 0.5), true);
       r.time = 3 + at / 60; r.invalidate7(); window.__draw(e.world, 1000, 0);
       const px = r.readFrame(); let b = ''; for (let i = 0; i < px.length; i += 0x8000) b += String.fromCharCode.apply(null, px.subarray(i, i + 0x8000));

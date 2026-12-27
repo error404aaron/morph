@@ -146,6 +146,8 @@ void main() {
 const DOME_MAX = 14;
 const DOME = new Uint8Array(256);
 
+const DROP = FULL >> 3;
+
 export class WaterLayer {
   private a: Uint8Array;
   private b: Uint8Array;
@@ -239,7 +241,14 @@ export class WaterLayer {
       const v = vap[i];
       if (t === M.EMPTY) {
         // a thin falling stream is drawn as wide as it looks at speed, a pool's surface as high as it stands
-        if (m > 0 && m < FULL && g !== 0) { const j = i + g; if (j >= 0 && j < w.n && type[j] === M.EMPTY && liq[j] + ice[j] < FULL >> 1) m = Math.min(FULL, m * 3); }
+        if (m < FULL && g !== 0) {
+          const j = i + g, j2 = j + g;
+          if (j >= 0 && j < w.n && type[j] === M.EMPTY && liq[j] + ice[j] < FULL >> 1) {
+            if (m > 0) m = Math.min(FULL, m * 5);
+            // a drop on its way down is drawn with a short tail, or one cell of it would hardly show
+            if (m < FULL >> 1 && liq[j] >= DROP && j2 >= 0 && j2 < w.n && type[j2] === M.EMPTY && liq[j2] < FULL >> 1) { m = (FULL >> 3) * 7; k = kind[j]; }
+          }
+        }
       } else {
         // matter hides the sheet behind its own body: carry the neighbours' level under its edge, so no gap shows
         let bm = 0, bz = 0;

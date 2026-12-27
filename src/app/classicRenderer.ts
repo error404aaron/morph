@@ -155,7 +155,7 @@ export class ClassicRenderer implements WorldRenderer {
           const k = Math.min(1, m / FULL) * most;
           if (k > 0) c = rgba(clamp((c & 255) * (1 - k) + r * k), clamp(((c >> 8) & 255) * (1 - k) + g * k), clamp(((c >> 16) & 255) * (1 - k) + b * k));
         };
-        if (f.kind[i] === LIQUID.SYRUP) over(f.liq[i], 205, 140, 34, 0.85);
+        if (f.kind[i] === LIQUID.OIL) over(f.liq[i], 205, 140, 34, 0.85);
         else over(f.liq[i], 40, 116, 214, 0.8);
         over(f.ice[i], 196, 226, 244, 0.9);
         over(f.vap[i], 210, 218, 230, 0.6);

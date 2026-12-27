@@ -90,7 +90,7 @@ const MAT_SWATCH: Record<number, string> = {
 /** v11 brushes: offered only in a scene that has the liquid layer. */
 const POURS: { id: Pour; name: string; sw: string }[] = ([
   { id: 'water', name: 'Water', rel: 1, sw: 'radial-gradient(circle at 35% 30%, #d8f1ff 0 12%, #4aa3e8 40%, #174a86 100%)' },
-  { id: 'syrup', name: 'Syrup', rel: 3, sw: 'radial-gradient(circle at 35% 30%, #ffe9b0 0 12%, #dc9a2c 45%, #7a430c 100%)' },
+  { id: 'oil', name: 'Oil', rel: 3, sw: 'radial-gradient(circle at 35% 30%, #ffe9b0 0 12%, #dc9a2c 45%, #7a430c 100%)' },
   { id: 'ice', name: 'Ice', rel: 6, sw: 'linear-gradient(135deg, #ffffff 0%, #cfe9f7 45%, #86b4d2 100%)' },
   { id: 'steam', name: 'Steam', rel: 6, sw: 'radial-gradient(circle at 50% 55%, #eef2f7 0 20%, #98a4b5 70%, #5a6473 100%)' },
 ] as { id: Pour; name: string; rel: number; sw: string }[]).filter((p) => p.rel <= REL11);
@@ -565,7 +565,7 @@ class App {
       <h3>Saves</h3>
       <div class="btn-row"><button class="btn accent" id="save-btn">Save now</button><button class="btn" id="replay-btn">Replay &amp; verify</button></div>
       <div id="slots"></div>
-      <div class="btn-row"><button class="btn" id="older-btn">Copy saves from older versions</button></div>
+      <div class="btn-row" style="margin-top:10px"><button class="btn" id="older-btn">Copy saves from older versions</button></div>
       <h3>Gravity</h3>
       <div class="seg" id="grav">
         <button data-g="0,1">Down</button><button data-g="0,-1">Up</button><button data-g="-1,0">Left</button><button data-g="1,0">Right</button><button data-g="0,0">Off</button>
