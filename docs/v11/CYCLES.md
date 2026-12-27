@@ -44,3 +44,24 @@ hooks in world, step, hash, inputs, serialize and experiments, the brush and sce
    drawn with a short tail.
 5. The river buried its own drain with sand and flooded the scene. A drain now takes the grains the water brings.
 6. Bright orange walls in early frames were the frame script's, not the app's: it froze the glow of a scene that had just loaded.
+7. Water shut inside oil took in steam until one cell held 52 cells' worth. Steam now condenses only where there is room.
+
+## Predictions against results (Dec 27 2026, version 11.9.0-exp.1)
+| | Result | Label |
+|---|---|---|
+| P11.1a hashes and version 1 saves | **held**: all six scenes at 0, 300, 3,000 and 20,000 ticks, driven run, replay, save checksum | EMU |
+| P11.1b empty layer leaves matter alone | **held** | EMU |
+| P11.2a U-tube within 1% | **held** | EMU |
+| P11.2b constant over 100,000 ticks of random input | **held** in Open Basin on the final code, and in River and Thaw on the code before finding 7's one-line fix | EMU |
+| P11.2c compression alone is too slow | **held**; flow memory was needed from the start | EMU |
+| P11.3a blob ends 0.9 to 1.1 | **held**: widest to narrowest 1.07 after 20 s; it takes longer than first tested (400 ticks was too short, 800 is enough) | EMU |
+| P11.3b thick liquid at least 5 times slower | **held** | EMU |
+| P11.6a level temperature while melting | **held** | EMU |
+| P11.9a 1.5 ms a tick on the phone, a quarter wet | **open**: needs the phone. On this machine 1.9 to 2.1 ms at a quarter wet, 3.4 ms in Thaw, 0.00 with no layer | EMU |
+
+Other checks on 11.9.0-exp.1: 115 unit tests; WebKit suite 15 of 15; Chromium suite 31 of 31 (run on the build before finding 7's fix);
+water app check 9 of 9 (picker, touch brush, replay, saves, copy of older saves, Classic, offline, benchmark); each of the nine builds opens
+and runs its scenes. Thirteen scenes give the same hash in Node, Chromium and WebKit. Pictures of the old scenes against v10: 0 to 43 of 5.3 million
+values differ by 1 to 4 steps, and v10 against itself differs by 17. Drawing the water added 0 to 8% to a software-drawn frame.
+
+Unknown until the phone: frame rate and touch delay in the water scenes, how it looks there, whether replay matches there.
