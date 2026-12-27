@@ -165,7 +165,7 @@ describe('v11.2: flow', () => {
       step(w);
       if (k % 50 === 0) {
         expect(fluidTotal(F(w))).toBe(F(w).added);
-        for (let i = 0; i < w.n; i++) if (F(w).liq[i] < 0 || F(w).ice[i] < 0 || F(w).vap[i] < 0 || F(w).liq[i] > FULL * 40) throw new Error(`cell ${i} out of range at ${k}`);
+        for (let i = 0; i < w.n; i++) if (F(w).liq[i] < 0 || F(w).ice[i] < 0 || F(w).vap[i] < 0 || F(w).liq[i] + F(w).ice[i] > FULL * 8) throw new Error(`cell ${i} out of range at ${k}`);
       }
     }
   });

@@ -850,8 +850,8 @@ function changeState(w: World, f: Fluid): void {
     }
     if (v > 0 || (m > 0 && t > PH.DAMP)) {
       const holds = t > PH.DAMP ? Math.floor((t - PH.DAMP) * 1.5 * FULL) : 0;
-      if (v > holds && water && z < (FULL >> 2) * 3) {
-        // thick steam turns to mist in the air; thin steam only where it meets something: a wall, grains, ice or water
+      if (v > holds && water && m + z < FULL && z < (FULL >> 2) * 3) {
+        // only where there is room for it, so water shut in by oil does not swell. Thick steam turns to mist in the air; thin steam only where it meets something: a wall, grains, ice or water
         let d = v - holds;
         if (d > CRUMB) d = meets(w, f, i) ? (d + 15) >> 4 : d > FULL >> 4 ? (d + 63) >> 6 : 0;
         else if (!meets(w, f, i)) d = 0;
