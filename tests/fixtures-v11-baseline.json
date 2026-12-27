@@ -1,0 +1,80 @@
+{
+ "crystal-garden": {
+  "plain": {
+   "0": "bddea7dc",
+   "300": "568a8d0d",
+   "3000": "457aca6e",
+   "20000": "a0940ba3"
+  },
+  "driven": "93d36507",
+  "replay": "93d36507",
+  "saveVersion": 1,
+  "saveSha256": "e9545c709dceb7ff9b9ea36ddce6198fc9a430131f9dfcf8af1c1834d7e7e9d3",
+  "saveBytes": 730148
+ },
+ "healing-bridge": {
+  "plain": {
+   "0": "83a7f2e8",
+   "300": "db0f2811",
+   "3000": "4633ecaa",
+   "20000": "1cdf2a1c"
+  },
+  "driven": "013f8365",
+  "replay": "013f8365",
+  "saveVersion": 1,
+  "saveSha256": "5aad62849d3d9081bb775070f39e99e910b02167a9457fb9171643acb4b0eda9",
+  "saveBytes": 730146
+ },
+ "fire-lattice": {
+  "plain": {
+   "0": "a8dbc797",
+   "300": "526774ec",
+   "3000": "35ed3df1",
+   "20000": "b8e8c3a5"
+  },
+  "driven": "6365de43",
+  "replay": "6365de43",
+  "saveVersion": 1,
+  "saveSha256": "0a3525dbb412f55a30b3b28ce074d3237cdf652405c90bddfbf94665978a7064",
+  "saveBytes": 730144
+ },
+ "replicator-soup": {
+  "plain": {
+   "0": "adf88e9c",
+   "300": "8619e721",
+   "3000": "f731ace3",
+   "20000": "ea7b1d61"
+  },
+  "driven": "ef1250b6",
+  "replay": "ef1250b6",
+  "saveVersion": 1,
+  "saveSha256": "cf265f8b40754980326aaf463c6c57f75b07cef063a1231336531c9e04d4dd38",
+  "saveBytes": 730147
+ },
+ "avalanche": {
+  "plain": {
+   "0": "0ffd7f00",
+   "300": "df224130",
+   "3000": "033d1806",
+   "20000": "82bb4663"
+  },
+  "driven": "8080038a",
+  "replay": "8080038a",
+  "saveVersion": 1,
+  "saveSha256": "6b527d08f605388c7febeabbe9b560c791ce14318ca10ae9cc0ccc324180126e",
+  "saveBytes": 730141
+ },
+ "selection-pressure": {
+  "plain": {
+   "0": "65458221",
+   "300": "6c5cfff9",
+   "3000": "952aea69",
+   "20000": "413f2a5c"
+  },
+  "driven": "c62f5553",
+  "replay": "c62f5553",
+  "saveVersion": 1,
+  "saveSha256": "db8ac26c8111dcce42c136fc5ccd178aa3e4524b32dbf94efee4ecc2e55a8b23",
+  "saveBytes": 730150
+ }
+}
