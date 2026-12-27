@@ -1,8 +1,8 @@
-/* MORPH v8 service worker: precache the app shell, serve cache-first, update in the background. */
+/* MORPH service worker: precache the app shell, serve cache-first, update in the background. */
 const VERSION = '__VERSION__';
 // Each MORPH build family keeps its own cache prefix: v1, the v2-v7 previews and the main address can share an origin
 // (CacheStorage is per origin, not per scope) without one deleting another's offline copy.
-const PREFIX = 'morph-v10-';
+const PREFIX = 'morph-v11-';
 const CACHE = `${PREFIX}${VERSION}`;
 const PRECACHE = __PRECACHE__;
 const SCOPE = new URL(self.registration.scope).pathname; // e.g. /morph/v7/

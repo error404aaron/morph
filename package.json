@@ -1,7 +1,7 @@
 {
   "name": "morph",
-  "version": "10.10.0-exp.1",
-  "description": "MORPH v10: programmable-matter simulation PWA with the MORPH Engine 3D renderer",
+  "version": "11.9.0-exp.1",
+  "description": "MORPH v11: programmable-matter simulation PWA with the MORPH Engine 3D renderer and a liquid layer",
   "scripts": {
     "dev": "vite",
     "typecheck": "tsc --noEmit -p .",

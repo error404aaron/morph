@@ -1,5 +1,6 @@
 import { M, geneDir, geneMeta, geneTol } from '../sim/materials';
 import type { World } from '../sim/world';
+import { FULL, LIQUID } from '../sim/fluid';
 import { Viewport, type WorldRenderer } from '../render/types';
 import type { DrawRect } from '../render/camera';
 
@@ -98,6 +99,7 @@ export class ClassicRenderer implements WorldRenderer {
     const { type, temp, energy, gene, blue } = w;
     const W = w.w;
     const heatView = this.heatView;
+    const f = w.ext?.fluid;
     const bg0 = BG[0], bg1 = BG[1], bg2 = BG[2];
     for (let i = 0; i < w.n; i++) {
       const t = type[i];
@@ -146,6 +148,17 @@ export class ClassicRenderer implements WorldRenderer {
           break;
         default:
           c = rgba(255, 0, 255);
+      }
+      if (f && (f.liq[i] | f.ice[i] | f.vap[i]) !== 0) {
+        // v11: water, ice and steam laid over the cell in that order, by how much of each it holds
+        const over = (m: number, r: number, g: number, b: number, most: number) => {
+          const k = Math.min(1, m / FULL) * most;
+          if (k > 0) c = rgba(clamp((c & 255) * (1 - k) + r * k), clamp(((c >> 8) & 255) * (1 - k) + g * k), clamp(((c >> 16) & 255) * (1 - k) + b * k));
+        };
+        if (f.kind[i] === LIQUID.SYRUP) over(f.liq[i], 205, 140, 34, 0.85);
+        else over(f.liq[i], 40, 116, 214, 0.8);
+        over(f.ice[i], 196, 226, 244, 0.9);
+        over(f.vap[i], 210, 218, 230, 0.6);
       }
       if (heatView) {
         const hc = thermal[(tc * 255) | 0];

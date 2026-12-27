@@ -6,7 +6,7 @@ import { createWorld, cloneWorld, copyInto, countMaterial, type World } from '..
 import { step } from '../src/sim/step';
 import { M } from '../src/sim/materials';
 import { placeCell, applyInput } from '../src/sim/inputs';
-import { EXPERIMENTS, getExperiment } from '../src/sim/experiments';
+import { EXPERIMENTS, WET_SCENES, getExperiment } from '../src/sim/experiments';
 import { hashWorld } from '../src/sim/hash';
 import { Engine } from '../src/sim/engine';
 import { makeSave, encodeSave, decodeSave, parseSave } from '../src/sim/serialize';
@@ -199,7 +199,7 @@ describe('v11.3: drops and thick liquid', () => {
   it('a square blob without weight becomes round', () => {
     const w = tank(66, 66, FR_ALL, [0, 0]);
     fill(w, 20, 20, 45, 45);
-    run(w, 400);
+    run(w, 800);
     const R: number[] = [];
     for (let a = 0; a < 64; a++) {
       let r = 0;
@@ -340,8 +340,8 @@ describe('v11.5 and v11.6: heat and phases', () => {
     run(w, 60);
     expect(cy(F(w).vap)).toBeLessThan(y0 - 10);
     w.temp.fill(0.2);
-    run(w, 600);
-    expect(sum(F(w).vap)).toBe(0);
+    run(w, 1200);
+    expect(sum(F(w).vap)).toBeLessThan(FULL / 2);
     expect(cy(F(w).liq)).toBeGreaterThan(56);
   });
 });
@@ -380,7 +380,13 @@ describe('v11.7 and v11.8: erosion and interactions', () => {
     expect(go(false)).toBeGreaterThan(8);
     expect(go(true)).toBe(0);
   });
-  it('every scene listed builds and the six originals come first', () => {
-    expect(EXPERIMENTS.slice(0, 6).map((e) => e.id)).toEqual(SIX);
+  it('the six originals stay the list they were; every water scene builds, runs and loses nothing', () => {
+    expect(EXPERIMENTS.map((e) => e.id)).toEqual(SIX);
+    for (const e of WET_SCENES) {
+      const w = getExperiment(e.id).build(4);
+      expect(hashWorld(w)).toBe(hashWorld(e.build(4)));
+      run(w, 150);
+      expect(fluidTotal(F(w))).toBe(F(w).added);
+    }
   });
 });

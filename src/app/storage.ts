@@ -9,7 +9,10 @@ export interface SaveRecord {
 }
 export type SaveMeta = Omit<SaveRecord, 'bytes'> & { size: number };
 
-const DB = 'morph';
+// v11 keeps its saves in a list of its own: the list every older MORPH shares holds files v11 can read, but v11's water
+// scenes would not open there.
+const DB = 'morph-v11';
+const OLD_DB = 'morph';
 const STORE = 'saves';
 
 function open(): Promise<IDBDatabase> {
@@ -46,6 +49,36 @@ export async function listSaves(): Promise<SaveMeta[]> {
   return all
     .map(({ bytes, ...m }) => ({ ...m, size: bytes.byteLength }))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+/** Copies the saves of the older versions into v11's list (never the other way, and nothing there is changed). */
+export async function copyOlderSaves(): Promise<number> {
+  const old = await new Promise<IDBDatabase | null>((resolve) => {
+    const req = indexedDB.open(OLD_DB);
+    req.onupgradeneeded = () => req.transaction?.abort(); // there is no older list: leave none behind
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => resolve(null);
+  });
+  if (!old) return 0;
+  try {
+    if (!old.objectStoreNames.contains(STORE)) return 0;
+    const all = await new Promise<SaveRecord[]>((resolve, reject) => {
+      const req = old.transaction(STORE, 'readonly').objectStore(STORE).getAll() as IDBRequest<SaveRecord[]>;
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error ?? new Error('Storage error'));
+    });
+    const have = new Set((await listSaves()).map((s) => s.id));
+    let n = 0;
+    for (const r of all) {
+      const id = r.id === 'autosave' ? 'older-autosave' : r.id;
+      if (have.has(id)) continue;
+      await putSave({ ...r, id, name: r.id === 'autosave' ? 'Older autosave' : r.name });
+      n++;
+    }
+    return n;
+  } finally {
+    old.close();
+  }
 }
 
 export async function requestPersistence(): Promise<boolean> {

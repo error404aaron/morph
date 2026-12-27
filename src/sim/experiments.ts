@@ -2,7 +2,8 @@ import { M } from './materials';
 import { nextInt, chance } from './rng';
 import { createWorld, defaultParams, GRID_H, type Params, type World } from './world';
 import { placeCell } from './inputs';
-import { createFluid, FR_ALL, FULL, HEAD, LIQUID, type Fluid } from './fluid';
+import { REL11, rulesOf } from './rel11';
+import { createFluid, FULL, HEAD, LIQUID, type Fluid } from './fluid';
 
 const Y = (f: number) => Math.round(GRID_H * f);
 /** Key coordinates, exported so tests and docs can target structures. */
@@ -170,7 +171,7 @@ export const EXPERIMENTS: Experiment[] = [
 ];
 
 /** Gives a world the liquid layer. Everything after this may place liquid. */
-function wet(w: World, seed: number, rules = FR_ALL): Fluid {
+function wet(w: World, seed: number, rules = rulesOf(REL11)): Fluid {
   const f = createFluid(w.n, w.h, seed, rules);
   w.ext = { fluid: f };
   return f;
@@ -188,6 +189,12 @@ function pour(w: World, f: Fluid, x0: number, y0: number, x1: number, y1: number
       f.added += m;
     }
 }
+function drop(w: World, f: Fluid, cx: number, cy: number, r: number, kind: number = LIQUID.WATER, rx = r): void {
+  for (let y = cy - r; y <= cy + r; y++) {
+    const h = Math.floor(rx * Math.sqrt(Math.max(0, 1 - ((y - cy) * (y - cy)) / (r * r + r))));
+    pour(w, f, cx - h, y, cx + h, y, 'liq', kind);
+  }
+}
 /** A wall drawn as a slope, `t` cells thick. */
 function ramp(w: World, x0: number, y0: number, x1: number, y1: number, t: number, mat: number = M.WALL): void {
   const n = Math.abs(x1 - x0);
@@ -198,7 +205,7 @@ function ramp(w: World, x0: number, y0: number, x1: number, y1: number, t: numbe
 }
 
 /** v11 scenes: the only ones with a liquid layer. The six above are never given one. */
-export const WET_SCENES: Experiment[] = [
+const WET: Experiment[] = [
   {
     id: 'dam',
     name: 'The Dam',
@@ -233,9 +240,9 @@ export const WET_SCENES: Experiment[] = [
       pour(w, f, 16, 22, 46, 52);
       pour(w, f, 76, 30, 112, 42);
       pour(w, f, 20, 80, 30, 120);
-      pour(w, f, 62, 68, 98, 104, 'liq', LIQUID.SYRUP);
+      drop(w, f, 82, 84, 18, LIQUID.SYRUP);
       pour(w, f, 40, 134, 60, 154);
-      pour(w, f, 80, 126, 112, 134, 'liq', LIQUID.SYRUP);
+      drop(w, f, 96, 132, 6, LIQUID.SYRUP, 17);
       for (let k = 0; k < 14; k++) {
         const x = 6 + nextInt(w.rng, w.w - 16), y = 6 + nextInt(w.rng, w.h - 16), r = 2 + nextInt(w.rng, 3);
         pour(w, f, x, y, x + r, y + r);
@@ -348,8 +355,8 @@ export const WET_SCENES: Experiment[] = [
     id: 'basin',
     name: 'Open Basin',
     blurb: 'An empty tank, a little water and some grains. Yours to fill.',
-    hint: 'Pour water, syrup, ice or steam and build around it.',
-    wet: 8,
+    hint: 'Pour water and build around it.',
+    wet: 1,
     build(seed) {
       const w = world(seed, { gx: 0, gy: 1, ambient: 0.2 });
       const f = wet(w, seed);
@@ -365,6 +372,7 @@ export const WET_SCENES: Experiment[] = [
     },
   },
 ];
+export const WET_SCENES = WET.filter((e) => (e.wet ?? 0) <= REL11);
 /** Every scene by id: the six originals, then the wet ones. */
 export function getExperiment(id: string): Experiment {
   const e = EXPERIMENTS.find((x) => x.id === id) ?? WET_SCENES.find((x) => x.id === id);

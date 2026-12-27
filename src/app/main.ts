@@ -1,6 +1,8 @@
 import './styles.css';
 import { Engine, replayLog } from '../sim/engine';
-import { EXPERIMENTS, getExperiment } from '../sim/experiments';
+import { EXPERIMENTS, WET_SCENES, getExperiment } from '../sim/experiments';
+import { REL11 } from '../sim/rel11';
+import { fluidTotal, FULL, type Pour } from '../sim/fluid';
 import { M, MATERIAL_NAMES } from '../sim/materials';
 import { step } from '../sim/step';
 import { hashWorld } from '../sim/hash';
@@ -16,7 +18,7 @@ import { FX10_ROWS, FX10_ALL, FX10_DEF, FX10_RAYS, FX10, S10_DEF } from '../engi
 import { nearestRank } from './stats';
 import { QualityController, LEVELS, type QualityMode, type Pace10 } from '../render/quality';
 import type { WorldRenderer } from '../render/types';
-import { putSave, getSave, listSaves, deleteSave, requestPersistence, type SaveMeta } from './storage';
+import { putSave, getSave, listSaves, deleteSave, copyOlderSaves, requestPersistence, type SaveMeta } from './storage';
 import { ICON } from './icons';
 
 const TICK_MS = 1000 / 60;
@@ -36,7 +38,8 @@ const AUTO_CAP_MS = 20000;
 const PREF_NS = typeof location !== 'undefined' && /^\/morph\/(index\.html)?$/.test(location.pathname) ? 'morph.main.'
   // v9.1: the /morph/v9/ preview keeps its effect settings and run logs apart from /morph/v8/ (v8 finding 66)
   : typeof location !== 'undefined' && /^\/morph\/v9\//.test(location.pathname) ? 'morph.v9p.'
-  : typeof location !== 'undefined' && /^\/morph\/v10\//.test(location.pathname) ? 'morph.v10p.' : 'morph.'; // v10: likewise
+  : typeof location !== 'undefined' && /^\/morph\/v10\//.test(location.pathname) ? 'morph.v10p.' // v10: likewise
+  : typeof location !== 'undefined' && /^\/morph\/v11\//.test(location.pathname) ? 'morph.v11p.' : 'morph.'; // v11: likewise
 // v8.2.15: where the sustained run keeps its progress (one run, overwritten by the next)
 const SUSTAIN_KEY = PREF_NS + 'v8.sustain';
 // v8.2.15-rc.1: the last touch test
@@ -84,6 +87,13 @@ const MAT_SWATCH: Record<number, string> = {
   [M.WALL]: 'linear-gradient(160deg, #5c6478, #2a3040)',
   [M.HEATER]: 'radial-gradient(circle at 50% 50%, #fff3c0 0 10%, #ff9a30 35%, #ff2d55 100%)',
 };
+/** v11 brushes: offered only in a scene that has the liquid layer. */
+const POURS: { id: Pour; name: string; sw: string }[] = ([
+  { id: 'water', name: 'Water', rel: 1, sw: 'radial-gradient(circle at 35% 30%, #d8f1ff 0 12%, #4aa3e8 40%, #174a86 100%)' },
+  { id: 'syrup', name: 'Syrup', rel: 3, sw: 'radial-gradient(circle at 35% 30%, #ffe9b0 0 12%, #dc9a2c 45%, #7a430c 100%)' },
+  { id: 'ice', name: 'Ice', rel: 6, sw: 'linear-gradient(135deg, #ffffff 0%, #cfe9f7 45%, #86b4d2 100%)' },
+  { id: 'steam', name: 'Steam', rel: 6, sw: 'radial-gradient(circle at 50% 55%, #eef2f7 0 20%, #98a4b5 70%, #5a6473 100%)' },
+] as { id: Pour; name: string; rel: number; sw: string }[]).filter((p) => p.rel <= REL11);
 type RendererPref = 'engine' | 'living' | 'enhanced' | 'classic';
 const RESTORE_WAIT_MS = 2500;
 const MAX_REBUILDS = 2;
@@ -214,6 +224,8 @@ class App {
   immersive = false;
   tool: Tool = 'draw';
   mat: number = M.FEED;
+  /** v11: what the Draw tool pours in a water scene, or null when it draws matter. */
+  pour: Pour | null = null;
   brush = 2;
   playing = true;
   speedIdx = 2;
@@ -425,6 +437,7 @@ class App {
     );
     const dock = h('<div class="dock" id="dock"></div>');
     const mats = h('<div class="row mats" id="mats" role="toolbar" aria-label="Material"></div>');
+    for (const p of POURS) mats.append(h(`<button class="chip" data-pour="${p.id}" aria-pressed="false" hidden><span class="sw" style="background:${p.sw}"></span>${p.name}</button>`));
     for (const m of DRAW_MATS) {
       mats.append(
         h(`<button class="chip" data-mat="${m}" aria-pressed="false"><span class="sw" style="background:${MAT_SWATCH[m]}"></span>${MATERIAL_NAMES[m]}</button>`),
@@ -457,9 +470,10 @@ class App {
     $('#immersive-btn').addEventListener('click', () => this.setImmersive(true));
     $('#exit-immersive').addEventListener('click', () => this.setImmersive(false));
     mats.addEventListener('click', (e) => {
-      const b = (e.target as HTMLElement).closest('[data-mat]') as HTMLElement | null;
+      const b = (e.target as HTMLElement).closest('[data-mat], [data-pour]') as HTMLElement | null;
       if (!b) return;
-      this.mat = Number(b.dataset.mat);
+      this.pour = (b.dataset.pour as Pour | undefined) ?? null;
+      if (!this.pour) this.mat = Number(b.dataset.mat);
       this.tool = 'draw';
       this.syncControls();
     });
@@ -503,6 +517,21 @@ class App {
       });
       cards.append(b);
     });
+    if (WET_SCENES.length) {
+      sheet.append(h('<h3>Water</h3>'));
+      const wet = h('<div class="cards" id="wet-cards"></div>');
+      for (const ex of WET_SCENES) {
+        const b = h(`<button class="card" data-exp="${ex.id}"><span class="t">${ex.name}</span><span class="d">${ex.blurb}</span></button>`);
+        b.addEventListener('click', () => {
+          this.pour = 'water';
+          this.tool = 'draw';
+          this.loadExperiment(ex.id, 1);
+          this.closeSheets();
+        });
+        wet.append(b);
+      }
+      sheet.append(wet);
+    }
     return sheet;
   }
 
@@ -536,6 +565,7 @@ class App {
       <h3>Saves</h3>
       <div class="btn-row"><button class="btn accent" id="save-btn">Save now</button><button class="btn" id="replay-btn">Replay &amp; verify</button></div>
       <div id="slots"></div>
+      <div class="btn-row"><button class="btn" id="older-btn">Copy saves from older versions</button></div>
       <h3>Gravity</h3>
       <div class="seg" id="grav">
         <button data-g="0,1">Down</button><button data-g="0,-1">Up</button><button data-g="-1,0">Left</button><button data-g="1,0">Right</button><button data-g="0,0">Off</button>
@@ -587,6 +617,7 @@ class App {
       <div class="btn-row"><button class="btn" id="bench8-btn">Benchmark v8 effects</button></div>
       <div class="btn-row"><button class="btn" id="bench9-btn">Benchmark v9 environment</button></div>
       <div class="btn-row"><button class="btn" id="bench10-btn">Benchmark v10 rendering</button></div>
+      <div class="btn-row"><button class="btn" id="bench11-btn">Benchmark water</button></div>
       <div class="btn-row"><button class="btn" id="prof8-btn">Profile v8 frame</button></div>
       <div class="btn-row"><button class="btn" id="soup8-btn">Profile Replicator Soup</button></div>
       <div class="btn-row"><button class="btn" id="sus8-btn">Sustained run (30 min)</button><button class="btn" id="sus8-last">Last sustained run</button></div>
@@ -595,6 +626,10 @@ class App {
       <div class="btn-row"><button class="btn" id="upd-btn">Update to latest build</button></div>
     </div>`);
     $('#save-btn', sheet).addEventListener('click', () => void this.saveSlot());
+    $('#older-btn', sheet).addEventListener('click', () => void copyOlderSaves().then(
+      (n) => { this.toast(n ? `Copied ${n} save${n === 1 ? '' : 's'}` : 'No older saves to copy on this device', n ? 'ok' : ''); void this.refreshSlots(); },
+      (err) => this.toast(`Could not copy: ${(err as Error).message}`, 'err', 4000),
+    ));
     $('#replay-btn', sheet).addEventListener('click', () => {
       this.closeSheets();
       this.startReplay();
@@ -697,6 +732,7 @@ class App {
     $('#bench8-btn', sheet).addEventListener('click', () => void this.runBenchmark({ effects: true }));
     $('#bench9-btn', sheet).addEventListener('click', () => void this.runBenchmark({ env9: true }));
     $('#bench10-btn', sheet).addEventListener('click', () => void this.runBenchmark({ v10: true }));
+    $('#bench11-btn', sheet).addEventListener('click', () => void this.runBenchmark({ profile: true, wet11: true, settle: 1000, measure: 5000 }));
     $('#upd-btn', sheet).addEventListener('click', () => void this.updateBuild());
     $('#prof8-btn', sheet).addEventListener('click', () => void this.runBenchmark({ profile: true, settle: 1000, measure: 4000 }));
     $('#soup8-btn', sheet).addEventListener('click', () => void this.runBenchmark({ profile: true, soup: true, scenes: ['replicator-soup'], settle: 1000, measure: 6000 }));
@@ -721,11 +757,21 @@ class App {
     document.querySelectorAll('.sheet.open').forEach((s) => s.classList.remove('open'));
   }
 
+  /** v11: whether the scene on screen has the liquid layer. */
+  private get wet(): boolean {
+    return !!this.engine.world.ext?.fluid;
+  }
+
   syncControls(): void {
     document.querySelectorAll<HTMLElement>('[data-tool]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tool === this.tool)));
+    const wet = this.wet;
     document.querySelectorAll<HTMLElement>('[data-mat]').forEach((b) =>
-      b.setAttribute('aria-pressed', String(this.tool === 'draw' && Number(b.dataset.mat) === this.mat)),
+      b.setAttribute('aria-pressed', String(this.tool === 'draw' && !(wet && this.pour) && Number(b.dataset.mat) === this.mat)),
     );
+    document.querySelectorAll<HTMLElement>('[data-pour]').forEach((b) => {
+      if (b.hidden === wet) { b.hidden = !wet; $('#mats').scrollLeft = 0; }
+      b.setAttribute('aria-pressed', String(this.tool === 'draw' && wet && b.dataset.pour === this.pour));
+    });
     const play = $('#play-btn');
     play.innerHTML = this.playing ? `${ICON.pause}<span>Pause</span>` : `${ICON.play}<span>Play</span>`;
     play.setAttribute('aria-label', this.playing ? 'Pause' : 'Play');
@@ -839,7 +885,7 @@ class App {
       b.setAttribute('aria-pressed', String(b.dataset.q === String(this.quality.mode)));
       (b as HTMLButtonElement).disabled = !gl;
     });
-    $('#gfx-note').textContent = this.rendererNote || (gl ? `${kind === 'engine' ? 'MORPH Engine (3D)' : kind === 'living' ? 'Living matter (v3)' : 'WebGL 2 (v2)'} · ${(kind === 'engine' ? ENGINE_LEVELS : kind === 'living' ? V3_LEVELS : LEVELS)[this.quality.level].name}${kind === 'engine' && this.quality.scale < 1 ? ` ${Math.round(this.quality.scale * 100)}%` : ''}${this.quality.mode === 'auto' ? ' (auto)' : ''}${this.quality.thermal ? ' · sustained-load hold' : ''}` : 'Canvas 2D (v1 look)');
+    $('#gfx-note').textContent = this.rendererNote || (this.wet && (kind === 'living' || kind === 'gl') ? 'This graphics mode does not draw water. Use Engine or Classic. ' : '') + (gl ? `${kind === 'engine' ? 'MORPH Engine (3D)' : kind === 'living' ? 'Living matter (v3)' : 'WebGL 2 (v2)'} · ${(kind === 'engine' ? ENGINE_LEVELS : kind === 'living' ? V3_LEVELS : LEVELS)[this.quality.level].name}${kind === 'engine' && this.quality.scale < 1 ? ` ${Math.round(this.quality.scale * 100)}%` : ''}${this.quality.mode === 'auto' ? ' (auto)' : ''}${this.quality.thermal ? ' · sustained-load hold' : ''}` : 'Canvas 2D (v1 look)');
     const sw = 'serviceWorker' in navigator ? (navigator.serviceWorker.controller ? 'Available offline.' : 'Offline cache not active yet.') : 'Offline mode not supported here.';
     $('#about').textContent = `v${__APP_VERSION__} · seed ${this.engine.seed} · tick ${this.engine.world.tick} · ${sw}`;
   }
@@ -1345,6 +1391,12 @@ class App {
 
   brushAt(x: number, y: number, dx: number, dy: number): void {
     if (this.tool === 'push' && dx === 0 && dy === 0) return;
+    if (this.tool === 'draw' && this.pour && this.wet) {
+      this.engine.queue({ k: 'pour', what: this.pour, x, y, r: this.brush - 1 });
+      this.dirty = true;
+      if (this.tt?.cur) this.tt.cur.matQueued = true;
+      return;
+    }
     const gene = this.mat === M.CRYSTAL ? this.strokeCount & 3 : this.mat === M.REPLICATOR ? 2 : 0;
     this.engine.queue({ k: 'brush', tool: this.tool, mat: this.tool === 'draw' ? this.mat : undefined, gene, x, y, r: this.brush - 1, dx: Math.sign(dx), dy: Math.sign(dy) });
     this.dirty = true;
@@ -1478,14 +1530,15 @@ class App {
    * the sim plays at 1x. The
    * person's own session is put aside and restored afterwards; autosave is held while it runs.
    */
-  async runBenchmark(opts: { settle?: number; measure?: number; scenes?: string[]; effects?: boolean; profile?: boolean; soup?: boolean; env9?: boolean; v10?: boolean } = {}): Promise<string> {
+  async runBenchmark(opts: { settle?: number; measure?: number; scenes?: string[]; effects?: boolean; profile?: boolean; soup?: boolean; env9?: boolean; v10?: boolean; wet11?: boolean } = {}): Promise<string> {
     // v9.2: the environment benchmark runs like the v8 effects benchmark (mirrored repeats, warm-up, held shedding)
     if (opts.v10) opts = { ...opts, env9: true };
     if (opts.env9) opts = { ...opts, effects: true };
     if (this.bench || this.renderer.kind !== 'engine' || this.replay) return '';
     const settle = opts.settle ?? 1500, measure = opts.measure ?? 6000;
     if (opts.v10 && !opts.scenes) opts.scenes = ['crystal-garden', 'healing-bridge', 'replicator-soup']; // v10.10: three scenes, about six minutes
-    const scenes = EXPERIMENTS.filter((e) => !opts.scenes || opts.scenes.includes(e.id));
+    // v11: the water benchmark has its own scenes; every other run keeps to the six it always had
+    const scenes = opts.wet11 ? WET_SCENES.filter((e) => (opts.scenes ?? ['dam', 'thaw', 'river']).includes(e.id)) : EXPERIMENTS.filter((e) => !opts.scenes || opts.scenes.includes(e.id));
     await this.autosave();
     this.closeSheets();
     const r = this.renderer as EngineRenderer;
@@ -1532,6 +1585,14 @@ class App {
           { label: 'v9 no terrain', v7: true, fx: fx8On, fx9: fx9On & ~(FX9.terrain | FX9.ground), auto: false },
           { label: 'v8 Auto', v7: true, fx: fx8On, fx9: 0, auto: true, live: true },
           { label: 'v9 Auto', v7: true, fx: fx8On, fx9: fx9On, auto: true, live: true },
+        ]
+      : opts.wet11
+      ? [
+          // v11: what the water sheet and the whole simulation cost at fixed High, then Auto as in normal use
+          { label: 'full frame', v7: true, fx: fx8On, fx9: fx9On, fx10: fx10On & ~FX10_RAYS, auto: false, mesh: 'light' },
+          { label: 'water not drawn', v7: true, fx: fx8On, fx9: fx9On, fx10: fx10On & ~FX10_RAYS, auto: false, mesh: 'light', skip: ['water'] },
+          { label: 'no simulation', v7: true, fx: fx8On, fx9: fx9On, fx10: fx10On & ~FX10_RAYS, auto: false, mesh: 'light', paused: true },
+          { label: 'Auto', v7: true, fx: fx8On, fx9: fx9On, fx10: fx10On & ~FX10_RAYS, auto: true, live: true, mesh: 'light' },
         ]
       : opts.soup
       ? [
@@ -1718,7 +1779,10 @@ class App {
       for (const x of rows) RUNS.forEach((_, i) => { if (x.reps[i].length) { x.fps[i] = mean(x.reps[i], 'fps'); x.p95[i] = mean(x.reps[i], 'p95'); x.work[i] = mean(x.reps[i], 'work'); } });
       lines.push('All eight effects, fixed High, busy-frame resolution drop and effect shedding held off; one uncounted warm-up per scene, then each run twice (mirrored).');
       if (opts.soup) lines[0] = lines[0].replace(' frame profile ', ' Replicator Soup profile ');
-      lines.push(opts.soup
+      if (opts.wet11) lines[0] = lines[0].replace(' frame profile ', ' water benchmark ');
+      lines.push(opts.wet11
+        ? 'High in the first three columns: the whole frame, without drawing the water, and without any simulation (nothing moves). Auto: as in normal use, once it has held one level. Per cell: fps ± half the difference of the two runs (CPU ms per frame);'
+        : opts.soup
         ? 'Each column takes one part away (no cache redraw keeps the surface cache as it is; no sim, no cache also runs no simulation ticks, so nothing changes or uploads; half res draws a quarter of the pixels; no surface skips the matter surface; flat living, no cell pattern and flat plate are test-only shading; no membrane skips the membrane layer). Per cell: fps ± half the difference of the two runs (CPU ms per frame);'
         : 'Each column simplifies or removes one part of the frame (flat living, no cell pattern and flat plate are test-only shading; half res draws a quarter of the pixels). Per cell: fps ± half the difference of the two runs (CPU ms per frame);');
       lines.push('below each scene, the ms per frame that taking the part away saved (its cost):');
@@ -1728,6 +1792,7 @@ class App {
         lines.push(`${x.name.padEnd(19)} ${RUNS.map((_, i) => (x.reps[i].length ? `${c1(x.fps[i])}±${spread(x.reps[i]).toFixed(1)} (${c1(x.work[i])})` : 'n/a').padEnd(17)).join('| ')}`);
         const base = x.fps[0] > 0 ? 1000 / x.fps[0] : NaN;
         lines.push(`${'  saves ms'.padEnd(19)} ${RUNS.map((_, i) => (i === 0 ? `${c1(base)} ms frame` : x.fps[i] > 0 ? (base - 1000 / x.fps[i]).toFixed(1) : 'n/a').padEnd(17)).join('| ')}`);
+        if (x.settledBy) for (const [n, t] of Object.entries(x.settledBy)) lines.push(`  ${n}: ${t}`);
       }
       const text = lines.join('\n');
       $('#bench-out').textContent = text;
@@ -1792,6 +1857,7 @@ class App {
       zoom: this.renderer.view.camera.zoom,
       render: this.renderer.stats(),
       replaying: !!this.replay,
+      water: w.ext?.fluid ? { total: fluidTotal(w.ext.fluid) / FULL, exact: fluidTotal(w.ext.fluid) === w.ext.fluid.added, pour: this.pour } : null,
       swControlled: !!navigator.serviceWorker?.controller,
     };
   }

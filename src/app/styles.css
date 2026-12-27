@@ -131,7 +131,7 @@ button:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; 
 }
 
 /* ---- v2: graphics settings, zoom reset, immersive view ---- */
-#zoom-reset[hidden] { display: none; }
+#zoom-reset[hidden], .chip[hidden] { display: none; }
 .seg + .seg { margin-top: 6px; }
 .seg button:disabled { opacity: 0.35; }
 .muted.small { font-size: 12px; margin: 6px 0 10px; }
