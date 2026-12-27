@@ -1,0 +1,881 @@
+/**
+ * v11 liquid layer: water, ice and steam as whole-number amounts beside today's matter.
+ *
+ * The layer is optional (`world.ext`). A world without it never reaches this file, so it runs, hashes and saves exactly
+ * as v8 to v10 did. Amounts are integers and every rule only moves them between cells or between the three states, so
+ * liquid + ice + vapour changes only by what a tool or a spring adds and an eraser or a drain removes (`added`).
+ *
+ * Pressure is a slight compression (at most 1/256 of a cell per cell of depth) and every cell edge remembers its flow, which is
+ * what lets a tall column push water up the other side of a tube within seconds. Nothing here draws from matter's
+ * random sequence: the layer has a generator of its own.
+ */
+import { M } from './materials';
+import { chance, seedState } from './rng';
+import type { World } from './world';
+
+/** One full cell of liquid. */
+export const FULL = 1 << 20;
+/** Pressure of one cell of depth. */
+export const HEAD = FULL >> 8;
+/** What the gaps between grains hold. */
+export const PORE = FULL >> 2;
+/** Smallest amount that wets a dry neighbour sideways. */
+const WET_MIN = FULL >> 6;
+/** A cell this overfull takes nothing more in. */
+const OVER = FULL * 8;
+/** Less than this beside a fuller neighbour joins it. */
+const CRUMB = FULL >> 7;
+
+// ---- heat and phases (temperature runs 0 to 1 as in v1) ----
+/** Heat a full cell of water or ice holds per degree, against 1 for the cell itself. */
+export const CW = 3;
+export const PH = {
+  FREEZE: 0.1,
+  MELT: 0.12,
+  BOIL: 0.62,
+  /** Air holds steam above this, more the hotter it is. */
+  DAMP: 0.3,
+  L_ICE: 0.6, // heat a full cell gives off when it freezes
+  L_STEAM: 1.2, // heat a full cell takes up when it boils
+} as const;
+/** Heat a full cell's worth of steam carries: what it took to boil it. */
+export const STEAM_HEAT = PH.L_STEAM + CW * PH.BOIL;
+/** Grains carried by the flow: this much is one cell of feed. */
+export const GRAIN = 4096;
+const CARRY_MAX = GRAIN * 2;
+const ERODE_AT = (FULL >> 4) * 3; // flow past a grain in a tick that lifts it
+const DRAG_AT = FULL >> 3; // flow that rolls it along
+const REST_AT = FULL >> 4; // slower than this it settles
+
+/** Rules, one switch each, stored with the scene. */
+export const FR = {
+  tension: 1,
+  seep: 2,
+  heat: 4,
+  phase: 8,
+  erode: 16,
+  react: 32,
+  drag: 64,
+  floats: 128, // loose matter rises in liquid instead of sinking (a scene's choice, not part of FR_ALL)
+} as const;
+export const FR_ALL = 127;
+
+export const LIQUID = { WATER: 0, SYRUP: 1 } as const;
+export const LIQUID_NAMES = ['Water', 'Syrup'];
+
+export interface Tap {
+  x: number;
+  y: number;
+  r: number;
+  rate: number; // units per cell and tick; negative drains
+  kind: number;
+  temp: number;
+}
+
+export interface Fluid {
+  rules: number;
+  liq: Int32Array;
+  ice: Int32Array;
+  vap: Int32Array;
+  kind: Uint8Array;
+  sed: Int32Array;
+  /** Flow memory on the edge to the right of and below each cell, in units a step for a full cell. */
+  fr: Int32Array;
+  fd: Int32Array;
+  rng: Uint32Array;
+  taps: Tap[];
+  /** Units added minus removed since the layer was made (scenes, tools, springs). */
+  added: number;
+  // scratch, not state
+  cls: Uint8Array;
+  p: Int32Array;
+  qr: Int32Array;
+  qd: Int32Array;
+  out: Int32Array;
+  s: Int32Array;
+  /** Net flow over each edge in the last tick. */
+  tr: Int32Array;
+  td: Int32Array;
+  hin: Float64Array;
+  min: Int32Array;
+  sin: Int32Array;
+  /** First and last column with liquid in each row (x1 < x0: none), widened as liquid moves within a tick. */
+  x0: Int16Array;
+  x1: Int16Array;
+}
+
+const SOLID = 0;
+const PORES = 1;
+const OPEN = 2;
+const ICED = 3;
+const CLS_OF = new Uint8Array([OPEN, SOLID, PORES, SOLID, SOLID, PORES, SOLID, SOLID]);
+
+export function createFluid(n: number, h: number, seed: number, rules = FR_ALL): Fluid {
+  return {
+    rules,
+    liq: new Int32Array(n),
+    ice: new Int32Array(n),
+    vap: new Int32Array(n),
+    kind: new Uint8Array(n),
+    sed: new Int32Array(n),
+    fr: new Int32Array(n),
+    fd: new Int32Array(n),
+    rng: seedState((seed ^ 0x5f3759df) >>> 0),
+    taps: [],
+    added: 0,
+    cls: new Uint8Array(n),
+    p: new Int32Array(n),
+    qr: new Int32Array(n),
+    qd: new Int32Array(n),
+    out: new Int32Array(n),
+    s: new Int32Array(n),
+    tr: new Int32Array(n),
+    td: new Int32Array(n),
+    hin: new Float64Array(n),
+    min: new Int32Array(n),
+    sin: new Int32Array(n),
+    x0: new Int16Array(h),
+    x1: new Int16Array(h),
+  };
+}
+
+export const FLUID_ARRAYS = ['liq', 'ice', 'vap', 'kind', 'sed', 'fr', 'fd'] as const;
+
+export function copyFluid(dst: Fluid, src: Fluid): void {
+  dst.rules = src.rules;
+  for (const k of FLUID_ARRAYS) dst[k].set(src[k]);
+  dst.rng.set(src.rng);
+  dst.taps = src.taps.map((t) => ({ ...t }));
+  dst.added = src.added;
+}
+export function cloneFluid(src: Fluid): Fluid {
+  const f = createFluid(src.liq.length, src.x0.length, 0, src.rules);
+  copyFluid(f, src);
+  return f;
+}
+
+/** Liquid + ice + vapour, exact. */
+export function fluidTotal(f: Fluid): number {
+  let t = 0;
+  for (let i = 0; i < f.liq.length; i++) t += f.liq[i] + f.ice[i] + f.vap[i];
+  return t;
+}
+
+const STEPS = 4;
+
+export function stepFluid(w: World, f: Fluid): void {
+  const R = f.rules;
+  if (R & FR.phase) changeState(w, f);
+  classify(w, f);
+  if (f.taps.length) runTaps(w, f);
+  if (R & FR.phase) {
+    moveSteam(w, f);
+    dropIce(w, f);
+  }
+  f.tr.fill(0);
+  f.td.fill(0);
+  const weight = w.params.gx !== 0 || w.params.gy !== 0;
+  if (spans(w, f)) {
+    if ((w.tick & 1) === 0) sweep(w, f);
+    for (let k = 0; k < STEPS; k++) {
+      if (k > 0) widen(w, f);
+      if (R & FR.tension) cohesion(w, f, weight);
+      flow(w, f);
+      if (k & 1) {
+        widen(w, f);
+        fall(w, f);
+      }
+    }
+    if (R & (FR.drag | FR.erode)) carryGrains(w, f);
+  }
+  if (R & FR.erode) settle(w, f);
+}
+
+/** Finds the wet stretch of every row, one cell wider on each side and taking in the rows above and below. */
+function spans(w: World, f: Fluid): boolean {
+  const { liq, x0, x1 } = f;
+  const W = w.w, H = w.h;
+  let any = false;
+  for (let y = 0; y < H; y++) {
+    const r = y * W;
+    let a = 0, b = W - 1;
+    while (a < W && liq[r + a] === 0) a++;
+    if (a === W) { x0[y] = W; x1[y] = -1; continue; }
+    while (liq[r + b] === 0) b--;
+    x0[y] = a;
+    x1[y] = b;
+    any = true;
+  }
+  if (any) widen(w, f);
+  return any;
+}
+
+function widen(w: World, f: Fluid): void {
+  const { x0, x1 } = f;
+  const W = w.w, H = w.h;
+  let pa = W, pb = -1; // the row above, before widening
+  for (let y = 0; y < H; y++) {
+    const ca = x0[y], cb = x1[y];
+    const na = y < H - 1 ? x0[y + 1] : W, nb = y < H - 1 ? x1[y + 1] : -1;
+    let a = ca < pa ? ca : pa, b = cb > pb ? cb : pb;
+    if (na < a) a = na;
+    if (nb > b) b = nb;
+    pa = ca; pb = cb;
+    x0[y] = b < a ? W : a > 0 ? a - 1 : 0;
+    x1[y] = b < a ? -1 : b < W - 1 ? b + 1 : W - 1;
+  }
+}
+
+/**
+ * Crumbs join the fullest neighbour, so a body keeps a clean edge instead of trailing a film too thin to see. Read from
+ * the amounts before the pass; between two equal neighbours a crumb stays, which keeps mirrored worlds mirrored.
+ */
+function sweep(w: World, f: Fluid): void {
+  const { liq, kind, cls, p, x0, x1 } = f;
+  const W = w.w, H = w.h;
+  p.set(liq);
+  for (let y = 0; y < H; y++) {
+    const r = y * W;
+    for (let x = x0[y]; x <= x1[y]; x++) {
+      const i = r + x;
+      const m = p[i];
+      if (m === 0 || m >= CRUMB || cls[i] === SOLID) continue;
+      let best = m, to = -1;
+      for (let d = 0; d < 4; d++) {
+        if ((d === 0 && x === 0) || (d === 1 && x === W - 1) || (d === 2 && y === 0) || (d === 3 && y === H - 1)) continue;
+        const j = d === 0 ? i - 1 : d === 1 ? i + 1 : d === 2 ? i - W : i + W;
+        const o = p[j];
+        if (o < best || cls[j] < PORES || cls[j] === ICED || kind[j] !== kind[i]) continue;
+        if (o === best) { to = -1; continue; }
+        best = o;
+        to = j;
+      }
+      if (to < 0) continue;
+      if (f.rules & FR.heat) w.temp[to] = mixed(w.temp[to], liq[to] + f.ice[to], w.temp[i], m);
+      f.sed[to] += f.sed[i];
+      f.sed[i] = 0;
+      liq[i] -= m;
+      liq[to] += m;
+    }
+  }
+}
+
+function classify(w: World, f: Fluid): void {
+  const { type } = w;
+  const { cls, ice } = f;
+  for (let i = 0; i < cls.length; i++) {
+    const c = CLS_OF[type[i]];
+    const z = ice[i];
+    cls[i] = z === 0 || c === SOLID ? c : z >= (c === OPEN ? (FULL >> 2) * 3 : (PORE >> 2) * 3) ? ICED : c;
+  }
+}
+
+const capOf = (c: number, ice: number): number => (c === OPEN ? FULL - ice : c === PORES ? PORE - ice : 0);
+
+function runTaps(w: World, f: Fluid): void {
+  const { liq, kind, cls, ice } = f;
+  for (const t of f.taps) {
+    for (let y = Math.max(0, t.y - t.r); y <= Math.min(w.h - 1, t.y + t.r); y++) {
+      for (let x = Math.max(0, t.x - t.r); x <= Math.min(w.w - 1, t.x + t.r); x++) {
+        const i = y * w.w + x;
+        if (t.rate < 0) {
+          const d = Math.min(liq[i], -t.rate);
+          liq[i] -= d;
+          f.added -= d;
+        } else if (cls[i] === OPEN && (liq[i] === 0 || kind[i] === t.kind)) {
+          const d = Math.max(0, Math.min(t.rate, FULL - ice[i] - liq[i]));
+          if (d === 0) continue;
+          liq[i] += d;
+          kind[i] = t.kind;
+          f.added += d;
+        }
+      }
+    }
+  }
+}
+
+/**
+ * Cohesion, as a potential that liquid moves down: liquid prefers company (GATHER) and every edge costs
+ * (EDGE, a Laplacian), so loose liquid gathers and a drop pulls itself round. The edge it forms is about
+ * three cells wide, because a sharper one would stick to the grid and stay square. Under gravity only a weak charge is
+ * kept (a quarter cell of depth), enough to hold a surface together.
+ */
+function cohesion(w: World, f: Fluid, weight: boolean): void {
+  const { liq, s, cls, x0, x1 } = f;
+  const W = w.w, H = w.h;
+  for (let y = 0; y < H; y++) {
+    const r = y * W;
+    const xe = x1[y];
+    for (let x = x0[y]; x <= xe; x++) {
+      const i = r + x;
+      const c = liq[i] > FULL ? FULL : liq[i];
+      let l = 0;
+      if (x > 0 && cls[i - 1] !== SOLID) l += (liq[i - 1] > FULL ? FULL : liq[i - 1]) - c;
+      if (x < W - 1 && cls[i + 1] !== SOLID) l += (liq[i + 1] > FULL ? FULL : liq[i + 1]) - c;
+      if (y > 0 && cls[i - W] !== SOLID) l += (liq[i - W] > FULL ? FULL : liq[i - W]) - c;
+      if (y < H - 1 && cls[i + W] !== SOLID) l += (liq[i + W] > FULL ? FULL : liq[i + W]) - c;
+      if (weight) s[i] = (-l / 1024) | 0;
+      else s[i] = -(c >> GATHER) - (l >> EDGE);
+    }
+  }
+}
+const GATHER = 6;
+const EDGE = 5;
+
+/** What an edge passes this step: `v` is its flow for a full donor, scaled by how full the donor is. */
+function through(v: number, m: number): number {
+  const a = v < 0 ? -v : v;
+  if (m >= FULL) return v;
+  const q = ((a >> 6) * (m >> 6)) >> 8;
+  return v < 0 ? -q : q;
+}
+
+function flow(w: World, f: Fluid): void {
+  const { liq, kind, cls, ice, p, qr, qd, out, s, x0, x1 } = f;
+  const vr = f.fr, vd = f.fd;
+  const W = w.w, H = w.h, n = w.n;
+  const { gx, gy } = w.params;
+  const weight = gx !== 0 || gy !== 0;
+  const tension = (f.rules & FR.tension) !== 0;
+  const Gx = gx * HEAD, Gy = gy * HEAD;
+  const { fx, fy } = w;
+  const push = true;
+  const seep = (f.rules & FR.seep) !== 0;
+  const below = gy * W + gx;
+
+  for (let y = 0; y < H; y++) {
+    const r = y * W;
+    for (let i = r + x0[y], e = r + x1[y]; i <= e; i++) {
+      const m = liq[i];
+      out[i] = 0;
+      if (m === 0) { p[i] = 0; continue; }
+      const c = cls[i];
+      if (c === OPEN) {
+        const cap = FULL - ice[i];
+        p[i] = m <= cap ? (weight ? (m + ice[i]) >> 8 : 0) : (weight ? HEAD : 0) + m - cap;
+      } else if (c === PORES) {
+        const cap = PORE - ice[i];
+        p[i] = m <= cap ? (weight ? (m + ice[i]) >> 6 : 0) : (weight ? HEAD : 0) + m - cap;
+      }
+      else p[i] = HEAD + m;
+    }
+  }
+
+  for (let axis = 0; axis < 2; axis++) {
+    const step = axis === 0 ? 1 : W;
+    const q = axis === 0 ? qr : qd;
+    const v = axis === 0 ? vr : vd;
+    const G = axis === 0 ? Gx : Gy;
+    const across = weight && G === 0;
+    const X = axis === 0 ? W - 1 : W;
+    const Y = axis === 0 ? H : H - 1;
+    for (let y = 0; y < Y; y++) {
+      const row = y * W;
+      const xe = Math.min(X - 1, x1[y]);
+      for (let x = x0[y]; x <= xe; x++) {
+        const a = row + x, b = a + step;
+        const ma = liq[a], mb = liq[b];
+        if (ma === 0 && mb === 0) { q[a] = 0; v[a] = 0; continue; }
+        const ca = cls[a], cb = cls[b];
+        if (ca === ICED || cb === ICED || (ca === SOLID && cb === SOLID) || (ma > 0 && mb > 0 && kind[a] !== kind[b])) { q[a] = 0; v[a] = 0; continue; }
+        let dp = p[a] + G - p[b];
+        if (tension) dp += s[a] - s[b];
+        let u: number;
+        let t = 0;
+        if (ca === OPEN && cb === OPEN) {
+          const thick = kind[ma > 0 ? a : b] === LIQUID.SYRUP;
+          u = v[a] + (((dp * 3) / 8) | 0);
+          u -= thick ? ((u / 2) | 0) : ((u / 256) | 0) + ((((u / 1024) | 0) * ((u < 0 ? -u : u) >> 10)) / 16 | 0);
+          if (push) u += (axis === 0 ? fx[a] + fx[b] : fy[a] + fy[b]) * (FULL >> 8);
+          if (u > FULL >> 1) u = FULL >> 1; else if (u < -(FULL >> 1)) u = -(FULL >> 1);
+          t = through(u, u > 0 ? ma : mb);
+          // a shallow surface evens out faster than its small weight alone would drive it
+          if (across && !thick) {
+            const ba = a + below, bb = b + below;
+            if (ba >= 0 && ba < n && bb >= 0 && bb < n && (cls[ba] !== OPEN || liq[ba] >= FULL - ice[ba] - WET_MIN || ma === 0) && (cls[bb] !== OPEN || liq[bb] >= FULL - ice[bb] - WET_MIN || mb === 0)) {
+              const ha = ma + ice[a] > FULL ? FULL : ma + ice[a], hb = mb + ice[b] > FULL ? FULL : mb + ice[b];
+              t += ((ha - hb) / 8) | 0;
+            }
+          }
+        } else if (ca === SOLID || cb === SOLID) {
+          // matter that moved onto liquid pushes it out; nothing flows into a solid
+          u = 0;
+          t = ca === SOLID ? ma >> 2 : -(mb >> 2);
+        } else {
+          // through grains: slow, no memory
+          u = 0;
+          t = seep ? (dp / 8) | 0 : 0;
+        }
+        if (t > 0) {
+          if (ma === 0 || mb > OVER || (weight && mb === 0 && G === 0 && t < WET_MIN && ca === OPEN)) t = 0;
+          if (ma === 0) u = 0;
+          if (t > ma) t = ma;
+          out[a] += t;
+        } else if (t < 0) {
+          if (mb === 0 || ma > OVER || (weight && ma === 0 && G === 0 && -t < WET_MIN && cb === OPEN)) t = 0;
+          if (mb === 0) u = 0;
+          if (-t > mb) t = -mb;
+          out[b] -= t;
+        }
+        v[a] = u;
+        q[a] = t;
+      }
+    }
+  }
+
+  // a cell never gives more than it holds; two different liquids never enter one empty cell together
+  for (let axis = 0; axis < 2; axis++) {
+    const step = axis === 0 ? 1 : W;
+    const q = axis === 0 ? qr : qd;
+    const X = axis === 0 ? W - 1 : W;
+    const Y = axis === 0 ? H : H - 1;
+    for (let y = 0; y < Y; y++) {
+      const row = y * W;
+      const xe = Math.min(X - 1, x1[y]);
+      for (let x = x0[y]; x <= xe; x++) {
+        const a = row + x;
+        const t = q[a];
+        if (t === 0) continue;
+        const from = t > 0 ? a : a + step;
+        const m = liq[from];
+        if (out[from] > m) q[a] = t > 0 ? Math.floor((t * m) / out[from]) : -Math.floor((-t * m) / out[from]);
+      }
+    }
+  }
+  apply(w, f);
+}
+
+/** Temperature of a cell that holds `have` and takes in `d` at temperature `tin`; heat in equals heat out. */
+function mixed(t: number, have: number, tin: number, d: number): number {
+  const c = 1 + (CW * have) / FULL, e = (CW * d) / FULL;
+  return (t * c + tin * e) / (c + e);
+}
+
+function apply(w: World, f: Fluid): void {
+  const { liq, kind, qr, qd, p, x0, x1, tr, td, sed, hin, min, sin, ice } = f;
+  const W = w.w, H = w.h;
+  const heat = (f.rules & FR.heat) !== 0, grains = (f.rules & FR.erode) !== 0;
+  const temp = w.temp;
+  // p is reused here for the amounts before the step (which cells were dry, and what share of its grains a flow takes)
+  p.set(liq);
+  if (heat || grains) for (let y = 0; y < H; y++) {
+    const r = y * W;
+    for (let i = r + x0[y], e = r + x1[y]; i <= e; i++) { hin[i] = 0; min[i] = 0; sin[i] = 0; }
+  }
+  for (let axis = 0; axis < 2; axis++) {
+    const step = axis === 0 ? 1 : W;
+    const q = axis === 0 ? qr : qd;
+    const tq = axis === 0 ? tr : td;
+    const X = axis === 0 ? W - 1 : W;
+    const Y = axis === 0 ? H : H - 1;
+    for (let y = 0; y < Y; y++) {
+      const row = y * W;
+      const xe = Math.min(X - 1, x1[y]);
+      for (let x = x0[y]; x <= xe; x++) {
+        const a = row + x;
+        const t = q[a];
+        if (t === 0) continue;
+        const from = t > 0 ? a : a + step, to = t > 0 ? a + step : a;
+        const k = kind[from];
+        if (p[to] === 0 && liq[to] > 0 && kind[to] !== k) { q[a] = 0; continue; }
+        if (liq[to] === 0) kind[to] = k;
+        const m = t > 0 ? t : -t;
+        liq[from] -= m;
+        liq[to] += m;
+        tq[a] += t;
+        if (heat) { hin[to] += m * temp[from]; min[to] += m; }
+        if (grains && sed[from] > 0) {
+          const g = Math.floor((sed[from] * m) / p[from]);
+          sin[from] -= g;
+          sin[to] += g;
+        }
+      }
+    }
+  }
+  if (heat || grains) for (let y = 0; y < H; y++) {
+    const r = y * W;
+    for (let i = r + x0[y], e = r + x1[y]; i <= e; i++) {
+      if (sin[i] !== 0) sed[i] += sin[i];
+      const m = min[i];
+      if (m === 0) continue;
+      const c = 1 + (CW * (liq[i] - m + ice[i])) / FULL;
+      temp[i] = (temp[i] * c + (CW * hin[i]) / FULL) / (c + (CW * m) / FULL);
+    }
+  }
+}
+
+/** Liquid with room below drops into it, the side that gravity points to first, so a falling body keeps its shape. */
+function fall(w: World, f: Fluid): void {
+  const { gx, gy } = w.params;
+  if (gy !== 0) fallAxis(w, f, gy > 0 ? w.h - 2 : 1, -gy, w.h - 1, w.w, 1, w.w, gy * w.w);
+  if (gx !== 0) fallAxis(w, f, gx > 0 ? w.w - 2 : 1, -gx, w.w - 1, 1, w.w, w.h, gx);
+}
+
+function fallAxis(w: World, f: Fluid, start: number, dir: number, count: number, lineStride: number, cellStride: number, cells: number, down: number): void {
+  const { liq, kind, cls, ice, x0, x1 } = f;
+  const rows = cellStride === 1;
+  const seep = (f.rules & FR.seep) !== 0;
+  const heat = (f.rules & FR.heat) !== 0;
+  const tq = rows ? f.td : f.tr;
+  const temp = w.temp;
+  const sed = f.sed;
+  for (let k = 0, l = start; k < count; k++, l += dir) {
+    const base = l * lineStride;
+    const ce = rows ? x1[l] : cells - 1;
+    for (let c = rows ? x0[l] : 0; c <= ce; c++) {
+      const a = base + c * cellStride;
+      const m = liq[a];
+      if (m === 0) continue;
+      const ca = cls[a];
+      if (ca === ICED || ca === SOLID) continue;
+      const b = a + down;
+      const cb = cls[b];
+      if (cb === ICED || cb === SOLID) continue;
+      const mb = liq[b];
+      if (mb > 0 && kind[b] !== kind[a]) continue;
+      const room = capOf(cb, ice[b]) - mb;
+      if (room <= 0) continue;
+      let d = m < room ? m : room;
+      if (ca === PORES || cb === PORES) {
+        if (!seep) continue;
+        if (d > PORE >> 4) d = PORE >> 4;
+      }
+      else if (kind[a] === LIQUID.SYRUP && d > FULL >> 3 && mb > 0) d = FULL >> 3;
+      if (mb === 0) kind[b] = kind[a];
+      if (heat && temp[a] !== temp[b]) temp[b] = mixed(temp[b], mb + ice[b], temp[a], d);
+      if (sed[a] > 0) {
+        const g = d === m ? sed[a] : Math.floor((sed[a] * d) / m);
+        sed[a] -= g;
+        sed[b] += g;
+      }
+      liq[a] = m - d;
+      liq[b] = mb + d;
+      tq[down > 0 ? a : b] += down > 0 ? d : -d;
+    }
+  }
+}
+
+// ---------- matter in liquid ----------
+/** Ice thick enough to stand on. */
+export function iceBlocks(w: World, i: number): boolean {
+  return w.ext!.fluid!.ice[i] > FULL >> 1;
+}
+
+/**
+ * Whether a loose grain stays where it is this tick: frozen in, sinking slowly, or clinging because it is damp. A grain
+ * that floats is sent up instead. Draws nothing from matter's random sequence.
+ */
+export function holdLoose(w: World, i: number): boolean {
+  const f = w.ext?.fluid;
+  if (!f) return false;
+  if (f.ice[i] > PORE >> 1) return true;
+  if (w.fx[i] !== 0 || w.fy[i] !== 0) return false;
+  const m = f.liq[i];
+  if (m === 0) return false;
+  const W = w.w;
+  const { gx, gy } = w.params;
+  const x = i % W, y = (i / W) | 0;
+  if (gx === 0 && gy === 0) return ((w.tick + x * 5 + y) & 3) !== 0;
+  const ax = x - gx, ay = y - gy;
+  const over = ax >= 0 && ay >= 0 && ax < W && ay < w.h ? ay * W + ax : -1;
+  const under = over >= 0 && f.liq[over] > FULL >> 2 && w.type[over] === M.EMPTY;
+  if (under && f.rules & FR.floats) {
+    w.fx[i] = -gx;
+    w.fy[i] = -gy;
+    return ((w.tick + x) & 1) !== 0;
+  }
+  if (under || m >= PORE - (PORE >> 3)) return ((w.tick + x * 5 + y) & 3) !== 0;
+  if (f.rules & FR.react && m > PORE >> 2) {
+    // damp grains cling: they drop straight down but do not slide off a slope
+    const bx = x + gx, by = y + gy;
+    if (bx >= 0 && by >= 0 && bx < W && by < w.h && w.type[by * W + bx] !== M.EMPTY) return true;
+  }
+  return false;
+}
+
+/** Matter that moves into liquid changes places with it, so a sinking grain makes no pressure jolt. */
+export function tradePlaces(w: World, from: number, to: number): void {
+  const f = w.ext?.fluid;
+  if (!f) return;
+  const keep = CLS_OF[w.type[to]] === PORES ? PORE : 0;
+  const d = f.liq[to] - keep;
+  if (d <= 0) return;
+  if (f.liq[from] > 0 && f.kind[from] !== f.kind[to]) return;
+  if (f.rules & FR.heat) w.temp[from] = mixed(w.temp[from], f.liq[from] + f.ice[from], w.temp[to], d);
+  f.kind[from] = f.kind[to];
+  f.liq[from] += d;
+  f.liq[to] -= d;
+}
+
+/** Fastest flow past a grain: along its sides, in whole units a tick. */
+function shear(w: World, f: Fluid, i: number, along: 0 | 1): number {
+  const W = w.w;
+  const { cls, liq, tr, td } = f;
+  const x = i % W, y = (i / W) | 0;
+  let best = 0;
+  if (along === 0) {
+    for (const j of [y > 0 ? i - W : -1, y < w.h - 1 ? i + W : -1]) {
+      if (j < 0 || cls[j] !== OPEN || liq[j] < FULL >> 3) continue;
+      const v = ((x > 0 ? tr[j - 1] : 0) + tr[j]) >> 1;
+      if (Math.abs(v) > Math.abs(best)) best = v;
+    }
+  } else {
+    for (const j of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1]) {
+      if (j < 0 || cls[j] !== OPEN || liq[j] < FULL >> 3) continue;
+      const v = ((y > 0 ? td[j - W] : 0) + td[j]) >> 1;
+      if (Math.abs(v) > Math.abs(best)) best = v;
+    }
+  }
+  return best;
+}
+
+/** A fast current rolls loose grains along; a faster one lifts them and carries them until it slows down. */
+function carryGrains(w: World, f: Fluid): void {
+  const { type } = w;
+  const { x0, x1, sed, rng } = f;
+  const W = w.w;
+  const drag = (f.rules & FR.drag) !== 0, erode = (f.rules & FR.erode) !== 0;
+  for (let y = 0; y < w.h; y++) {
+    const r = y * W;
+    for (let x = x0[y]; x <= x1[y]; x++) {
+      const i = r + x;
+      if (type[i] !== M.FEED) continue;
+      const sx = shear(w, f, i, 0), sy = shear(w, f, i, 1);
+      const ax = Math.abs(sx), ay = Math.abs(sy);
+      const v = ax > ay ? ax : ay;
+      if (v < DRAG_AT) continue;
+      if (erode && v > ERODE_AT && sed[i] < CARRY_MAX && chance(rng, Math.min(16384, (v - ERODE_AT) >> 8))) {
+        type[i] = M.EMPTY;
+        w.energy[i] = 0;
+        w.gene[i] = 0;
+        w.age[i] = 0;
+        sed[i] += GRAIN;
+        continue;
+      }
+      if (drag && w.fx[i] === 0 && w.fy[i] === 0) {
+        if (ax >= ay) w.fx[i] = sx > 0 ? 1 : -1;
+        else w.fy[i] = sy > 0 ? 1 : -1;
+      }
+    }
+  }
+}
+
+/** Carried grains sink where the water is slow and become a cell of feed again where enough of them lie. */
+function settle(w: World, f: Fluid): void {
+  const { sed, liq, cls, tr, td } = f;
+  const { type } = w;
+  const { gx, gy } = w.params;
+  const W = w.w, H = w.h;
+  const g = gy * W + gx;
+  for (let k = 0; k < w.n; k++) {
+    const i = g > 0 ? w.n - 1 - k : k; // the side gravity points to first
+    const c = sed[i];
+    if (c === 0) continue;
+    const x = i % W, y = (i / W) | 0;
+    const v = Math.max(Math.abs(tr[i]), Math.abs(td[i]), x > 0 ? Math.abs(tr[i - 1]) : 0, y > 0 ? Math.abs(td[i - W]) : 0);
+    const wet = liq[i] > 0;
+    const bx = x + gx, by = y + gy;
+    const j = g !== 0 && bx >= 0 && by >= 0 && bx < W && by < H ? by * W + bx : -1;
+    const open = j >= 0 && cls[j] === OPEN && type[j] === M.EMPTY;
+    if (wet && v > REST_AT) continue;
+    if (open) {
+      const d = wet ? (c + 15) >> 4 : c;
+      sed[i] = c - d;
+      sed[j] += d;
+    } else if (c >= GRAIN && type[i] === M.EMPTY && cls[i] === OPEN) {
+      type[i] = M.FEED;
+      w.energy[i] = 0;
+      w.gene[i] = 0;
+      w.age[i] = 0;
+      sed[i] = c - GRAIN;
+    }
+  }
+}
+
+// ---------- heat ----------
+const K_EDGE = 0.05; // the same spread as matter's: 0.2 shared over four sides
+const RELAX = 0.0015;
+
+/**
+ * Heat where there is water or ice, after matter's own pass: a wet cell holds more heat, so it warms and cools more slowly,
+ * and what leaves one cell enters its neighbour. Cells with no water in or beside them keep the value of matter's pass.
+ */
+export function diffuseWet(w: World, f: Fluid): void {
+  if (!(f.rules & FR.heat)) return;
+  const { temp, tempB, type } = w;
+  const { liq, ice } = f;
+  const W = w.w, H = w.h;
+  const amb = w.params.ambient;
+  const react = (f.rules & FR.react) !== 0;
+  const wetAt = (j: number) => liq[j] + ice[j] > 0;
+  for (let y = 0; y < H; y++) {
+    const r = y * W;
+    for (let x = 0; x < W; x++) {
+      const i = r + x;
+      if (type[i] === M.HEATER) continue;
+      const m = liq[i] + ice[i];
+      const l = x > 0 ? i - 1 : -1, e = x < W - 1 ? i + 1 : -1, u = y > 0 ? i - W : -1, d = y < H - 1 ? i + W : -1;
+      if (m === 0 && !((l >= 0 && wetAt(l)) || (e >= 0 && wetAt(e)) || (u >= 0 && wetAt(u)) || (d >= 0 && wetAt(d)))) continue;
+      const t = temp[i];
+      let q = 0;
+      for (let k = 0; k < 4; k++) {
+        const j = k === 0 ? l : k === 1 ? e : k === 2 ? u : d;
+        if (j < 0) continue;
+        // water boils hard against hot matter and pulls the heat out of it
+        const hot = react && ((liq[i] > 0 && temp[j] > PH.BOIL && type[j] !== M.EMPTY && type[j] !== M.HEATER) || (liq[j] > 0 && t > PH.BOIL && type[i] !== M.EMPTY));
+        q += (hot ? K_EDGE * 4 : K_EDGE) * (temp[j] - t);
+      }
+      const c = 1 + (CW * m) / FULL;
+      let nt = t + q / c;
+      nt += (RELAX * (amb - nt)) / c;
+      tempB[i] = nt < 0 ? 0 : nt > 1 ? 1 : nt;
+    }
+  }
+}
+
+/**
+ * Freezing, melting, boiling and dew. Each only acts on the heat beyond its mark and hands back or takes up the heat of the
+ * change, so the temperature waits at the mark until the change is done. Amounts are whole and never lost.
+ */
+function changeState(w: World, f: Fluid): void {
+  const { liq, ice, vap, kind } = f;
+  const { temp, type } = w;
+  const W = w.w;
+  for (let i = 0; i < w.n; i++) {
+    let m = liq[i], z = ice[i], v = vap[i];
+    if ((m | z | v) === 0) continue;
+    const cl = CLS_OF[type[i]];
+    if (cl === SOLID) continue;
+    const water = m === 0 || kind[i] === LIQUID.WATER;
+    let t = temp[i];
+    let c = 1 + (CW * (m + z)) / FULL;
+    if (water && m > 0 && t < PH.FREEZE) {
+      const d = Math.min(m, Math.floor(((PH.FREEZE - t) * c * FULL) / PH.L_ICE));
+      m -= d; z += d;
+      t += (d * PH.L_ICE) / FULL / c;
+    } else if (z > 0 && t > PH.MELT) {
+      const d = Math.min(z, Math.floor(((t - PH.MELT) * c * FULL) / PH.L_ICE));
+      if (d > 0 && water) {
+        if (m === 0) kind[i] = LIQUID.WATER;
+        m += d; z -= d;
+        t -= (d * PH.L_ICE) / FULL / c;
+      }
+    } else if (water && m > 0 && t > PH.BOIL) {
+      const d = Math.min(m, Math.floor(((t - PH.BOIL) * c * FULL) / PH.L_STEAM));
+      m -= d; v += d;
+      t = (t * c - (d * STEAM_HEAT) / FULL) / (c - (CW * d) / FULL);
+      c -= (CW * d) / FULL;
+    }
+    if (v > 0 || (m > 0 && t > PH.DAMP)) {
+      const holds = t > PH.DAMP ? Math.floor((t - PH.DAMP) * 1.5 * FULL) : 0;
+      if (v > holds && water && z < (FULL >> 2) * 3) {
+        let d = v - holds;
+        if (d > CRUMB) d = (d + 15) >> 4;
+        d = Math.min(d, Math.max(0, Math.floor(((PH.BOIL - t) * c * FULL) / PH.L_STEAM)));
+        if (d > 0) {
+          if (m === 0) kind[i] = LIQUID.WATER;
+          m += d; v -= d;
+          t = (t * c + (d * STEAM_HEAT) / FULL) / (c + (CW * d) / FULL);
+        }
+      } else if (water && v < holds && m > 0) {
+        // a free surface dries slowly
+        const x = i % W;
+        if ((i >= W && type[i - W] === M.EMPTY && liq[i - W] < CRUMB) || (i < w.n - W && type[i + W] === M.EMPTY && liq[i + W] < CRUMB) || (x > 0 && type[i - 1] === M.EMPTY && liq[i - 1] < CRUMB) || (x < W - 1 && type[i + 1] === M.EMPTY && liq[i + 1] < CRUMB)) {
+          const d = Math.min(m, (holds - v) >> 9);
+          m -= d; v += d;
+          t = (t * c - (d * STEAM_HEAT) / FULL) / (c - (CW * d) / FULL);
+        }
+      }
+    }
+    temp[i] = t;
+    liq[i] = m; ice[i] = z; vap[i] = v;
+  }
+}
+
+/** Steam spreads out and rises, through water as bubbles too. */
+function moveSteam(w: World, f: Fluid): void {
+  const { vap, cls, qr, qd } = f;
+  const W = w.w, H = w.h, n = w.n;
+  let any = false;
+  for (let i = 0; i < n; i++) if (vap[i] !== 0) { any = true; break; }
+  if (!any) return;
+  const { gx, gy } = w.params;
+  for (let axis = 0; axis < 2; axis++) {
+    const step = axis === 0 ? 1 : W, q = axis === 0 ? qr : qd, g = axis === 0 ? gx : gy;
+    for (let y = 0; y < (axis === 0 ? H : H - 1); y++) {
+      for (let x = 0; x < (axis === 0 ? W - 1 : W); x++) {
+        const a = y * W + x, b = a + step;
+        const va = vap[a], vb = vap[b];
+        if ((va | vb) === 0 || cls[a] === SOLID || cls[b] === SOLID || cls[a] === ICED || cls[b] === ICED) { q[a] = 0; continue; }
+        let t = ((va - vb) / 8) | 0;
+        if (g > 0) t -= vb >> 2; else if (g < 0) t += va >> 2;
+        q[a] = t;
+      }
+    }
+  }
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const a = y * W + x;
+    if (x < W - 1 && qr[a] !== 0) { vap[a] -= qr[a]; vap[a + 1] += qr[a]; }
+    if (y < H - 1 && qd[a] !== 0) { vap[a] -= qd[a]; vap[a + W] += qd[a]; }
+  }
+}
+
+/** A piece of ice that touches no other ice and no matter, with nothing under it, drops. */
+function dropIce(w: World, f: Fluid): void {
+  const { ice, liq, cls } = f;
+  const { gx, gy } = w.params;
+  if (gx === 0 && gy === 0) return;
+  const W = w.w, H = w.h;
+  const g = gy * W + gx;
+  for (let k = 0; k < w.n; k++) {
+    const i = g > 0 ? w.n - 1 - k : k;
+    const z = ice[i];
+    if (z === 0 || cls[i] === PORES) continue;
+    const x = i % W, y = (i / W) | 0;
+    const bx = x + gx, by = y + gy;
+    if (bx < 0 || by < 0 || bx >= W || by >= H) continue;
+    const j = by * W + bx;
+    if (cls[j] !== OPEN || ice[j] > 0 || liq[j] > FULL >> 2 || (liq[j] > 0 && f.kind[j] !== LIQUID.WATER)) continue;
+    const held = (a: number) => cls[a] === SOLID || cls[a] === PORES || ice[a] > 0;
+    if ((x > 0 && held(i - 1)) || (x < W - 1 && held(i + 1)) || (y > 0 && held(i - W)) || (y < H - 1 && held(i + W))) continue;
+    if (f.rules & FR.heat) w.temp[j] = mixed(w.temp[j], liq[j], w.temp[i], z);
+    ice[j] = z;
+    ice[i] = 0;
+    const c = cls[i]; cls[i] = OPEN; cls[j] = c;
+  }
+}
+
+// ---------- tools ----------
+export type Pour = 'water' | 'syrup' | 'ice' | 'steam';
+
+export function pourCell(w: World, f: Fluid, what: Pour, i: number): void {
+  if (w.type[i] !== M.EMPTY) return;
+  const have = f.liq[i] + f.ice[i];
+  if (what === 'steam') {
+    const d = Math.max(0, FULL - f.vap[i]);
+    f.vap[i] += d;
+    f.added += d;
+    return;
+  }
+  const d = Math.max(0, FULL - have);
+  if (d === 0) return;
+  if (what === 'ice') {
+    if (f.liq[i] > 0 && f.kind[i] !== LIQUID.WATER) return;
+    f.ice[i] += d;
+  } else {
+    const kind = what === 'syrup' ? LIQUID.SYRUP : LIQUID.WATER;
+    if (f.liq[i] > 0 && f.kind[i] !== kind) return;
+    if (kind !== LIQUID.WATER && f.ice[i] > 0) return;
+    f.liq[i] += d;
+    f.kind[i] = kind;
+  }
+  f.added += d;
+}
+
+export function eraseLiquid(f: Fluid, i: number): void {
+  f.added -= f.liq[i] + f.ice[i] + f.vap[i];
+  f.liq[i] = 0;
+  f.ice[i] = 0;
+  f.vap[i] = 0;
+  f.sed[i] = 0;
+}

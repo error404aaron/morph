@@ -1,6 +1,7 @@
 import { M, T, DX8, DY8, LATTICES, geneDir, geneTol, replThreshold, replMaxAge, replKillTemp } from './materials';
 import { nextU32, nextInt, chance } from './rng';
 import type { World } from './world';
+import { diffuseWet, holdLoose, iceBlocks, stepFluid, tradePlaces } from './fluid';
 
 const DIFFUSE = 0.2;
 const RELAX = 0.0015;
@@ -13,6 +14,7 @@ export function step(w: World): void {
   diffuseHeat(w);
   updateCells(w);
   decayForces(w);
+  if (w.ext?.fluid) stepFluid(w, w.ext.fluid); // v11: only worlds with a liquid layer
   w.tick++;
 }
 
@@ -37,6 +39,7 @@ function diffuseHeat(w: World): void {
       tempB[i] = nt < 0 ? 0 : nt > 1 ? 1 : nt;
     }
   }
+  if (w.ext?.fluid) diffuseWet(w, w.ext.fluid); // v11
   w.temp.set(tempB);
 }
 
@@ -69,6 +72,7 @@ function updateCells(w: World): void {
       const t = type[i];
       switch (t) {
         case M.FEED:
+          if (w.ext && holdLoose(w, i)) break; // v11
           moveLoose(w, x, y, i, mark);
           break;
         case M.CRYSTAL:
@@ -97,10 +101,11 @@ function moveCell(w: World, from: number, to: number, mark: number): void {
   w.gene[from] = 0;
   w.age[from] = 0;
   w.stamp[to] = mark;
+  if (w.ext) tradePlaces(w, from, to); // v11
 }
 
 function isEmptyAt(w: World, x: number, y: number): boolean {
-  return x >= 0 && y >= 0 && x < w.w && y < w.h && w.type[y * w.w + x] === M.EMPTY;
+  return x >= 0 && y >= 0 && x < w.w && y < w.h && w.type[y * w.w + x] === M.EMPTY && !(w.ext?.fluid && iceBlocks(w, y * w.w + x));
 }
 
 /** Loose matter: forces override gravity; with neither, a slow random walk. Returns true if moved. */

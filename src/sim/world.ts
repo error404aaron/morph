@@ -1,4 +1,5 @@
 import { seedState } from './rng';
+import { cloneFluid, copyFluid, type Fluid } from './fluid';
 
 export const GRID_W = 128;
 export const GRID_H = 176;
@@ -8,6 +9,11 @@ export interface Params {
   gy: number; // gravity y
   mutation: number; // per-mille chance a child genome flips one bit
   ambient: number; // ambient temperature 0..1
+}
+
+/** Optional parts of a world (v11). Absent in every world made before v11 and in the six original scenes. */
+export interface WorldExt {
+  fluid?: Fluid;
 }
 
 export interface World {
@@ -28,6 +34,7 @@ export interface World {
   // scratch (not part of state)
   tempB: Float32Array;
   stamp: Uint32Array;
+  ext?: WorldExt;
 }
 
 export function defaultParams(): Params {
@@ -59,7 +66,7 @@ export function createWorld(seed: number, w = GRID_W, h = GRID_H, params: Params
 }
 
 export function cloneWorld(src: World): World {
-  return {
+  const c: World = {
     w: src.w,
     h: src.h,
     n: src.n,
@@ -77,6 +84,12 @@ export function cloneWorld(src: World): World {
     tempB: new Float32Array(src.n),
     stamp: new Uint32Array(src.n),
   };
+  if (src.ext) c.ext = cloneExt(src.ext);
+  return c;
+}
+
+function cloneExt(e: WorldExt): WorldExt {
+  return e.fluid ? { fluid: cloneFluid(e.fluid) } : {};
 }
 
 /** Copy state of src into dst (same dimensions). */
@@ -93,6 +106,9 @@ export function copyInto(dst: World, src: World): void {
   dst.rng.set(src.rng);
   dst.params = { ...src.params };
   dst.stamp.fill(0);
+  if (!src.ext) delete dst.ext;
+  else if (dst.ext?.fluid && src.ext.fluid) copyFluid(dst.ext.fluid, src.ext.fluid);
+  else dst.ext = cloneExt(src.ext);
 }
 
 export function countMaterial(w: World, m: number): number {

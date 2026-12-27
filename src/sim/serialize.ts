@@ -1,9 +1,12 @@
 import type { Input } from './inputs';
 import { createWorld, type Params, type World } from './world';
 import { hashWorld } from './hash';
+import { createFluid, FLUID_ARRAYS, type Tap } from './fluid';
 
 export const SAVE_FORMAT = 'morph-save';
-export const SAVE_VERSION = 1;
+/** Newest version this build reads. A world without a liquid layer is still written as version 1, byte for byte, so every
+ *  earlier build can open it; version 2 (v11) adds the layer, and earlier builds refuse it by its number. */
+export const SAVE_VERSION = 2;
 
 interface SnapshotV1 {
   w: number;
@@ -21,16 +24,33 @@ interface SnapshotV1 {
   fy: string;
 }
 
-export interface SaveFileV1 {
+interface FluidSnap {
+  rules: number;
+  rng: string;
+  taps: Tap[];
+  added: number;
+  liq: string;
+  ice: string;
+  vap: string;
+  kind: string;
+  sed: string;
+  fr: string;
+  fd: string;
+}
+interface SnapshotV2 extends SnapshotV1 {
+  fluid?: FluidSnap;
+}
+
+export interface SaveFile {
   format: typeof SAVE_FORMAT;
-  version: 1;
+  version: 1 | 2;
   name: string;
   createdAt: string;
   experimentId: string;
   seed: number;
   hash: string;
-  current: SnapshotV1;
-  base: SnapshotV1;
+  current: SnapshotV2;
+  base: SnapshotV2;
   log: Input[];
 }
 
@@ -65,8 +85,8 @@ function fill<T extends ArrayBufferView>(dst: T, b64: string, name: string): voi
   new Uint8Array(dst.buffer, dst.byteOffset, dst.byteLength).set(src);
 }
 
-export function snapshot(w: World): SnapshotV1 {
-  return {
+export function snapshot(w: World): SnapshotV2 {
+  const s: SnapshotV2 = {
     w: w.w,
     h: w.h,
     tick: w.tick,
@@ -81,9 +101,15 @@ export function snapshot(w: World): SnapshotV1 {
     fx: toB64(w.fx),
     fy: toB64(w.fy),
   };
+  const f = w.ext?.fluid;
+  if (f) {
+    const a = Object.fromEntries(FLUID_ARRAYS.map((k) => [k, toB64(f[k])])) as Record<(typeof FLUID_ARRAYS)[number], string>;
+    s.fluid = { rules: f.rules, rng: toB64(f.rng), taps: f.taps.map((t) => ({ ...t })), added: f.added, ...a };
+  }
+  return s;
 }
 
-export function restore(s: SnapshotV1): World {
+export function restore(s: SnapshotV2): World {
   if (!(s.w > 0 && s.h > 0 && s.w * s.h <= 1 << 20)) throw new Error('Save is corrupt: bad grid size');
   const w = createWorld(0, s.w, s.h, s.params);
   w.tick = s.tick;
@@ -96,6 +122,14 @@ export function restore(s: SnapshotV1): World {
   fill(w.temp, s.temp, 'temp');
   fill(w.fx, s.fx, 'fx');
   fill(w.fy, s.fy, 'fy');
+  if (s.fluid) {
+    const f = createFluid(w.n, w.h, 0, s.fluid.rules);
+    for (const k of FLUID_ARRAYS) fill(f[k], s.fluid[k], k);
+    fill(f.rng, s.fluid.rng, 'liquid rng');
+    f.taps = s.fluid.taps.map((t) => ({ ...t }));
+    f.added = s.fluid.added;
+    w.ext = { fluid: f };
+  }
   return w;
 }
 
@@ -106,10 +140,10 @@ export function makeSave(
   current: World,
   base: World,
   log: Input[],
-): SaveFileV1 {
+): SaveFile {
   return {
     format: SAVE_FORMAT,
-    version: 1,
+    version: current.ext || base.ext ? 2 : 1,
     name,
     createdAt: new Date().toISOString(),
     experimentId,
@@ -121,20 +155,14 @@ export function makeSave(
   };
 }
 
-/** Migrations from older versions would go here; v1 is the first format. */
-const MIGRATIONS: Record<number, (s: unknown) => unknown> = {};
-
 export function parseSave(raw: unknown): LoadedSave {
   if (!raw || typeof raw !== 'object') throw new Error('Not a MORPH save');
-  let obj = raw as { format?: string; version?: number };
+  const obj = raw as { format?: string; version?: number };
   if (obj.format !== SAVE_FORMAT) throw new Error('Not a MORPH save');
-  while (typeof obj.version === 'number' && obj.version < SAVE_VERSION && MIGRATIONS[obj.version]) {
-    obj = MIGRATIONS[obj.version](obj) as typeof obj;
+  if (obj.version !== 1 && obj.version !== 2) {
+    throw new Error(`Unsupported save version ${String(obj.version)} (this build reads versions 1 to ${SAVE_VERSION})`);
   }
-  if (obj.version !== SAVE_VERSION) {
-    throw new Error(`Unsupported save version ${String(obj.version)} (this build reads version ${SAVE_VERSION})`);
-  }
-  const s = obj as SaveFileV1;
+  const s = obj as SaveFile;
   const current = restore(s.current);
   const base = restore(s.base);
   const h = hashWorld(current);
@@ -148,7 +176,7 @@ async function pipe(data: Uint8Array, stream: CompressionStream | DecompressionS
   return new Uint8Array(await out.arrayBuffer());
 }
 
-export async function encodeSave(save: SaveFileV1): Promise<Uint8Array> {
+export async function encodeSave(save: SaveFile): Promise<Uint8Array> {
   const json = new TextEncoder().encode(JSON.stringify(save));
   return pipe(json, new CompressionStream('gzip'));
 }

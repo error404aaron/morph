@@ -1,6 +1,7 @@
 import { M } from './materials';
 import { chance } from './rng';
 import type { Params, World } from './world';
+import { eraseLiquid, pourCell, type Pour } from './fluid';
 
 export type Tool = 'draw' | 'erase' | 'cut' | 'heat' | 'cool' | 'push';
 
@@ -22,14 +23,24 @@ export interface ParamInput {
   key: keyof Params;
   value: number;
 }
-export type Input = BrushInput | ParamInput;
-export type InputDraft = Omit<BrushInput, 't'> | Omit<ParamInput, 't'>;
+/** v11: puts liquid, ice or steam down, or sets a spring or a drain. Does nothing in a world without a liquid layer. */
+export interface PourInput {
+  k: 'pour';
+  t: number;
+  what: Pour;
+  x: number;
+  y: number;
+  r: number;
+}
+export type Input = BrushInput | ParamInput | PourInput;
+export type InputDraft = Omit<BrushInput, 't'> | Omit<ParamInput, 't'> | Omit<PourInput, 't'>;
 
 export function applyInput(w: World, inp: Input): void {
   if (inp.k === 'param') {
     applyParam(w, inp.key, inp.value);
     return;
   }
+  if (inp.k === 'pour' && !w.ext?.fluid) return;
   const r = Math.max(0, Math.min(8, inp.r | 0));
   const r2 = r * r + r; // rounder discs
   const cx = inp.x | 0;
@@ -40,7 +51,12 @@ export function applyInput(w: World, inp: Input): void {
       const x = cx + ox;
       const y = cy + oy;
       if (x < 0 || y < 0 || x >= w.w || y >= w.h) continue;
-      brushCell(w, inp, y * w.w + x);
+      const i = y * w.w + x;
+      if (inp.k === 'pour') pourCell(w, w.ext!.fluid!, inp.what, i);
+      else {
+        brushCell(w, inp, i);
+        if (inp.tool === 'erase' && w.ext?.fluid) eraseLiquid(w.ext.fluid, i);
+      }
     }
   }
 }

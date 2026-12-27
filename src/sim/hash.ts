@@ -1,4 +1,5 @@
 import type { World } from './world';
+import { FLUID_ARRAYS } from './fluid';
 
 function fnv(h: number, bytes: Uint8Array): number {
   for (let i = 0; i < bytes.length; i++) {
@@ -9,6 +10,16 @@ function fnv(h: number, bytes: Uint8Array): number {
 }
 
 const bytesOf = (a: ArrayBufferView) => new Uint8Array(a.buffer, a.byteOffset, a.byteLength);
+
+/** The liquid layer's part, added after matter's: a world without the layer keeps the hash it always had. */
+function hashFluid(h: number, w: World): number {
+  const f = w.ext!.fluid!;
+  for (const k of FLUID_ARRAYS) h = fnv(h, bytesOf(f[k]));
+  h = fnv(h, bytesOf(f.rng));
+  const meta = [f.rules, f.added, f.taps.length];
+  for (const t of f.taps) meta.push(t.x, t.y, t.r, t.rate, t.kind, t.temp);
+  return fnv(h, bytesOf(new Float64Array(meta)));
+}
 
 /** 32-bit FNV-1a over every state array, RNG, tick and params. */
 export function hashWorld(w: World): string {
@@ -25,5 +36,6 @@ export function hashWorld(w: World): string {
   const p = w.params;
   const meta = new Float64Array([w.tick, w.w, w.h, p.gx, p.gy, p.mutation, p.ambient]);
   h = fnv(h, bytesOf(meta));
+  if (w.ext?.fluid) h = hashFluid(h, w);
   return h.toString(16).padStart(8, '0');
 }
