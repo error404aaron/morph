@@ -278,5 +278,10 @@ Published to /morph/v10/ on Dec 27 06:33 UTC (gh-pages 0a6bd73).
   eye. He gave no step, count of changes or time to settle, so the MODEL figures (one change, then none) are not measured on the phone.
   Finding 1 and finding 2 above gain owner support: with the second loop gone and only sharpness changing, the complaint went away. Both
   changed in the same build, so this does not say which of the two mattered more.
-- **Still open:** frames per second in Auto (prediction about 16 ms at 80%), share of uneven frames, sharpness at the settled step, and the
-  black strip in the installed app.
+- **Speed in Auto, OWNER, Dec 27 07:32 UTC:** "Yes around 55 - 60 fps", answering "Does the box at the top stay near 60 FPS in Crystal
+  Garden?" Read off the box by eye, not a benchmark; Auto's step was not given. 55 to 60 fps is 16.7 to 18.2 ms a frame on average.
+  The prediction was about 16 ms at 80%, so just under 60 and close to it: near, slightly slow at the low end. It can't be scored
+  exactly without the step. By the owner's classes (60 optimal, 55 to 59 acceptable) the aim is met by eye in this scene. For
+  comparison, exp.3 on the same phone showed 29 fps at High, and near 60 only at Low 80% with the changed look.
+- **Still open:** Auto's settled step, sharpness at that step, share of uneven frames, the other scenes, and the black strip in the
+  installed app.
