@@ -268,3 +268,15 @@ P10.10c HELD. P10.10d HELD in today's view (+3%), and in the close view 5% below
    pattern. (THEORY for its size on feed)
 4. A later pass that replaces an older one must also switch it off: v10's light pass ran beside v8's shadow march. (code)
 5. Texture edges clamp: anything baked over the board and read beside it smears its last texel. Fade it there. (DEVICE + EMU)
+
+### Phone results
+Published to /morph/v10/ on Dec 27 06:33 UTC (gh-pages 0a6bd73).
+
+- **Auto, OWNER, Dec 27 07:30 UTC:** "Issue of fidelity and switching graphics settings in auto mode has been resolved." He did not name
+  the version; taken as v10.10.0-exp.1, the build live at the time.
+  Against the predictions: agrees with P10.10a (the scene keeps its look at every step) and P10.10b (Auto settles and stays), as seen by
+  eye. He gave no step, count of changes or time to settle, so the MODEL figures (one change, then none) are not measured on the phone.
+  Finding 1 and finding 2 above gain owner support: with the second loop gone and only sharpness changing, the complaint went away. Both
+  changed in the same build, so this does not say which of the two mattered more.
+- **Still open:** frames per second in Auto (prediction about 16 ms at 80%), share of uneven frames, sharpness at the settled step, and the
+  black strip in the installed app.
