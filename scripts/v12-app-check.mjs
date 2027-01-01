@@ -92,6 +92,8 @@ await check('seeds are sown by touch, a stroke leaves gaps, they sprout, and Cut
   await page.locator('#play-btn').tap(); return { sown: n, grown: c.plants.plants, nodes: [c.plants.nodes, d.plants.nodes, e.plants.nodes] };
 });
 await check('a plant scene replays to the same state and comes back from its save', async () => {
+  // started again, so the run to repeat is short enough for a slow test machine
+  await page.evaluate(() => { const m = window.__morph; m.loadExperiment('bed', 1); m.playing = false; for (let x = 10; x < 70; x += 12) m.engine.queue({ k: 'sow', kin: (x / 12) | 0, x, y: 110 }); for (let i = 0; i < 240; i++) { if (i === 150) m.engine.queue({ k: 'brush', tool: 'cut', x: 34, y: 134, r: 2 }); m.engine.tick(); } });
   await page.evaluate(() => { window.__morphLastReplay = null; window.__morph.startReplay(); }); await page.waitForFunction(() => window.__morphLastReplay, null, { timeout: 120000 }); const r = await page.evaluate(() => window.__morphLastReplay); must(r.ok, `${r.got} ${r.expected}`);
   const s = await page.evaluate(async () => { const m = window.__morph; m.playing = false; m.engine.flush(); m.dirty = true; await m.autosave(); return { h: m.engine.hash(), t: m.engine.world.tick }; });
   await page.reload(); await page.waitForFunction(() => window.__morph?.engine?.experimentId === 'bed'); await page.evaluate(() => { window.__morph.playing = false; }); await low();

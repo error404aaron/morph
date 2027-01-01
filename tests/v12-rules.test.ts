@@ -235,7 +235,7 @@ describe('v12.8: the closed case', () => {
     run(v, 3000);
     exact(v);
     expect(P(v).air).toBeGreaterThan(on * 4);
-    expect(on).toBeLessThan(40 * FULL);
+    expect(on).toBeLessThan(4 * FULL); // it does not pile up (a lid wet with old films once stopped the drip)
   }, 90000);
 });
 

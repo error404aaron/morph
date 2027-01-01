@@ -74,10 +74,10 @@ describe('v12.1: repeat, save and replay', () => {
     exact(e.world);
   }, 60000);
   it('a v12 save keeps one checksum', () => {
-    const w = getExperiment('pond').build(1);
+    const w = getExperiment('bed').build(1);
     run(w, 200);
-    const s = makeSave('x', 'pond', 1, w, w, []);
-    const again = makeSave('x', 'pond', 1, cloneWorld(w), w, []);
+    const s = makeSave('x', 'bed', 1, w, w, []);
+    const again = makeSave('x', 'bed', 1, cloneWorld(w), w, []);
     const sha = (v: object) => createHash('sha256').update(JSON.stringify({ ...v, createdAt: '' })).digest('hex');
     expect(sha(s)).toBe(sha(again));
   });

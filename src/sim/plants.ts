@@ -780,7 +780,8 @@ function grow(w: World, f: Fluid, p: Plants): void {
 function clear(w: World, f: Fluid, p: Plants, gone: boolean): void {
   const { dead, map } = p;
   let m = 0;
-  for (let i = 0; i < p.n; i++) {
+  while (m < p.n && dead[m] === 0) { map[m] = m; m++; } // nothing before the first loss moves
+  for (let i = m; i < p.n; i++) {
     const q = p.par[i];
     if (q >= 0 && dead[q]) dead[i] = 1;
     if (dead[i]) {
@@ -990,7 +991,7 @@ function dew(w: World, f: Fluid, p: Plants): void {
     const x = 1 + nextInt(p.rng, W - 2);
     if (p.roof > 0) {
       const i = (p.roof + 1) * W + x;
-      if (p.air < FULL || q > 1 || w.type[i] !== M.EMPTY || f.liq[i] > 0) continue;
+      if (p.air < FULL || q > 1 || w.type[i] !== M.EMPTY || f.liq[i] >= FULL >> 1 || (f.liq[i] > 0 && f.kind[i] !== LIQUID.WATER)) continue; // a film left from the last drop is added to
       f.kind[i] = LIQUID.WATER;
       f.liq[i] += FULL >> 2;
       p.air -= FULL >> 2;
