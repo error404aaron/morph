@@ -191,7 +191,8 @@ const STEPS = 4;
 
 export function stepFluid(w: World, f: Fluid): void {
   const R = f.rules;
-  f.hold = w.ext!.plants ? DAMP_GROUND : 0;
+  const grown = w.ext!.plants;
+  f.hold = grown && grown.given > 0 ? DAMP_GROUND : 0; // an empty layer changes nothing
   if (R & FR.phase) changeState(w, f);
   survey(f);
   classify(w, f);

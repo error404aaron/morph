@@ -82,20 +82,22 @@ const ALL: Experiment[] = [
   {
     id: 'frost',
     name: 'Frost Line',
-    blurb: 'Warm on the right, frozen on the left. Plants creep toward the cold.',
+    blurb: 'A warm pipe on the right, ice on the left. Plants creep toward the cold.',
     hint: 'Heat the cold side, or raise mutation in the menu.',
     green: 5,
     build(seed) {
-      const w = world(seed, { gx: 0, gy: 1, ambient: 0.085, mutation: 90 });
+      const w = world(seed, { gx: 0, gy: 1, ambient: 0.09, mutation: 90 });
       const f = wet(w, seed), p = green(w, seed);
-      for (const [a, b] of [[60, 62], [76, 79], [90, 95], [104, 110], [117, 126]]) rect(w, a, 168, b, 170, M.HEATER);
-      const top = (x: number) => 128 + 6 * hump(x, 30, 40) + 2 * hump(x, 90, 30);
-      soil(w, f, p, top, w.h - 2, 148, 1500);
+      for (const x of [66, 78, 90, 100, 110, 120]) rect(w, x, 148, x + (x > 90 ? 4 : 2), 148, M.HEATER);
+      const top = (x: number) => 130 + 18 * hump(x, 26, 22) - 4 * hump(x, 104, 34);
+      soil(w, f, p, top, w.h - 2, 133, 1500, 1, 52);
+      soil(w, f, p, top, w.h - 2, 150, 1500, 53);
+      pour(w, f, 1, 134, 50, 148);
       for (let y = 0; y < w.h; y++) for (let x = 0; x < w.w; x++) {
         const t = x / w.w;
         w.temp[y * w.w + x] = Math.fround(0.085 + 0.17 * t * t);
       }
-      [[KIND.FERN, 46], [KIND.GRASS, 54], [KIND.FLOWER, 64], [KIND.TREE, 80], [KIND.FERN, 90], [KIND.FLOWER, 100], [KIND.GRASS, 110], [KIND.GRASS, 30], [KIND.FERN, 18]].forEach(([k, x]) => plant(w, p, k, x));
+      [[KIND.GRASS, 44], [KIND.FERN, 52], [KIND.FLOWER, 62], [KIND.GRASS, 71], [KIND.TREE, 82], [KIND.FERN, 92], [KIND.FLOWER, 101], [KIND.GRASS, 109], [KIND.FLOWER, 118]].forEach(([k, x]) => plant(w, p, k, x));
       return w;
     },
   },
@@ -147,23 +149,23 @@ const ALL: Experiment[] = [
       const f = wet(w, seed), p = green(w, seed);
       rect(w, 1, 20, w.w - 2, 23, M.WALL);
       p.roof = 23;
-      const top = (x: number) => 150 - 24 * hump(x, 116, 62) - 15 * hump(x, 2, 34);
+      const top = (x: number) => 150 - 24 * hump(x, 116, 62) - 15 * hump(x, 12, 30);
       // a shelf high on the left, with a little ground on it
-      for (let x = 1; x < 34; x++) for (let y = 74; y < 80; y++) if (x < 34 - (y - 74) * 3) placeCell(w, y * w.w + x, M.WALL);
-      for (let x = 1; x < 30; x++) for (let y = 67; y < 74; y++) if (x < 29 - (73 - y) * 2) { const i = y * w.w + x; placeCell(w, i, M.FEED); f.liq[i] = DAMP_GROUND; f.added += DAMP_GROUND; }
+      for (let x = 1; x < 27; x++) for (let y = 74; y < 80; y++) if (x < 27 - (y - 74) * 3) placeCell(w, y * w.w + x, M.WALL);
+      for (let x = 1; x < 23; x++) for (let y = 67; y < 74; y++) if (x < 23 - (73 - y) * 2) { const i = y * w.w + x; placeCell(w, i, M.FEED); f.liq[i] = DAMP_GROUND; f.added += DAMP_GROUND; }
       soil(w, f, p, top, w.h - 2, 146, 1500);
       pour(w, f, 1, 143, w.w - 2, w.h - 2);
       plant(w, p, KIND.TREE, 106);
-      plant(w, p, KIND.VINE, 20);
-      plant(w, p, KIND.LILY, 48);
-      for (const [k, x] of [[KIND.FERN, 78], [KIND.FERN, 92], [KIND.GRASS, 84], [KIND.FLOWER, 98], [KIND.FLOWER, 117], [KIND.GRASS, 122], [KIND.GRASS, 8], [KIND.FERN, 14]]) plant(w, p, k, x);
+      plant(w, p, KIND.VINE, 17);
+      plant(w, p, KIND.LILY, 54);
+      for (const [k, x] of [[KIND.FERN, 78], [KIND.FERN, 92], [KIND.GRASS, 84], [KIND.FLOWER, 98], [KIND.FLOWER, 117], [KIND.GRASS, 122], [KIND.GRASS, 6], [KIND.FERN, 11], [KIND.FLOWER, 31], [KIND.GRASS, 36]]) plant(w, p, k, x);
       return w;
     },
   },
   {
     id: 'bed',
     name: 'Garden Bed',
-    blurb: 'Rich damp ground and nothing in it. Yours to sow.',
+    blurb: 'One of each kind in rich ground, with room for more.',
     hint: 'Pick a seed and tap the ground.',
     green: 1,
     build(seed) {
@@ -172,6 +174,7 @@ const ALL: Experiment[] = [
       const top = (x: number) => 138 + 14 * hump(x, 92, 22);
       soil(w, f, p, top, w.h - 2, 146, 1800);
       pour(w, f, 72, 144, 112, 156);
+      [[KIND.TREE, 16], [KIND.FERN, 34], [KIND.FLOWER, 50], [KIND.GRASS, 64], [KIND.LILY, 92], [KIND.VINE, 120]].forEach(([k, x]) => plant(w, p, k, x));
       return w;
     },
   },
