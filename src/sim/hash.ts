@@ -19,6 +19,7 @@ function hashFluid(h: number, w: World): number {
   h = fnv(h, bytesOf(f.rng));
   const meta = [f.rules, f.added, f.taps.length];
   for (const t of f.taps) meta.push(t.x, t.y, t.r, t.rate, t.kind, t.temp);
+  for (const t of f.tips) meta.push(t.p, t.dir, t.g, t.a, t.v, ...t.shape, ...t.at);
   return fnv(h, bytesOf(new Float64Array(meta)));
 }
 

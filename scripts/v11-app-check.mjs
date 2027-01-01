@@ -77,6 +77,13 @@ await check('works offline from its own cache', async () => {
   await page.evaluate(() => navigator.serviceWorker.ready); await page.waitForFunction(() => !!navigator.serviceWorker.controller); const keys = await page.evaluate(() => caches.keys()); must(keys.every((k) => k.startsWith('morph-v11-')), keys.join());
   await ctx.setOffline(true); await page.reload(); await ready(); await ctx.setOffline(false); return { keys };
 });
+await check('in Classic every benchmark button is off and the menu says why; Engine brings them back', async () => {
+  const see = (r) => page.evaluate(async (r) => { const m = window.__morph; m.switchRenderer(r, false); await new Promise((q) => requestAnimationFrame(() => requestAnimationFrame(q))); m.syncMenu(); return { off: ['bench', 'bench8', 'bench9', 'bench10', 'bench11', 'prof8', 'soup8', 'sus8'].filter((b) => document.querySelector(`#${b}-btn`).disabled), dim: Number(getComputedStyle(document.querySelector('#bench11-btn')).opacity), note: document.querySelector('#bench-note').hidden ? '' : document.querySelector('#bench-note').textContent }; }, r);
+  await page.locator('#menu-btn').tap(); await page.waitForTimeout(400);
+  const c = await see('classic'); await page.locator('#bench-note').scrollIntoViewIfNeeded(); await page.waitForTimeout(200); await page.screenshot({ path: join(OUT, 'app-classic-menu.png') });
+  const e = await see('engine'); await page.evaluate(() => window.__morph.closeSheets());
+  must(c.off.length === 8 && c.dim < 0.5 && e.dim === 1 && /Engine/.test(c.note) && !e.off.includes('bench11') && e.note === '', JSON.stringify({ c, e })); return { classic: c.off.length, engine: e.off };
+});
 await check('the water benchmark runs and restores the session', async () => {
   await low(); const t = await page.evaluate(() => { const m = window.__morph; const a = m.engine; return m.runBenchmark({ profile: true, wet11: true, settle: 200, measure: 900, scenes: [document.querySelector('#wet-cards .card').dataset.exp] }).then((x) => ({ x, same: m.engine === a })); });
   must(t.same && /water benchmark/.test(t.x), t.x); console.log(t.x); await page.screenshot({ path: join(OUT, 'app-bench.png') });

@@ -618,6 +618,7 @@ class App {
       <div class="btn-row"><button class="btn" id="bench9-btn">Benchmark v9 environment</button></div>
       <div class="btn-row"><button class="btn" id="bench10-btn">Benchmark v10 rendering</button></div>
       <div class="btn-row"><button class="btn" id="bench11-btn">Benchmark water</button></div>
+      <p class="muted small" id="bench-note" hidden>Benchmarks and profiles measure the 3D picture. Set Graphics to Engine to run them.</p>
       <div class="btn-row"><button class="btn" id="prof8-btn">Profile v8 frame</button></div>
       <div class="btn-row"><button class="btn" id="soup8-btn">Profile Replicator Soup</button></div>
       <div class="btn-row"><button class="btn" id="sus8-btn">Sustained run (30 min)</button><button class="btn" id="sus8-last">Last sustained run</button></div>
@@ -875,6 +876,8 @@ class App {
     ($('#bench8-btn') as HTMLButtonElement).disabled = kind !== 'engine';
     ($('#bench9-btn') as HTMLButtonElement).disabled = kind !== 'engine';
     ($('#bench10-btn') as HTMLButtonElement).disabled = kind !== 'engine' || !(this.renderer as EngineRenderer).fx10Can;
+    ($('#bench11-btn') as HTMLButtonElement).disabled = kind !== 'engine';
+    $('#bench-note').hidden = kind === 'engine';
     ($('#prof8-btn') as HTMLButtonElement).disabled = kind !== 'engine';
     ($('#soup8-btn') as HTMLButtonElement).disabled = kind !== 'engine';
     ($('#sus8-btn') as HTMLButtonElement).disabled = kind !== 'engine';

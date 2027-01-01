@@ -65,3 +65,19 @@ and runs its scenes. Thirteen scenes give the same hash in Node, Chromium and We
 values differ by 1 to 4 steps, and v10 against itself differs by 17. Drawing the water added 0 to 8% to a software-drawn frame.
 
 Unknown until the phone: frame rate and touch delay in the water scenes, how it looks there, whether replay matches there.
+
+# Cycle 11.10: clean-up (Jan 1 2027, owner: "Start both")
+Asked for: oil that pours smoothly, icicles that tip over, a water benchmark button that is not dead in Classic. Lessons used again from
+the list above: Q1, O1 (each new rule has its own switch), Q40/Q44/Q46, O4.
+
+## How old results are kept
+The two new rules have rule bits of their own (256 pour, 512 topple). New worlds start with them; a save keeps the bits it was made with.
+So no v11.9 result is re-recorded: `tests/fixtures-v11.9.json`, made by the v11.9 code before any change, holds hashes of all seven
+scenes under tool input and two whole saves with their logs.
+
+## Predictions, written before the code was tuned
+- P11.10a: under v11.9's rules all seven scenes give the pinned hashes, and both saves load and replay exactly.
+- P11.10b: while a poured disc of oil falls and lands, its top never has a spike of more than 3 cells (v11.9: 6.5).
+- P11.10c: oil still takes at least 5 times water's time to spread.
+- P11.10d: a 20-cell icicle dropped on its tip lies down within 2 seconds, on the ground and in a pool; no ice is gained or lost.
+- P11.10e: the layer's cost in Thaw grows by at most 5%.
