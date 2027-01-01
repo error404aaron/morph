@@ -2,7 +2,9 @@ import './styles.css';
 import { Engine, replayLog } from '../sim/engine';
 import { EXPERIMENTS, WET_SCENES, getExperiment } from '../sim/experiments';
 import { REL11 } from '../sim/rel11';
-import { fluidTotal, FULL, type Pour } from '../sim/fluid';
+import { FULL, type Pour } from '../sim/fluid';
+import { MAX_PLANTS, nutrientTotal, plantStats, PS, SPECIES, waterTotal } from '../sim/plants';
+import { PLANT_SCENES } from '../sim/scenes12';
 import { M, MATERIAL_NAMES } from '../sim/materials';
 import { step } from '../sim/step';
 import { hashWorld } from '../sim/hash';
@@ -39,7 +41,8 @@ const PREF_NS = typeof location !== 'undefined' && /^\/morph\/(index\.html)?$/.t
   // v9.1: the /morph/v9/ preview keeps its effect settings and run logs apart from /morph/v8/ (v8 finding 66)
   : typeof location !== 'undefined' && /^\/morph\/v9\//.test(location.pathname) ? 'morph.v9p.'
   : typeof location !== 'undefined' && /^\/morph\/v10\//.test(location.pathname) ? 'morph.v10p.' // v10: likewise
-  : typeof location !== 'undefined' && /^\/morph\/v11\//.test(location.pathname) ? 'morph.v11p.' : 'morph.'; // v11: likewise
+  : typeof location !== 'undefined' && /^\/morph\/v11\//.test(location.pathname) ? 'morph.v11p.'
+  : typeof location !== 'undefined' && /^\/morph\/v12\//.test(location.pathname) ? 'morph.v12p.' : 'morph.'; // v12: likewise
 // v8.2.15: where the sustained run keeps its progress (one run, overwritten by the next)
 const SUSTAIN_KEY = PREF_NS + 'v8.sustain';
 // v8.2.15-rc.1: the last touch test
@@ -94,6 +97,18 @@ const POURS: { id: Pour; name: string; sw: string }[] = ([
   { id: 'ice', name: 'Ice', rel: 6, sw: 'linear-gradient(135deg, #ffffff 0%, #cfe9f7 45%, #86b4d2 100%)' },
   { id: 'steam', name: 'Steam', rel: 6, sw: 'radial-gradient(circle at 50% 55%, #eef2f7 0 20%, #98a4b5 70%, #5a6473 100%)' },
 ] as { id: Pour; name: string; rel: number; sw: string }[]).filter((p) => p.rel <= REL11);
+/** v12 brushes: the seeds, offered only in a scene with plants. One small picture each. */
+const leafy = (d: string, more = ''): string => `<svg class="sw seed" viewBox="0 0 16 16" aria-hidden="true"><path d="${d}" fill="none" stroke="#5f9a3c" stroke-width="1.5" stroke-linecap="round"/>${more}</svg>`;
+const SEED_ICON = [
+  leafy('M8 15C8 10 6 6 3 3M8 15C8 9 8.5 5 9 1.500M8 15C8.500 11 10 7 13.500 5', ''),
+  leafy('M8 15C8 9 8 5 12 2M8 12L4 10M8 12L12 11M8 9L4.500 7M8 9L12 8M8.500 6L6 4', ''),
+  leafy('M8 15V7M8 12L5 10', '<g fill="#f0507c"><circle cx="8" cy="2.700" r="2"/><circle cx="5.700" cy="4.600" r="2"/><circle cx="10.300" cy="4.600" r="2"/><circle cx="6.700" cy="7" r="2"/><circle cx="9.300" cy="7" r="2"/></g><circle cx="8" cy="5" r="1.300" fill="#ffd75e"/>'),
+  '<svg class="sw seed" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 15V7" stroke="#8a5f3c" stroke-width="2" stroke-linecap="round"/><g fill="#5f9a3c"><circle cx="8" cy="4" r="3.300"/><circle cx="4.600" cy="6.500" r="2.600"/><circle cx="11.400" cy="6.500" r="2.600"/></g></svg>',
+  leafy('M3 15C3 9 12 12 12 7C12 3 7 3 7 6', '<g fill="#8f6bea"><circle cx="12.500" cy="6" r="2"/></g><g fill="#5f9a3c"><circle cx="4" cy="10.500" r="1.700"/><circle cx="9.500" cy="11.500" r="1.700"/></g>'),
+  '<svg class="sw seed" viewBox="0 0 16 16" aria-hidden="true"><path d="M1 11H15" stroke="#4aa3e8" stroke-width="1.500"/><ellipse cx="8" cy="10.500" rx="6" ry="2" fill="#5f9a3c"/><path d="M8 9L4.500 5.500L7 6.500L8 3L9 6.500L11.500 5.500Z" fill="#f6e6f0"/></svg>',
+];
+/** Seeds dropped by one stroke lie at least this many cells apart. */
+const SEED_GAP = 7;
 type RendererPref = 'engine' | 'living' | 'enhanced' | 'classic';
 const RESTORE_WAIT_MS = 2500;
 const MAX_REBUILDS = 2;
@@ -226,6 +241,9 @@ class App {
   mat: number = M.FEED;
   /** v11: what the Draw tool pours in a water scene, or null when it draws matter. */
   pour: Pour | null = null;
+  /** v12: the kind of seed the Draw tool sows in a scene with plants, or null. */
+  seed: number | null = null;
+  private sown: { x: number; y: number } | null = null;
   brush = 2;
   playing = true;
   speedIdx = 2;
@@ -437,6 +455,7 @@ class App {
     );
     const dock = h('<div class="dock" id="dock"></div>');
     const mats = h('<div class="row mats" id="mats" role="toolbar" aria-label="Material"></div>');
+    SPECIES.forEach((sp, i) => mats.append(h(`<button class="chip" data-seed="${i}" aria-pressed="false" hidden>${SEED_ICON[i]}${sp.name}</button>`)));
     for (const p of POURS) mats.append(h(`<button class="chip" data-pour="${p.id}" aria-pressed="false" hidden><span class="sw" style="background:${p.sw}"></span>${p.name}</button>`));
     for (const m of DRAW_MATS) {
       mats.append(
@@ -470,10 +489,11 @@ class App {
     $('#immersive-btn').addEventListener('click', () => this.setImmersive(true));
     $('#exit-immersive').addEventListener('click', () => this.setImmersive(false));
     mats.addEventListener('click', (e) => {
-      const b = (e.target as HTMLElement).closest('[data-mat], [data-pour]') as HTMLElement | null;
+      const b = (e.target as HTMLElement).closest('[data-mat], [data-pour], [data-seed]') as HTMLElement | null;
       if (!b) return;
       this.pour = (b.dataset.pour as Pour | undefined) ?? null;
-      if (!this.pour) this.mat = Number(b.dataset.mat);
+      this.seed = b.dataset.seed !== undefined ? Number(b.dataset.seed) : null;
+      if (b.dataset.mat !== undefined) this.mat = Number(b.dataset.mat);
       this.tool = 'draw';
       this.syncControls();
     });
@@ -524,6 +544,7 @@ class App {
         const b = h(`<button class="card" data-exp="${ex.id}"><span class="t">${ex.name}</span><span class="d">${ex.blurb}</span></button>`);
         b.addEventListener('click', () => {
           this.pour = 'water';
+          this.seed = null;
           this.tool = 'draw';
           this.loadExperiment(ex.id, 1);
           this.closeSheets();
@@ -531,6 +552,22 @@ class App {
         wet.append(b);
       }
       sheet.append(wet);
+    }
+    if (PLANT_SCENES.length) {
+      sheet.append(h('<h3>Plants</h3>'));
+      const green = h('<div class="cards" id="green-cards"></div>');
+      for (const ex of PLANT_SCENES) {
+        const b = h(`<button class="card" data-exp="${ex.id}"><span class="t">${ex.name}</span><span class="d">${ex.blurb}</span></button>`);
+        b.addEventListener('click', () => {
+          this.pour = null;
+          this.seed = ex.id === 'pond' ? 5 : 2;
+          this.tool = 'draw';
+          this.loadExperiment(ex.id, 1);
+          this.closeSheets();
+        });
+        green.append(b);
+      }
+      sheet.append(green);
     }
     return sheet;
   }
@@ -618,6 +655,7 @@ class App {
       <div class="btn-row"><button class="btn" id="bench9-btn">Benchmark v9 environment</button></div>
       <div class="btn-row"><button class="btn" id="bench10-btn">Benchmark v10 rendering</button></div>
       <div class="btn-row"><button class="btn" id="bench11-btn">Benchmark water</button></div>
+      <div class="btn-row"><button class="btn" id="bench12-btn">Benchmark plants</button></div>
       <p class="muted small" id="bench-note" hidden>Benchmarks and profiles measure the 3D picture. Set Graphics to Engine to run them.</p>
       <div class="btn-row"><button class="btn" id="prof8-btn">Profile v8 frame</button></div>
       <div class="btn-row"><button class="btn" id="soup8-btn">Profile Replicator Soup</button></div>
@@ -734,6 +772,7 @@ class App {
     $('#bench9-btn', sheet).addEventListener('click', () => void this.runBenchmark({ env9: true }));
     $('#bench10-btn', sheet).addEventListener('click', () => void this.runBenchmark({ v10: true }));
     $('#bench11-btn', sheet).addEventListener('click', () => void this.runBenchmark({ profile: true, wet11: true, settle: 1000, measure: 5000 }));
+    $('#bench12-btn', sheet).addEventListener('click', () => void this.runBenchmark({ profile: true, green12: true, settle: 1000, measure: 5000 }));
     $('#upd-btn', sheet).addEventListener('click', () => void this.updateBuild());
     $('#prof8-btn', sheet).addEventListener('click', () => void this.runBenchmark({ profile: true, settle: 1000, measure: 4000 }));
     $('#soup8-btn', sheet).addEventListener('click', () => void this.runBenchmark({ profile: true, soup: true, scenes: ['replicator-soup'], settle: 1000, measure: 6000 }));
@@ -763,15 +802,24 @@ class App {
     return !!this.engine.world.ext?.fluid;
   }
 
+  /** v12: whether the scene on screen has plants. */
+  private get green(): boolean {
+    return !!this.engine.world.ext?.plants;
+  }
+
   syncControls(): void {
     document.querySelectorAll<HTMLElement>('[data-tool]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tool === this.tool)));
-    const wet = this.wet;
+    const wet = this.wet, green = this.green, seeding = green && this.seed !== null;
     document.querySelectorAll<HTMLElement>('[data-mat]').forEach((b) =>
-      b.setAttribute('aria-pressed', String(this.tool === 'draw' && !(wet && this.pour) && Number(b.dataset.mat) === this.mat)),
+      b.setAttribute('aria-pressed', String(this.tool === 'draw' && !(wet && this.pour) && !seeding && Number(b.dataset.mat) === this.mat)),
     );
     document.querySelectorAll<HTMLElement>('[data-pour]').forEach((b) => {
       if (b.hidden === wet) { b.hidden = !wet; $('#mats').scrollLeft = 0; }
       b.setAttribute('aria-pressed', String(this.tool === 'draw' && wet && b.dataset.pour === this.pour));
+    });
+    document.querySelectorAll<HTMLElement>('[data-seed]').forEach((b) => {
+      if (b.hidden === green) { b.hidden = !green; $('#mats').scrollLeft = 0; }
+      b.setAttribute('aria-pressed', String(this.tool === 'draw' && seeding && Number(b.dataset.seed) === this.seed));
     });
     const play = $('#play-btn');
     play.innerHTML = this.playing ? `${ICON.pause}<span>Pause</span>` : `${ICON.play}<span>Play</span>`;
@@ -877,6 +925,7 @@ class App {
     ($('#bench9-btn') as HTMLButtonElement).disabled = kind !== 'engine';
     ($('#bench10-btn') as HTMLButtonElement).disabled = kind !== 'engine' || !(this.renderer as EngineRenderer).fx10Can;
     ($('#bench11-btn') as HTMLButtonElement).disabled = kind !== 'engine';
+    ($('#bench12-btn') as HTMLButtonElement).disabled = kind !== 'engine';
     $('#bench-note').hidden = kind === 'engine';
     ($('#prof8-btn') as HTMLButtonElement).disabled = kind !== 'engine';
     ($('#soup8-btn') as HTMLButtonElement).disabled = kind !== 'engine';
@@ -888,7 +937,7 @@ class App {
       b.setAttribute('aria-pressed', String(b.dataset.q === String(this.quality.mode)));
       (b as HTMLButtonElement).disabled = !gl;
     });
-    $('#gfx-note').textContent = this.rendererNote || (this.wet && (kind === 'living' || kind === 'gl') ? 'This graphics mode does not draw water. Use Engine or Classic. ' : '') + (gl ? `${kind === 'engine' ? 'MORPH Engine (3D)' : kind === 'living' ? 'Living matter (v3)' : 'WebGL 2 (v2)'} · ${(kind === 'engine' ? ENGINE_LEVELS : kind === 'living' ? V3_LEVELS : LEVELS)[this.quality.level].name}${kind === 'engine' && this.quality.scale < 1 ? ` ${Math.round(this.quality.scale * 100)}%` : ''}${this.quality.mode === 'auto' ? ' (auto)' : ''}${this.quality.thermal ? ' · sustained-load hold' : ''}` : 'Canvas 2D (v1 look)');
+    $('#gfx-note').textContent = this.rendererNote || (this.wet && (kind === 'living' || kind === 'gl') ? `This graphics mode does not draw ${this.green ? 'plants or water' : 'water'}. Use Engine or Classic. ` : '') + (gl ? `${kind === 'engine' ? 'MORPH Engine (3D)' : kind === 'living' ? 'Living matter (v3)' : 'WebGL 2 (v2)'} · ${(kind === 'engine' ? ENGINE_LEVELS : kind === 'living' ? V3_LEVELS : LEVELS)[this.quality.level].name}${kind === 'engine' && this.quality.scale < 1 ? ` ${Math.round(this.quality.scale * 100)}%` : ''}${this.quality.mode === 'auto' ? ' (auto)' : ''}${this.quality.thermal ? ' · sustained-load hold' : ''}` : 'Canvas 2D (v1 look)');
     const sw = 'serviceWorker' in navigator ? (navigator.serviceWorker.controller ? 'Available offline.' : 'Offline cache not active yet.') : 'Offline mode not supported here.';
     $('#about').textContent = `v${__APP_VERSION__} · seed ${this.engine.seed} · tick ${this.engine.world.tick} · ${sw}`;
   }
@@ -1394,6 +1443,17 @@ class App {
 
   brushAt(x: number, y: number, dx: number, dy: number): void {
     if (this.tool === 'push' && dx === 0 && dy === 0) return;
+    if (this.tool === 'draw' && this.seed !== null && this.green) {
+      const l = this.sown;
+      if (l && (dx !== 0 || dy !== 0) && Math.max(Math.abs(x - l.x), Math.abs(y - l.y)) < SEED_GAP) return;
+      this.sown = { x, y };
+      const p = this.engine.world.ext!.plants!;
+      if (p.st.every((v) => v !== PS.NONE)) { this.toast(`No room for more: ${MAX_PLANTS} plants and seeds is the most a scene holds`); return; }
+      this.engine.queue({ k: 'sow', kin: this.seed, x, y });
+      this.dirty = true;
+      if (this.tt?.cur) this.tt.cur.matQueued = true;
+      return;
+    }
     if (this.tool === 'draw' && this.pour && this.wet) {
       this.engine.queue({ k: 'pour', what: this.pour, x, y, r: this.brush - 1 });
       this.dirty = true;
@@ -1533,7 +1593,7 @@ class App {
    * the sim plays at 1x. The
    * person's own session is put aside and restored afterwards; autosave is held while it runs.
    */
-  async runBenchmark(opts: { settle?: number; measure?: number; scenes?: string[]; effects?: boolean; profile?: boolean; soup?: boolean; env9?: boolean; v10?: boolean; wet11?: boolean } = {}): Promise<string> {
+  async runBenchmark(opts: { settle?: number; measure?: number; scenes?: string[]; effects?: boolean; profile?: boolean; soup?: boolean; env9?: boolean; v10?: boolean; wet11?: boolean; green12?: boolean } = {}): Promise<string> {
     // v9.2: the environment benchmark runs like the v8 effects benchmark (mirrored repeats, warm-up, held shedding)
     if (opts.v10) opts = { ...opts, env9: true };
     if (opts.env9) opts = { ...opts, effects: true };
@@ -1541,7 +1601,7 @@ class App {
     const settle = opts.settle ?? 1500, measure = opts.measure ?? 6000;
     if (opts.v10 && !opts.scenes) opts.scenes = ['crystal-garden', 'healing-bridge', 'replicator-soup']; // v10.10: three scenes, about six minutes
     // v11: the water benchmark has its own scenes; every other run keeps to the six it always had
-    const scenes = opts.wet11 ? WET_SCENES.filter((e) => (opts.scenes ?? ['dam', 'thaw', 'river']).includes(e.id)) : EXPERIMENTS.filter((e) => !opts.scenes || opts.scenes.includes(e.id));
+    const scenes = opts.green12 ? PLANT_SCENES.filter((e) => (opts.scenes ?? ['meadow', 'pond', 'terrarium']).includes(e.id)) : opts.wet11 ? WET_SCENES.filter((e) => (opts.scenes ?? ['dam', 'thaw', 'river']).includes(e.id)) : EXPERIMENTS.filter((e) => !opts.scenes || opts.scenes.includes(e.id));
     await this.autosave();
     this.closeSheets();
     const r = this.renderer as EngineRenderer;
@@ -1588,6 +1648,15 @@ class App {
           { label: 'v9 no terrain', v7: true, fx: fx8On, fx9: fx9On & ~(FX9.terrain | FX9.ground), auto: false },
           { label: 'v8 Auto', v7: true, fx: fx8On, fx9: 0, auto: true, live: true },
           { label: 'v9 Auto', v7: true, fx: fx8On, fx9: fx9On, auto: true, live: true },
+        ]
+      : opts.green12
+      ? [
+          // v12: grown plants. What drawing them costs at fixed High, what growing them costs, then Auto as in normal use
+          { label: 'full frame', v7: true, fx: fx8On, fx9: fx9On, fx10: fx10On & ~FX10_RAYS, auto: false, mesh: 'light' },
+          { label: 'plants not drawn', v7: true, fx: fx8On, fx9: fx9On, fx10: fx10On & ~FX10_RAYS, auto: false, mesh: 'light', skip: ['plants'] },
+          { label: 'no plant shadow', v7: true, fx: fx8On, fx9: fx9On, fx10: fx10On & ~FX10_RAYS, auto: false, mesh: 'light', skip: ['plantshadow'] },
+          { label: 'no simulation', v7: true, fx: fx8On, fx9: fx9On, fx10: fx10On & ~FX10_RAYS, auto: false, mesh: 'light', paused: true },
+          { label: 'Auto', v7: true, fx: fx8On, fx9: fx9On, fx10: fx10On & ~FX10_RAYS, auto: true, live: true, mesh: 'light' },
         ]
       : opts.wet11
       ? [
@@ -1655,10 +1724,12 @@ class App {
     const warm = opts.effects || opts.profile;
     const total = scenes.length * (RUNS.length * reps + (warm ? 1 : 0));
     let k = 0;
+    const GROWN = 3000;
     try {
       for (const [si, ex] of scenes.entries()) {
         const row: Row = { id: ex.id, name: ex.name, fps: [], p95: [], work: [], settled: '', reps: RUNS.map(() => []), phases: [] };
         rows.push(row);
+        let grown: World | null = null;
         // alternate which path goes first, so a phone warming up during the run does not favour either one
         const fwd = RUNS.map((_, i) => i);
         const order = opts.effects || opts.profile ? [...fwd, ...fwd.slice().reverse()] : si % 2 === 0 ? [0, 1, 2] : [1, 0, 2];
@@ -1676,8 +1747,19 @@ class App {
           r.fx10 = run.fx10 ?? 0;
           if (run.old) r.off7.add('lean10'); else r.off7.delete('lean10');
           this.quality.mem10.clear();
-          this.engine = new Engine(ex.id, 1);
-          for (let i = 0; i < 300; i++) this.engine.tick();
+          const fresh = new Engine(ex.id, 1);
+          if (opts.green12) {
+            // v12: plants are measured grown; each scene is grown once, in pieces so the screen stays alive, and copied for every run
+            if (!grown) {
+              for (let i = 0; i < GROWN && !bench.stop; i++) {
+                fresh.tick();
+                if (i % 100 === 99) { $('#bench-msg').textContent = `${ex.name} · growing ${Math.round(((i + 1) * 100) / GROWN)}%`; await sleep(0); }
+              }
+              grown = cloneWorld(fresh.world);
+              $('#bench-msg').textContent = `${k}/${total} · ${ex.name} · ${isWarm ? 'warm-up' : run.label}`;
+            } else fresh.world = cloneWorld(grown);
+          } else for (let i = 0; i < 300; i++) fresh.tick();
+          this.engine = fresh;
           r.snap();
           this.renderer.view.camera.reset(true);
           this.acc = 0;
@@ -1782,8 +1864,11 @@ class App {
       for (const x of rows) RUNS.forEach((_, i) => { if (x.reps[i].length) { x.fps[i] = mean(x.reps[i], 'fps'); x.p95[i] = mean(x.reps[i], 'p95'); x.work[i] = mean(x.reps[i], 'work'); } });
       lines.push('All eight effects, fixed High, busy-frame resolution drop and effect shedding held off; one uncounted warm-up per scene, then each run twice (mirrored).');
       if (opts.soup) lines[0] = lines[0].replace(' frame profile ', ' Replicator Soup profile ');
+      if (opts.green12) lines[0] = lines[0].replace(' frame profile ', ' plant benchmark ');
       if (opts.wet11) lines[0] = lines[0].replace(' frame profile ', ' water benchmark ');
-      lines.push(opts.wet11
+      lines.push(opts.green12
+        ? `Plants grown for ${GROWN} ticks first. High in the first four columns: the whole frame, without drawing the plants, without their shadow map, and without any simulation. Auto: as in normal use, once it has held one level. Per cell: fps ± half the difference of the two runs (CPU ms per frame);`
+        : opts.wet11
         ? 'High in the first three columns: the whole frame, without drawing the water, and without any simulation (nothing moves). Auto: as in normal use, once it has held one level. Per cell: fps ± half the difference of the two runs (CPU ms per frame);'
         : opts.soup
         ? 'Each column takes one part away (no cache redraw keeps the surface cache as it is; no sim, no cache also runs no simulation ticks, so nothing changes or uploads; half res draws a quarter of the pixels; no surface skips the matter surface; flat living, no cell pattern and flat plate are test-only shading; no membrane skips the membrane layer). Per cell: fps ± half the difference of the two runs (CPU ms per frame);'
@@ -1860,7 +1945,8 @@ class App {
       zoom: this.renderer.view.camera.zoom,
       render: this.renderer.stats(),
       replaying: !!this.replay,
-      water: w.ext?.fluid ? { total: fluidTotal(w.ext.fluid) / FULL, exact: fluidTotal(w.ext.fluid) === w.ext.fluid.added, pour: this.pour } : null,
+      water: w.ext?.fluid ? { total: waterTotal(w) / FULL, exact: waterTotal(w) === w.ext.fluid.added, pour: this.pour } : null,
+      plants: w.ext?.plants ? { ...plantStats(w.ext.plants), exact: nutrientTotal(w.ext.plants) === w.ext.plants.given, seed: this.seed } : null,
       swControlled: !!navigator.serviceWorker?.controller,
     };
   }

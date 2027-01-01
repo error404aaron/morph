@@ -1,6 +1,7 @@
 import { M, geneDir, geneMeta, geneTol } from '../sim/materials';
 import type { World } from '../sim/world';
 import { FULL, LIQUID } from '../sim/fluid';
+import { COS, G, GENES, leafDir, NF, NK, PS, SIN, type Plants } from '../sim/plants';
 import { Viewport, type WorldRenderer } from '../render/types';
 import type { DrawRect } from '../render/camera';
 
@@ -170,6 +171,7 @@ export class ClassicRenderer implements WorldRenderer {
       }
       px[i] = c;
     }
+    if (w.ext?.plants && !heatView) drawPlants(px, W, w.h, w.ext.plants);
     this.offCtx.putImageData(this.img, 0, 0);
     const ctx = this.ctx;
     const d = this.dpr;
@@ -179,4 +181,40 @@ export class ClassicRenderer implements WorldRenderer {
     const r = this.rect;
     ctx.drawImage(this.off, Math.round(r.x * d), Math.round(r.y * d), Math.round(r.w * d), Math.round(r.h * d));
   }
+}
+
+/** v12: the plants as cells: roots, stems, leaves, flowers, then seeds that are still waiting. */
+function drawPlants(px: Uint32Array, W: number, H: number, p: Plants): void {
+  const dot = (x: number, y: number, c: number): void => { const i = Math.floor(x), j = Math.floor(y); if (i >= 0 && j >= 0 && i < W && j < H) px[j * W + i] = c; };
+  const line = (x0: number, y0: number, x1: number, y1: number, r: number, c: number): void => {
+    const n = Math.max(1, Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) * 1.5));
+    const nx = Math.abs(y1 - y0) >= Math.abs(x1 - x0) ? 1 : 0, k = Math.max(1, Math.round(r * 2));
+    for (let t = 0; t <= n; t++) for (let e = 0; e < k; e++) {
+      const o = e - (k - 1) / 2;
+      dot(x0 + ((x1 - x0) * t) / n + o * nx, y0 + ((y1 - y0) * t) / n + o * (1 - nx), c);
+    }
+  };
+  for (const pass of [NK.ROOT, NK.STEM, 0, NK.FLOWER]) for (let i = 0; i < p.n; i++) {
+    const kind = p.kind[i], who = p.who[i], g = who * GENES, x = p.x[i] / 64, y = p.y[i] / 64, ill = p.ill[i] / 255;
+    if (pass === 0) {
+      if (kind !== NK.STEM || p.leaf[i] === 0) continue;
+      const a = leafDir(p, i), len = p.leaf[i] / 16, t = Math.min(1, Math.max(0, (p.gene[g + G.HUE] - 50) / 130));
+      const c = rgba(clamp(112 - 62 * t + 90 * ill), clamp(176 - 22 * t - 40 * ill), clamp(52 + 34 * t - 20 * ill));
+      const ex = x + (COS[a] * len) / 1024, ey = y + (SIN[a] * len) / 1024;
+      line(x, y, ex, ey, len > 3 && !(p.form[i] & NF.FLOAT) ? 1 : 0.5, c);
+      continue;
+    }
+    if (kind !== pass) continue;
+    if (kind === NK.FLOWER) {
+      const c = p.kin[who] === 2 ? rgba(240, 84, 128) : p.kin[who] === 4 ? rgba(160, 120, 240) : rgba(250, 226, 232), r = p.len[i] > 100 ? 1 : 0;
+      for (let b = -r; b <= r; b++) for (let a = -r; a <= r; a++) if (Math.abs(a) + Math.abs(b) <= 1) dot(x + a, y + b, a === 0 && b === 0 && r ? rgba(255, 214, 96) : c);
+      continue;
+    }
+    const q = p.par[i];
+    if (q < 0) continue;
+    const wood = p.gene[g + G.WOOD];
+    const c = kind === NK.ROOT ? rgba(222, 200, 160) : wood > 90 && p.gir[i] > 30 ? rgba(128, 92, 62) : rgba(92, 150, 62);
+    line(p.x[q] / 64, p.y[q] / 64, x, y, p.gir[i] / 64, c);
+  }
+  for (let k = 0; k < p.st.length; k++) if (p.st[k] === PS.SEED) dot(p.sx[k] / 64, p.sy[k] / 64, rgba(226, 190, 120));
 }

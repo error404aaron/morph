@@ -56,6 +56,7 @@ button:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; 
 .mats::-webkit-scrollbar { display: none; }
 .chip { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border-radius: 11px; font-size: 13px; font-weight: 600; color: var(--muted); }
 .chip .sw { width: 12px; height: 12px; border-radius: 3px; }
+.chip svg.sw.seed { width: 18px; height: 18px; margin: 0 -2px 0 -3px; }
 .chip[aria-pressed='true'] { background: rgba(255,255,255,0.1); color: var(--text); }
 .tools { justify-content: space-between; }
 .tool { flex: 1 1 0; min-width: 0; height: 48px; border-radius: 11px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 10.5px; font-weight: 600; color: var(--muted); }
@@ -144,7 +145,7 @@ body.immersive .hud-top, body.immersive .dock { opacity: 0; pointer-events: none
 body.immersive .hud-top > *, body.immersive .dock > * { pointer-events: none; }
 body.immersive .exit-immersive { display: grid; }
 .hud-top, .dock { transition: opacity 0.25s ease, transform 0.25s ease; }
-.chip .sw { box-shadow: 0 0 8px rgba(160, 180, 255, 0.25); }
+.chip .sw:not(.seed) { box-shadow: 0 0 8px rgba(160, 180, 255, 0.25); }
 
 /* v6 benchmark */
 .bench-ov { position: fixed; inset: 0; z-index: 60; display: none; align-items: center; justify-content: center; background: rgba(8, 10, 14, 0.35); pointer-events: auto; text-align: center; }

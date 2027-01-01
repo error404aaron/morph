@@ -249,7 +249,7 @@ export function stepPlants(w: World, p: Plants): void {
   const f = w.ext!.fluid!;
   const phase = w.tick & (EVERY - 1);
   if (phase === 2) {
-    ground(w, f, p);
+    if (p.given > 0) ground(w, f, p); // an empty layer changes nothing
     return;
   }
   if (phase !== 0) return;

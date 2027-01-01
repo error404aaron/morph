@@ -9,10 +9,9 @@ export interface SaveRecord {
 }
 export type SaveMeta = Omit<SaveRecord, 'bytes'> & { size: number };
 
-// v11 keeps its saves in a list of its own: the list every older MORPH shares holds files v11 can read, but v11's water
-// scenes would not open there.
-const DB = 'morph-v11';
-const OLD_DB = 'morph';
+// v12 keeps its saves in a list of its own: v12 reads what every older MORPH saved, but its plant scenes would not open there.
+const DB = 'morph-v12';
+const OLD_DBS = ['morph', 'morph-v11'];
 const STORE = 'saves';
 
 function open(): Promise<IDBDatabase> {
@@ -51,8 +50,13 @@ export async function listSaves(): Promise<SaveMeta[]> {
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
-/** Copies the saves of the older versions into v11's list (never the other way, and nothing there is changed). */
+/** Copies the saves of the older versions into v12's list (never the other way, and nothing there is changed). */
 export async function copyOlderSaves(): Promise<number> {
+  let n = 0;
+  for (const name of OLD_DBS) n += await copyFrom(name);
+  return n;
+}
+async function copyFrom(OLD_DB: string): Promise<number> {
   const old = await new Promise<IDBDatabase | null>((resolve) => {
     const req = indexedDB.open(OLD_DB);
     req.onupgradeneeded = () => req.transaction?.abort(); // there is no older list: leave none behind
@@ -70,9 +74,10 @@ export async function copyOlderSaves(): Promise<number> {
     const have = new Set((await listSaves()).map((s) => s.id));
     let n = 0;
     for (const r of all) {
-      const id = r.id === 'autosave' ? 'older-autosave' : r.id;
+      const auto = r.id === 'autosave', wet = OLD_DB !== 'morph';
+      const id = auto ? (wet ? 'v11-autosave' : 'older-autosave') : r.id;
       if (have.has(id)) continue;
-      await putSave({ ...r, id, name: r.id === 'autosave' ? 'Older autosave' : r.name });
+      await putSave({ ...r, id, name: auto ? (wet ? 'v11 autosave' : 'Older autosave') : r.name });
       n++;
     }
     return n;
