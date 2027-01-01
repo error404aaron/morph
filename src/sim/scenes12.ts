@@ -139,23 +139,24 @@ const ALL: Experiment[] = [
   {
     id: 'terrarium',
     name: 'Terrarium',
-    blurb: 'A closed glass case. What the leaves give off drips from the roof.',
+    blurb: 'A closed case under lamps. What the leaves give off drips from the lid.',
     hint: 'Nothing comes in or goes out. See how long it lasts.',
     green: 8,
     build(seed) {
       const w = world(seed, { gx: 0, gy: 1, ambient: 0.2, mutation: 25 });
       const f = wet(w, seed), p = green(w, seed);
-      rect(w, 1, 26, w.w - 2, 28, M.CRYSTAL, 3);
-      p.roof = 28;
-      const top = (x: number) => 150 - 22 * hump(x, 112, 66) - 6 * hump(x, 4, 24);
-      for (let x = 1; x < w.w - 1; x++) for (let y = 70; y < 76; y++) if (x < 30 - (y - 70) * 3) placeCell(w, y * w.w + x, M.WALL);
-      for (let x = 1; x < 24; x++) for (let y = 65; y < 70; y++) if (x < 22 - (69 - y) * 2) { const i = y * w.w + x; placeCell(w, i, M.FEED); f.liq[i] = DAMP_GROUND; f.added += DAMP_GROUND; }
-      soil(w, f, p, top, w.h - 2, 144, 1500);
+      rect(w, 1, 20, w.w - 2, 23, M.WALL);
+      p.roof = 23;
+      const top = (x: number) => 150 - 24 * hump(x, 116, 62) - 15 * hump(x, 2, 34);
+      // a shelf high on the left, with a little ground on it
+      for (let x = 1; x < 34; x++) for (let y = 74; y < 80; y++) if (x < 34 - (y - 74) * 3) placeCell(w, y * w.w + x, M.WALL);
+      for (let x = 1; x < 30; x++) for (let y = 67; y < 74; y++) if (x < 29 - (73 - y) * 2) { const i = y * w.w + x; placeCell(w, i, M.FEED); f.liq[i] = DAMP_GROUND; f.added += DAMP_GROUND; }
+      soil(w, f, p, top, w.h - 2, 146, 1500);
       pour(w, f, 1, 143, w.w - 2, w.h - 2);
-      plant(w, p, KIND.TREE, 104);
-      plant(w, p, KIND.VINE, 14);
-      plant(w, p, KIND.LILY, 36);
-      for (const [k, x] of [[KIND.FERN, 78], [KIND.FERN, 90], [KIND.GRASS, 84], [KIND.FLOWER, 96], [KIND.FLOWER, 114], [KIND.GRASS, 120], [KIND.GRASS, 8]]) plant(w, p, k, x);
+      plant(w, p, KIND.TREE, 106);
+      plant(w, p, KIND.VINE, 20);
+      plant(w, p, KIND.LILY, 48);
+      for (const [k, x] of [[KIND.FERN, 78], [KIND.FERN, 92], [KIND.GRASS, 84], [KIND.FLOWER, 98], [KIND.FLOWER, 117], [KIND.GRASS, 122], [KIND.GRASS, 8], [KIND.FERN, 14]]) plant(w, p, k, x);
       return w;
     },
   },

@@ -50,7 +50,7 @@ export const SPECIES: Species[] = [
   { name: 'Grass', genes: /*  */ [90, 190, 20, 30, 28, 250, 8, 70, 60, 110, 120, 200, 200, 0, 20, 120] },
   { name: 'Fern', genes: /*   */ [110, 70, 200, 60, 120, 250, 34, 150, 70, 90, 150, 90, 150, 0, 0, 60] },
   { name: 'Flower', genes: /* */ [100, 110, 120, 105, 110, 40, 44, 60, 110, 130, 130, 120, 60, 0, 220, 90] },
-  { name: 'Tree', genes: /*   */ [80, 100, 110, 130, 100, 44, 150, 40, 170, 120, 140, 60, 0, 0, 130, 40] },
+  { name: 'Tree', genes: /*   */ [80, 100, 110, 130, 130, 20, 160, 40, 170, 120, 140, 60, 0, 0, 130, 40] },
   { name: 'Vine', genes: /*   */ [120, 90, 150, 120, 130, 70, 110, 235, 90, 140, 120, 90, 90, 0, 170, 70] },
   { name: 'Lily', genes: /*   */ [100, 170, 150, 150, 90, 255, 60, 30, 80, 130, 160, 40, 130, 220, 250, 80] },
 ];
@@ -71,7 +71,7 @@ export interface Plants {
   rules: number;
   /** Where the light comes from: 0 straight above, up to 8 from the left, down to -8 from the right. */
   sun: number;
-  /** Row under which dew drips from a roof; 0 when the scene is open. */
+  /** Last row of a lid: light comes through it and dew drips from it. 0 when the scene is open. */
   roof: number;
   // nodes
   n: number;
@@ -298,6 +298,7 @@ function shine(w: World, f: Fluid, p: Plants): void {
       light[i] = l;
       if (x === 0 || x === W - 1) { beam[x] = FULL_L; continue; } // the frame lets light in
       const t = type[i];
+      if (y <= p.roof) { beam[x] = l; continue; } // a lid with lamps in it
       if (t !== M.EMPTY) l = t === M.MESH || t === M.REPLICATOR ? l >> 1 : t === M.CRYSTAL ? l - (l >> 3) : 0;
       else if ((f.liq[i] | f.ice[i]) !== 0) l -= f.liq[i] + f.ice[i] > FULL >> 1 ? l >> 6 : l >> 8;
       if (cov[i] !== 0) l = Math.floor((l * 160) / (160 + cov[i]));
@@ -683,7 +684,7 @@ function grow(w: World, f: Fluid, p: Plants): void {
     const well = p.ill[i] < 24;
 
     if (kind === NK.STEM && p.leaf[i] > 0) {
-      const old = p.age[i] > LEAF_LIFE + p.rnd[i] * 2 && wood > 60;
+      const old = (p.age[i] > LEAF_LIFE + p.rnd[i] * 2 && wood > 60) || (p.gir[i] > 72 && wood > 90); // or the stem has turned to wood
       const dark = (p.age[i] & 31) === 0 && p.age[i] > 90 && lit < 5000 && !(p.form[i] & NF.FLOAT) && f.liq[j] === 0;
       if (p.ill[i] > 150 || old || dark) {
         const again = old && !dark && p.ill[i] < 24 && p.gir[i] < 48; // a twig puts out a new leaf for the old one
@@ -857,7 +858,7 @@ function flower(w: World, p: Plants, i: number): void {
 }
 
 const SPROUT = 24;
-const SEED_LIFE = 1500;
+const SEED_LIFE = 700;
 
 /** A seed falls, glides or floats until it lies on ground, then waits for damp, warmth and room. */
 function moveSeed(w: World, f: Fluid, p: Plants, k: number): void {
