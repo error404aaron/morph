@@ -312,6 +312,9 @@ export class WaterLayer {
     return true;
   }
 
+  /** Liquid, ice and steam by cell, for what is drawn in front of the sheet (v12 plants). */
+  get state(): WebGLTexture | null { return this.drawn ? this.ta : null; }
+
   /** Upload the state; call before the scene pass. Returns false when there is nothing to draw. */
   prepare(w: World): boolean {
     const f = w.ext?.fluid, t0 = performance.now();

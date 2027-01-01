@@ -32,6 +32,7 @@ import { FX10_RAYS, FX10, FX10_POST, FX10_LIGHT, FX10_HIST, FX10_SHED, SHED10, f
 import { light10FS } from './shaders/light10';
 import { air10FS } from './shaders/air10';
 import { WaterLayer } from './water11';
+import { PlantLayer } from './plants12';
 import { TONEMAP } from './shaders/common';
 
 export interface EngineLevel {
@@ -443,6 +444,21 @@ export class EngineRenderer implements WorldRenderer {
   wx9Count = 0;
   /** v11: the liquid layer's own sheet; made the first time a world has a layer, so other worlds never touch it */
   water11: WaterLayer | null = null;
+  /** v12: the plants; made the first time a world has a plant layer */
+  plants12: PlantLayer | null = null;
+  /** v12: grains are drawn as dark earth where plants grow; brass everywhere else, as ever */
+  private soil12 = false;
+  private earth12(on: boolean): void {
+    if (on === this.soil12) return;
+    this.soil12 = on;
+    this.mats = materialUniforms(this.style, (this.fx10Built & FX10.pbr) !== 0);
+    if (on) {
+      this.mats.A.set([0.155, 0.098, 0.058, 0], M.FEED * 4);
+      this.mats.B.set([0.82], M.FEED * 4);
+    }
+    this.cacheValid = false;
+    this.bnc8Dirty = true;
+  }
   private veg9Prog: Program | null = null;
   private veg10Prog: Program | null = null;
   /** v9.4 vegetation objects drawn last frame (0 = off) */
@@ -603,6 +619,7 @@ export class EngineRenderer implements WorldRenderer {
     this.relief.clear();
     this.progSets.clear(); // programs of a lost context are gone
     this.water11 = null; // v11: likewise, made again when needed
+    this.plants12 = null; // v12: likewise
     const fl = gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float');
     this.hdr = !!fl;
     this.direct = !this.hdr;
@@ -762,6 +779,7 @@ export class EngineRenderer implements WorldRenderer {
     this.fx9Built = this.fx9 & ~FX9_WX;
     this.fx10Built = f10 & ~FX10_POST;
     this.mats = materialUniforms(this.style, (f10 & FX10.pbr) !== 0);
+    this.soil12 = false;
     this.cacheValid = false;
     this.texValid = false;
     if (have) { this.P = have; return true; }
@@ -1256,6 +1274,7 @@ export class EngineRenderer implements WorldRenderer {
     if (!this.built || this.physOn !== this.dynBuilt || this.v7 !== this.v7Built || (this.v7 && !this.off7.has('shader')) !== this.v7Shader || this.fx8 !== this.fx8Built || (this.fx9 & ~FX9_WX) !== this.fx9Built) this.buildPrograms();
     else if ((this.fx10On & ~FX10_POST) !== this.fx10Built) this.buildPrograms(only10);
     else if (this.pend) { this.pend.p.drop(); this.pend = null; } // switched back before it was ready
+    this.earth12(!!w.ext?.plants && this.style.id === 'materials');
     if ((this.fx9 & (FX9.sky | FX9.terrain)) === (FX9.sky | FX9.terrain)) this.bakeTerrain9();
     if (this.fx8 & FX8.env) this.bakeEnv8();
     if (this.fx10On & FX10.pbr) this.bakeSh10();
@@ -1365,6 +1384,9 @@ export class EngineRenderer implements WorldRenderer {
     this.sparks.step(sec, w.params.gx, w.params.gy, 2, 1.8);
     if (w.ext?.fluid && !this.water11) this.water11 = new WaterLayer(gl, this.gw, this.gh, TONEMAP);
     const wet = !!w.ext?.fluid && this.water11!.prepare(w);
+    if (w.ext?.plants && !this.plants12) this.plants12 = new PlantLayer(gl, this.gw, this.gh, TONEMAP);
+    const shade12 = !this.skip.has('plantshadow');
+    const grown = !!w.ext?.plants && !this.skip.has('plants') && this.plants12!.prepare(w, this.style.light.dir, { shadow: shade12 });
     const nShard = this.shards.pack(false);
     const nSpark = this.sparks.pack(true);
     this.uploadMs = performance.now() - t0;
@@ -1673,10 +1695,16 @@ export class EngineRenderer implements WorldRenderer {
     }
     if (!v7) tp = this.mark('micro', tp);
     else tp = this.mark('shell', tp);
+    if (grown && shade12) draws += this.plants12!.drawGround({ viewProj: v.viewProj, lightDir: this.style.light.dir, quad: this.quad });
     // v11 water, ice and steam: one translucent sheet over the finished scene (see water11.ts)
     if (wet && !this.skip.has('water')) {
       draws += this.water11!.draw({ viewProj: v.viewProj, eye: v.eye, lightDir: this.style.light.dir, lightCol: this.style.light.color, time: this.time, direct: this.direct, env: this.fx8 & FX8.env ? this.env8Tex : null, quad: this.quad });
       tp = this.mark('water', tp);
+    }
+    // v12 plants: in front of the water, tinted by it where they stand in it (see plants12.ts)
+    if (grown) {
+      draws += this.plants12!.draw({ viewProj: v.viewProj, eye: v.eye, lightDir: this.style.light.dir, lightCol: this.style.light.color, time: this.time, wind: this.fx9 & (FX9.rain | FX9.snow) ? this.s9[3] : 0, direct: this.direct, env: this.fx8 & FX8.env ? this.env8Tex : null, water: wet ? this.water11!.state : null, shadow: shade12, leaves: !this.skip.has('leaves') });
+      tp = this.mark('plants', tp);
     }
     // particles
     if (nShard + nSpark > 0 && !this.skip.has('particles')) {

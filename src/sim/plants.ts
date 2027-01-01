@@ -457,7 +457,7 @@ function carry(p: Plants): void {
     if (kind[i] === NK.FLOWER) tV = tS;
     own[i] = tV;
     const wood = p.gene[who[i] * GENES + G.WOOD];
-    const want = kind[i] === NK.FLOWER ? 0 : Math.min(250, Math.floor(Math.sqrt(area[i] * 64) * (root ? 5 : 6 + (wood >> 6))) >> 3);
+    const want = kind[i] === NK.FLOWER ? 0 : Math.min(250, Math.floor(Math.sqrt(area[i] * 64) * (root ? 4 : wood < 90 ? 4 : 6 + (wood >> 6))) >> 3);
     aim[i] = want;
     if (gir[i] < want) tS += 8 + (gir[i] >> 3);
     const tW = keepW(p, i);
