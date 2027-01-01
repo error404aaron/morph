@@ -1,4 +1,4 @@
-# MORPH v11 phone session, iPhone 16e, about 12 minutes (only once it is published)
+# MORPH v11 phone session, iPhone 16e, about 12 minutes (published Jan 1 2027)
 
 Version check: Menu, bottom line starts with v11.9.0-exp. Quality **Auto**, Frame pace **60**. Phone cool, screen on.
 
@@ -17,3 +17,8 @@ Version check: Menu, bottom line starts with v11.9.0-exp. Quality **Auto**, Fram
 | "no simulation" saves more than 3 ms in Thaw | the layer is too dear there: sleeping tiles |
 | "water not drawn" saves more than 3 ms | simplify the water sheet (its second ripple layer first) |
 | replay does not match | stop: a rule depends on the device; nothing else matters until that is found |
+
+## If v11.10 is published before you run this (1 minute more)
+The bottom line of the menu then starts with v11.10.0-exp. Two things to look at on the way:
+- Step 3, **Thaw**: an icicle that falls should tip over and lie down, or lean on something. One that stays upright on its tip is wrong.
+- Step 4, **Open Basin**: poured Oil should fall as a smooth blob and sink into a mound, with no spikes on top.
