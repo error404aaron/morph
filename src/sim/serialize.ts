@@ -1,7 +1,8 @@
 import type { Input } from './inputs';
 import { createWorld, type Params, type World } from './world';
 import { hashWorld } from './hash';
-import { createFluid, FLUID_ARRAYS, type Tap } from './fluid';
+import { createFluid, FLUID_ARRAYS, FR_KNOWN, type Tap } from './fluid';
+import { copyTip, type Tip } from './topple';
 
 export const SAVE_FORMAT = 'morph-save';
 /** Newest version this build reads. A world without a liquid layer is still written as version 1, byte for byte, so every
@@ -28,6 +29,8 @@ interface FluidSnap {
   rules: number;
   rng: string;
   taps: Tap[];
+  /** v11.10: ice on its way over; left out when there is none. */
+  tips?: Tip[];
   added: number;
   liq: string;
   ice: string;
@@ -104,7 +107,7 @@ export function snapshot(w: World): SnapshotV2 {
   const f = w.ext?.fluid;
   if (f) {
     const a = Object.fromEntries(FLUID_ARRAYS.map((k) => [k, toB64(f[k])])) as Record<(typeof FLUID_ARRAYS)[number], string>;
-    s.fluid = { rules: f.rules, rng: toB64(f.rng), taps: f.taps.map((t) => ({ ...t })), added: f.added, ...a };
+    s.fluid = { rules: f.rules, rng: toB64(f.rng), taps: f.taps.map((t) => ({ ...t })), ...(f.tips.length ? { tips: f.tips.map(copyTip) } : {}), added: f.added, ...a };
   }
   return s;
 }
@@ -123,10 +126,13 @@ export function restore(s: SnapshotV2): World {
   fill(w.fx, s.fx, 'fx');
   fill(w.fy, s.fy, 'fy');
   if (s.fluid) {
+    if (s.fluid.rules & ~FR_KNOWN) throw new Error('This save was made by a newer MORPH; update to open it');
     const f = createFluid(w.n, w.h, 0, s.fluid.rules);
     for (const k of FLUID_ARRAYS) fill(f[k], s.fluid[k], k);
     fill(f.rng, s.fluid.rng, 'liquid rng');
     f.taps = s.fluid.taps.map((t) => ({ ...t }));
+    f.tips = (s.fluid.tips ?? []).map(copyTip);
+    if (f.tips.some((t) => t.shape.length !== t.at.length * 2 || t.at.some((i) => !(i >= 0 && i < w.n)))) throw new Error('Save is corrupt: bad ice');
     f.added = s.fluid.added;
     w.ext = { fluid: f };
   }

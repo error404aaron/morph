@@ -10,6 +10,7 @@
  * random sequence: the layer has a generator of its own.
  */
 import { M } from './materials';
+import { copyTip, stepTips, tipOver, type Tip } from './topple';
 import { chance, seedState } from './rng';
 import type { World } from './world';
 
@@ -21,6 +22,8 @@ export const HEAD = FULL >> 8;
 export const PORE = FULL >> 2;
 /** Smallest amount that wets a dry neighbour sideways. */
 const WET_MIN = FULL >> 6;
+const SLIDE = FULL >> 4; // oil that runs down its own side, a tick
+const RUN = FULL >> 3;
 const DRIP = FULL >> 2;
 /** A cell this overfull takes nothing more in. */
 const OVER = FULL * 8;
@@ -58,8 +61,12 @@ export const FR = {
   react: 32,
   drag: 64,
   floats: 128, // loose matter rises in liquid instead of sinking (a scene's choice, not part of FR_ALL)
+  pour: 256, // v11.10: oil falls as one body and sinks into itself faster
+  topple: 512, // v11.10: ice that lands on its end tips over
 } as const;
-export const FR_ALL = 127;
+/** What new worlds start with. A save keeps the rules it was made with, so a v11.9 save (127) goes on exactly as it did. */
+export const FR_ALL = 127 | 256 | 512;
+export const FR_KNOWN = 1023;
 
 export const LIQUID = { WATER: 0, OIL: 1 } as const;
 export const LIQUID_NAMES = ['Water', 'Oil'];
@@ -85,6 +92,8 @@ export interface Fluid {
   fd: Int32Array;
   rng: Uint32Array;
   taps: Tap[];
+  /** v11.10: pieces of ice on their way over (see topple.ts). */
+  tips: Tip[];
   /** Units added minus removed since the layer was made (scenes, tools, springs). */
   added: number;
   // scratch, not state
@@ -101,6 +110,7 @@ export interface Fluid {
   sin: Int32Array;
   /** What the world holds this tick, so rules with nothing to do are skipped. */
   two: boolean;
+  oil: boolean;
   carries: boolean;
   anyIce: boolean;
   anyVap: boolean;
@@ -127,6 +137,7 @@ export function createFluid(n: number, h: number, seed: number, rules = FR_ALL):
     fd: new Int32Array(n),
     rng: seedState((seed ^ 0x5f3759df) >>> 0),
     taps: [],
+    tips: [],
     added: 0,
     cls: new Uint8Array(n),
     p: new Int32Array(n),
@@ -139,6 +150,7 @@ export function createFluid(n: number, h: number, seed: number, rules = FR_ALL):
     hin: new Float64Array(n),
     sin: new Int32Array(n),
     two: false,
+    oil: false,
     carries: false,
     anyIce: false,
     anyVap: false,
@@ -154,6 +166,7 @@ export function copyFluid(dst: Fluid, src: Fluid): void {
   for (const k of FLUID_ARRAYS) dst[k].set(src[k]);
   dst.rng.set(src.rng);
   dst.taps = src.taps.map((t) => ({ ...t }));
+  dst.tips = src.tips.map(copyTip);
   dst.added = src.added;
 }
 export function cloneFluid(src: Fluid): Fluid {
@@ -180,7 +193,9 @@ export function stepFluid(w: World, f: Fluid): void {
   const weight = w.params.gx !== 0 || w.params.gy !== 0;
   if (R & FR.phase) {
     if (f.anyVap) for (let k = 0; k < 2; k++) moveSteam(w, f);
+    if (!weight || !f.anyIce) f.tips.length = 0;
     if (f.anyIce && weight) {
+      if (f.tips.length) stepTips(w, f);
       moveIce(w, f);
       dropIce(w, f);
     }
@@ -202,6 +217,7 @@ export function stepFluid(w: World, f: Fluid): void {
         fall(w, f);
       }
     }
+    if (f.oil && weight && R & FR.pour) slump(w, f);
     if (R & (FR.drag | FR.erode)) carryGrains(w, f);
   }
   if (f.carries) settle(w, f);
@@ -308,6 +324,7 @@ function survey(f: Fluid): void {
   f.anyVap = v !== 0;
   f.carries = g !== 0;
   f.two = k === 3;
+  f.oil = (k & 2) !== 0;
 }
 
 const capOf = (c: number, ice: number): number => (c === OPEN ? FULL - ice : c === PORES ? PORE - ice : 0);
@@ -387,6 +404,7 @@ function flow(w: World, f: Fluid, weight: boolean): void {
   const tension = !weight && (f.rules & FR.tension) !== 0;
   const { fx, fy } = w;
   const seep = (f.rules & FR.seep) !== 0;
+  const thin = (f.rules & FR.pour) !== 0 ? 14 : 4;
   const below = gy * W + gx;
   const base = weight ? HEAD : 0;
 
@@ -427,7 +445,7 @@ function flow(w: World, f: Fluid, weight: boolean): void {
         if (ca === OPEN && cb === OPEN) {
           const thick = kind[ma !== 0 ? a : b] === LIQUID.OIL;
           u = v[a] + (((dp * 3) / 8) | 0);
-          if (thick) u -= (u / 4) | 0;
+          if (thick) u -= (u / thin) | 0;
           else {
             const g = u < 0 ? -u : u;
             // a little drag, and more the faster it runs; the last unit always goes, so still water comes to a full stop
@@ -594,6 +612,7 @@ function fallAxis(w: World, f: Fluid, start: number, dir: number, count: number,
   const rows = cellStride === 1;
   const seep = (f.rules & FR.seep) !== 0;
   const heat = (f.rules & FR.heat) !== 0;
+  const slow = (f.rules & FR.pour) === 0;
   const tq = rows ? f.td : f.tr;
   const temp = w.temp;
   const sed = f.sed;
@@ -620,7 +639,7 @@ function fallAxis(w: World, f: Fluid, start: number, dir: number, count: number,
         if (!seep) continue;
         if (d > PORE >> 4) d = PORE >> 4;
       }
-      else if (kind[a] === LIQUID.OIL && d > FULL >> 3 && mb > 0) d = FULL >> 3;
+      else if (slow && kind[a] === LIQUID.OIL && d > FULL >> 3 && mb > 0) d = FULL >> 3;
       if (mb === 0) kind[b] = kind[a];
       if (heat && temp[a] !== temp[b]) temp[b] = mixed(temp[b], mb + ice[b], temp[a], d);
       if (sed[a] > 0) {
@@ -631,6 +650,37 @@ function fallAxis(w: World, f: Fluid, start: number, dir: number, count: number,
       liq[a] = m - d;
       liq[b] = mb + d;
       tq[down > 0 ? a : b] += down > 0 ? d : -d;
+    }
+  }
+}
+
+/**
+ * Oil that stands steeper than 45 degrees runs down its own side, so a poured column sinks into a mound instead of standing
+ * like a post. Oil still falling is left alone: it keeps its shape until it lands.
+ */
+function slump(w: World, f: Fluid): void {
+  const { liq, kind, cls, tr, td, sed, x0, x1 } = f;
+  const { gx, gy } = w.params;
+  if (gx !== 0 && gy !== 0) return;
+  const W = w.w, H = w.h, g = gy * W + gx, v = gy !== 0 ? td : tr, side = gy !== 0 ? 1 : W;
+  const heat = (f.rules & FR.heat) !== 0;
+  for (let y = 1; y < H - 1; y++) {
+    const r = y * W;
+    for (let x = Math.max(1, x0[y]); x <= Math.min(W - 2, x1[y]); x++) {
+      const a = r + x, m = liq[a];
+      if (m < FULL >> 1 || kind[a] !== LIQUID.OIL || cls[a] !== OPEN) continue;
+      const moved = g > 0 ? v[a] : v[a + g];
+      if (moved > RUN || moved < -RUN) continue;
+      for (let k = -1; k <= 1; k += 2) {
+        const b = a + k * side, c = b + g;
+        if (cls[b] !== OPEN || cls[c] !== OPEN || liq[b] > FULL >> 2 || liq[c] > FULL >> 1 || (liq[b] > 0 && kind[b] !== LIQUID.OIL) || (liq[c] > 0 && kind[c] !== LIQUID.OIL)) continue;
+        const d = SLIDE;
+        if (heat) w.temp[b] = mixed(w.temp[b], liq[b] + f.ice[b], w.temp[a], d);
+        const q = share(sed[a], d, liq[a]);
+        sed[a] -= q; sed[b] += q;
+        if (liq[b] === 0) kind[b] = LIQUID.OIL;
+        liq[a] -= d; liq[b] += d;
+      }
     }
   }
 }
@@ -942,7 +992,7 @@ function riseOil(w: World, f: Fluid): void {
   }
 }
 
-const THICK = FULL >> 2;
+export const THICK = FULL >> 2;
 /**
  * A piece of ice that touches nothing that holds it falls as one body, a cell a tick. Water it lands in is pushed up past
  * it, so nothing is lost, and it floats with about nine tenths under the surface.
@@ -955,6 +1005,7 @@ function moveIce(w: World, f: Fluid): void {
   const g = gy * W + gx;
   mark.fill(0);
   let tail = 0;
+  for (const t of f.tips) for (const i of t.at) mark[i] = -1; // on its way over: it neither holds nor falls
   const near = (i: number, k: number): number => {
     const x = i % W;
     if (k === 0) return x > 0 ? i - 1 : -1;
@@ -964,7 +1015,7 @@ function moveIce(w: World, f: Fluid): void {
   };
   let loose = 0;
   for (let i = 0; i < n; i++) {
-    if (ice[i] < THICK) continue;
+    if (ice[i] < THICK || mark[i] !== 0) continue;
     let held = type[i] !== M.EMPTY;
     for (let k = 0; k < 4 && !held; k++) { const j = near(i, k); held = j < 0 || type[j] !== M.EMPTY; }
     if (held) { mark[i] = 1; q[tail++] = i; } else loose++;
@@ -978,6 +1029,7 @@ function moveIce(w: World, f: Fluid): void {
   };
   spread(0, 1);
   const depth = (i: number): number => gy * ((i / W) | 0) + gx * (i % W);
+  const slush = (f.rules & FR.topple) !== 0; // v11.10: half-frozen water carries a piece as water does
   let id = 1;
   for (let k = 0; k < n; k++) {
     const i = g > 0 ? n - 1 - k : k;
@@ -986,13 +1038,16 @@ function moveIce(w: World, f: Fluid): void {
     mark[i] = ++id;
     q[tail++] = i;
     spread(from, id);
-    let line = 1 << 30, top = 1 << 30, down = true, up = true;
+    let line = 1 << 30, top = 1 << 30, end = -(1 << 30), rim = 0, wet = 0, down = true, up = true;
     for (let h = from; h < tail; h++) {
       const c = q[h], x = c % W, y = (c / W) | 0;
       top = Math.min(top, depth(c));
+      end = Math.max(end, depth(c));
       for (let e = 0; e < 4; e++) {
         const j = near(c, e);
-        if (j >= 0 && j !== c - g && mark[j] !== id && liq[j] > FULL >> 1) line = Math.min(line, depth(j));
+        if (j < 0 || j === c - g || mark[j] === id) continue;
+        rim++;
+        if (liq[j] + (slush ? ice[j] : 0) > FULL >> 1) { line = Math.min(line, depth(j)); wet++; }
       }
       const clear = (sx: number, sy: number): number => {
         const bx = x + sx, by = y + sy;
@@ -1004,6 +1059,8 @@ function moveIce(w: World, f: Fluid): void {
       const j = clear(-gx, -gy);
       if (j < 0 || (mark[j] !== id && liq[j] <= FULL >> 1)) up = false;
     }
+    // v11.10: a long piece floats once water stands along half of it, not when a drop runs past
+    if (slush && end - top > 4 && wet * 2 <= rim) line = 1 << 30;
     if (down && line < 1 << 30) {
       let under = 0;
       for (let h = from; h < tail; h++) if (depth(q[h]) >= line - 1) under++;
@@ -1011,14 +1068,19 @@ function moveIce(w: World, f: Fluid): void {
     }
     if (line > top) up = false; // water that only lies on it does not lift it
     if (up) down = false;
-    if (!up && !down) continue;
+    if (!up && !down) {
+      if (line < 1 << 30 && f.rules & FR.topple) tipOver(w, f, q, from, tail, mark, true);
+      continue;
+    }
     const s = down ? g : -g, way = down ? -1 : 1;
     q.subarray(from, tail).sort((a, b) => way * (depth(a) - depth(b)) || a - b);
     for (let h = from; h < tail; h++) {
       const c = q[h];
       swapCells(w, f, c, c + s);
       mark[c + s] = id;
+      q[h] = c + s;
     }
+    if (down && f.rules & FR.topple) tipOver(w, f, q, from, tail, mark, false);
   }
 }
 
