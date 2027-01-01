@@ -75,9 +75,39 @@ The two new rules have rule bits of their own (256 pour, 512 topple). New worlds
 So no v11.9 result is re-recorded: `tests/fixtures-v11.9.json`, made by the v11.9 code before any change, holds hashes of all seven
 scenes under tool input and two whole saves with their logs.
 
-## Predictions, written before the code was tuned
-- P11.10a: under v11.9's rules all seven scenes give the pinned hashes, and both saves load and replay exactly.
-- P11.10b: while a poured disc of oil falls and lands, its top never has a spike of more than 3 cells (v11.9: 6.5).
-- P11.10c: oil still takes at least 5 times water's time to spread.
-- P11.10d: a 20-cell icicle dropped on its tip lies down within 2 seconds, on the ground and in a pool; no ice is gained or lost.
-- P11.10e: the layer's cost in Thaw grows by at most 5%.
+## Predictions, and which of them were real
+Only P11.10a and P11.10e were written before their results were known. P11.10b to d were put down after the first runs of the oil and of
+the icicle on a floor and in a pool had been seen, so they are targets that now stand as tests, not predictions that held.
+
+| | Result | Label |
+|---|---|---|
+| P11.10a v11.9's rules give v11.9's results | **held**: all seven scenes at 200, 400 and 600 ticks under tool input; both saves load, and their replays end on the saved hash | EMU |
+| P11.10e the layer's cost in Thaw grows by at most 5% | **held within noise**: median of four runs each, in turn, 4.14 ms for v11.9 and 4.02 ms now; single runs spread from 3.7 to 5.6 | EMU |
+| target b: poured oil has no spike over 3 cells | met: 1 cell, v11.9 had 6 | EMU |
+| target c: oil spreads at least 5 times slower than water | met: about 8 times | EMU |
+| target d: a 20-cell icicle lies down within 2 s on the ground and in a pool, no ice lost | met: about 0.9 s from touching down, in all four gravity directions | EMU |
+
+## What was found
+1. Oil stood in spikes because only an eighth of a cell could fall per step while the sides were held back: columns fell at different
+   speeds. Oil now falls as one body, and a face steeper than 45 degrees runs down instead of standing as a post.
+2. An icicle turns as a whole with three whole-number shears, so every cell lands on a cell of its own and no device can disagree.
+3. In Thaw the first version stopped half way: two one-cell ice stubs beside the icicle blocked it, and it froze there as a bent piece.
+   It now breaks up to three ice cells a tick out of its way. They are kept: they move to the cells it leaves.
+4. In the same scene a drop running past a falling icicle was taken for a water surface, so the icicle hung in the air and turned there.
+   A long piece now counts as floating only when water stands along half of it.
+5. The check "every benchmark button is off in Classic" passed while the picture showed buttons that looked live: switched-off buttons had
+   no look of their own. They are now dimmed, the reason stands under them, and the check reads the dimming too.
+
+## Which results changed
+New worlds only. Left alone for 600 ticks: Drops and Thaw differ from v11.9 within 20 ticks; Dam, Filter, Still, River and Basin are equal.
+With oil or ice poured in, all seven differ. The six old scenes are unchanged: hashes at 0, 300, 3,000 and 20,000 ticks, replay and version 1
+save bytes equal v10's. The drawing code is not touched.
+- v11.9 save or replay in v11.10: opens, keeps v11.9's rules, same results. Oil and ice in it behave as in v11.9.
+- v11.10 save in v11.9: opens, but without the new rules, so its replay there reports a mismatch. From v11.10 on, a save with rules the app
+  does not know is refused in words ("made by a newer MORPH; update to open it").
+
+Other checks on the final build: 132 unit tests; Chromium suite 31 of 31; WebKit suite 15 of 15; water app check 10 of 10 (the new one is
+Classic's menu); thirteen scenes hash the same in Node, Chromium and WebKit; Thaw for 12,000 ticks of random input, exact (run before the
+button styling, same simulation code). Two unit runs reported runner errors ("Timeout calling onTaskUpdate") with every test passing: the
+v11 test file never paused for over a minute. It is split in two and pauses between tests; the run after that is clean.
+Pictures: MORPH/v11/frames/v11.10-oil.jpg and v11.10-icicle.jpg (v11.9 above, v11.10 below), v11.10-scenes.jpg. All opened.
