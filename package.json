@@ -1,6 +1,6 @@
 {
   "name": "morph",
-  "version": "12.9.0-exp.1",
+  "version": "12.1.0-exp.1",
   "description": "MORPH v12: programmable-matter simulation PWA with the MORPH Engine 3D renderer, a liquid layer and living plants",
   "scripts": {
     "dev": "vite",
