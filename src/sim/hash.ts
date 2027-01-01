@@ -1,5 +1,6 @@
 import type { World } from './world';
 import { FLUID_ARRAYS } from './fluid';
+import { GROUND_ARRAYS, NODE_ARRAYS, PLANT_ARRAYS } from './plants';
 
 function fnv(h: number, bytes: Uint8Array): number {
   for (let i = 0; i < bytes.length; i++) {
@@ -21,6 +22,16 @@ function hashFluid(h: number, w: World): number {
   return fnv(h, bytesOf(new Float64Array(meta)));
 }
 
+/** The plant layer's part, after the liquid's. Only the nodes in use count. */
+function hashPlants(h: number, w: World): number {
+  const p = w.ext!.plants!;
+  for (const k of NODE_ARRAYS) h = fnv(h, bytesOf(p[k].subarray(0, p.n)));
+  for (const k of PLANT_ARRAYS) h = fnv(h, bytesOf(p[k]));
+  for (const k of GROUND_ARRAYS) h = fnv(h, bytesOf(p[k]));
+  h = fnv(h, bytesOf(p.rng));
+  return fnv(h, bytesOf(new Float64Array([p.rules, p.sun, p.roof, p.n, p.air, p.given])));
+}
+
 /** 32-bit FNV-1a over every state array, RNG, tick and params. */
 export function hashWorld(w: World): string {
   let h = 0x811c9dc5;
@@ -37,5 +48,6 @@ export function hashWorld(w: World): string {
   const meta = new Float64Array([w.tick, w.w, w.h, p.gx, p.gy, p.mutation, p.ambient]);
   h = fnv(h, bytesOf(meta));
   if (w.ext?.fluid) h = hashFluid(h, w);
+  if (w.ext?.plants) h = hashPlants(h, w);
   return h.toString(16).padStart(8, '0');
 }

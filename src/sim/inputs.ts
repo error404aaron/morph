@@ -2,6 +2,7 @@ import { M } from './materials';
 import { chance } from './rng';
 import type { Params, World } from './world';
 import { eraseLiquid, pourCell, type Pour } from './fluid';
+import { cutPlants, sow } from './plants';
 
 export type Tool = 'draw' | 'erase' | 'cut' | 'heat' | 'cool' | 'push';
 
@@ -32,12 +33,24 @@ export interface PourInput {
   y: number;
   r: number;
 }
-export type Input = BrushInput | ParamInput | PourInput;
-export type InputDraft = Omit<BrushInput, 't'> | Omit<ParamInput, 't'> | Omit<PourInput, 't'>;
+/** v12: sets one seed of a kind. Does nothing in a world without a plant layer. */
+export interface SowInput {
+  k: 'sow';
+  t: number;
+  kin: number;
+  x: number;
+  y: number;
+}
+export type Input = BrushInput | ParamInput | PourInput | SowInput;
+export type InputDraft = Omit<BrushInput, 't'> | Omit<ParamInput, 't'> | Omit<PourInput, 't'> | Omit<SowInput, 't'>;
 
 export function applyInput(w: World, inp: Input): void {
   if (inp.k === 'param') {
     applyParam(w, inp.key, inp.value);
+    return;
+  }
+  if (inp.k === 'sow') {
+    if (w.ext?.plants) sow(w, w.ext.plants, inp.kin | 0, inp.x | 0, inp.y | 0);
     return;
   }
   if (inp.k === 'pour' && !w.ext?.fluid) return;
@@ -59,6 +72,7 @@ export function applyInput(w: World, inp: Input): void {
       }
     }
   }
+  if (inp.k === 'brush' && w.ext?.plants && (inp.tool === 'cut' || inp.tool === 'erase')) cutPlants(w, w.ext.plants, cx, cy, r, inp.tool === 'erase');
 }
 
 function applyParam(w: World, key: keyof Params, value: number): void {

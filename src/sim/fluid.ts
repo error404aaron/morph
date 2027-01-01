@@ -19,6 +19,8 @@ export const FULL = 1 << 20;
 export const HEAD = FULL >> 8;
 /** What the gaps between grains hold. */
 export const PORE = FULL >> 2;
+/** v12: where plants grow, the ground holds this much of it. */
+export const DAMP_GROUND = (PORE >> 3) * 3;
 /** Smallest amount that wets a dry neighbour sideways. */
 const WET_MIN = FULL >> 6;
 const DRIP = FULL >> 2;
@@ -104,6 +106,8 @@ export interface Fluid {
   carries: boolean;
   anyIce: boolean;
   anyVap: boolean;
+  /** v12: what damp ground keeps against its weight. 0 in every world without plants. */
+  hold: number;
   /** First and last column with liquid in each row (x1 < x0: none), widened as liquid moves within a tick. */
   x0: Int16Array;
   x1: Int16Array;
@@ -142,6 +146,7 @@ export function createFluid(n: number, h: number, seed: number, rules = FR_ALL):
     carries: false,
     anyIce: false,
     anyVap: false,
+    hold: 0,
     x0: new Int16Array(h),
     x1: new Int16Array(h),
   };
@@ -173,6 +178,7 @@ const STEPS = 4;
 
 export function stepFluid(w: World, f: Fluid): void {
   const R = f.rules;
+  f.hold = w.ext!.plants ? DAMP_GROUND : 0;
   if (R & FR.phase) changeState(w, f);
   survey(f);
   classify(w, f);
@@ -387,6 +393,7 @@ function flow(w: World, f: Fluid, weight: boolean): void {
   const tension = !weight && (f.rules & FR.tension) !== 0;
   const { fx, fy } = w;
   const seep = (f.rules & FR.seep) !== 0;
+  const hold = f.hold;
   const below = gy * W + gx;
   const base = weight ? HEAD : 0;
 
@@ -459,6 +466,10 @@ function flow(w: World, f: Fluid, weight: boolean): void {
           u = v[a] + (((dp * 3) / 8) | 0);
           u = (u / 2) | 0;
           t = u;
+          if (hold !== 0) {
+            if (t > 0 && ca === PORES) t = ma <= hold ? 0 : Math.min(t, ma - hold);
+            else if (t < 0 && cb === PORES) t = mb <= hold ? 0 : Math.max(t, hold - mb);
+          }
         }
         if (t > 0) {
           if (ma === 0 || mb > OVER || (mb === 0 && weight && G === 0 && t < WET_MIN && ca === OPEN)) t = 0;
@@ -619,6 +630,10 @@ function fallAxis(w: World, f: Fluid, start: number, dir: number, count: number,
       if (ca === PORES || cb === PORES) {
         if (!seep) continue;
         if (d > PORE >> 4) d = PORE >> 4;
+        if (f.hold !== 0 && ca === PORES) {
+          if (m <= f.hold) continue;
+          if (d > m - f.hold) d = m - f.hold;
+        }
       }
       else if (kind[a] === LIQUID.OIL && d > FULL >> 3 && mb > 0) d = FULL >> 3;
       if (mb === 0) kind[b] = kind[a];
@@ -714,12 +729,13 @@ function carryGrains(w: World, f: Fluid): void {
   const { type } = w;
   const { x0, x1, sed, rng } = f;
   const W = w.w;
+  const roots = w.ext!.plants && w.ext!.plants.rules & 64 ? w.ext!.plants.roots : null; // 64: PR.cycle
   const drag = (f.rules & FR.drag) !== 0, erode = (f.rules & FR.erode) !== 0;
   for (let y = 0; y < w.h; y++) {
     const r = y * W;
     for (let x = x0[y]; x <= x1[y]; x++) {
       const i = r + x;
-      if (type[i] !== M.FEED) continue;
+      if (type[i] !== M.FEED || (roots && (roots[i] | roots[i - 1] | roots[i + 1]) !== 0)) continue; // v12: roots hold the bank
       const sx = shear(w, f, i, 0), sy = shear(w, f, i, 1);
       const ax = Math.abs(sx), ay = Math.abs(sy);
       const v = ax > ay ? ax : ay;

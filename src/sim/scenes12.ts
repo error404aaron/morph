@@ -1,0 +1,179 @@
+/**
+ * v12 scenes: the only ones with plants. Every older scene stays as it was; none of them is given a plant layer.
+ */
+import { M } from './materials';
+import { nextInt } from './rng';
+import { placeCell } from './inputs';
+import type { World } from './world';
+import { DAMP_GROUND, LIQUID, PORE, type Fluid } from './fluid';
+import { createPlants, feedSoil, sow, type Plants } from './plants';
+import { plantRulesOf, REL12 } from './rel12';
+import { pour, rect, wet, world, type Experiment } from './experiments';
+
+const KIND = { GRASS: 0, FERN: 1, FLOWER: 2, TREE: 3, VINE: 4, LILY: 5 } as const;
+
+function green(w: World, seed: number): Plants {
+  const p = createPlants(w.n, seed, plantRulesOf(REL12));
+  w.ext!.plants = p;
+  return p;
+}
+/** Ground from `top(x)` down to `bottom`: full of water from row `table` down, damp above it, with nutrients in every grain. */
+function soil(w: World, f: Fluid, p: Plants, top: (x: number) => number, bottom: number, table: number, rich: number, x0 = 1, x1 = w.w - 2, damp = DAMP_GROUND): void {
+  for (let x = x0; x <= x1; x++) for (let y = Math.round(top(x)); y <= bottom; y++) {
+    const i = y * w.w + x;
+    if (w.type[i] !== M.EMPTY || f.liq[i] > 0) continue;
+    placeCell(w, i, M.FEED);
+    const m = y >= table ? PORE : damp;
+    f.liq[i] = m;
+    f.kind[i] = LIQUID.WATER;
+    f.added += m;
+  }
+  feedSoil(w, p, x0, 1, x1, bottom, rich);
+}
+/** A seed on the ground under column x. */
+function plant(w: World, p: Plants, kin: number, x: number): void {
+  let y = p.roof + 2;
+  while (y < w.h - 2 && w.type[(y + 1) * w.w + x] === M.EMPTY) y++;
+  sow(w, p, kin, x, y);
+}
+function stone(w: World, cx: number, cy: number, rx: number, ry: number): void {
+  for (let y = cy - ry; y <= cy + ry; y++) for (let x = cx - rx; x <= cx + rx; x++) {
+    const a = (x - cx) / (rx + 0.5), b = (y - cy) / (ry + 0.5);
+    if (a * a + b * b <= 1) placeCell(w, y * w.w + x, M.WALL);
+  }
+}
+/** A soft hump between 0 and 1, from whole-number steps, so every device builds the same ground. */
+const hump = (x: number, c: number, r: number): number => { const t = Math.max(0, 1 - Math.abs(x - c) / r); return t * t * (3 - 2 * t); };
+
+const ALL: Experiment[] = [
+  {
+    id: 'sprout',
+    name: 'First Sprout',
+    blurb: 'One seed on a damp hill grows into a tree.',
+    hint: 'Cut a branch and see where it grows again.',
+    green: 2,
+    build(seed) {
+      const w = world(seed, { gx: 0, gy: 1, ambient: 0.2 });
+      const f = wet(w, seed), p = green(w, seed);
+      const top = (x: number) => 142 - 12 * hump(x, 64, 60);
+      soil(w, f, p, top, w.h - 2, 150, 1600);
+      plant(w, p, KIND.TREE, 64);
+      return w;
+    },
+  },
+  {
+    id: 'cellar',
+    name: 'Root Cellar',
+    blurb: 'Deep ground with stones in it. Roots look for the water below.',
+    hint: 'Pour water into the ground and watch the roots turn.',
+    green: 3,
+    build(seed) {
+      const w = world(seed, { gx: 0, gy: 1, ambient: 0.2 });
+      const f = wet(w, seed), p = green(w, seed);
+      for (const [x, y, a, b] of [[28, 116, 11, 5], [66, 108, 8, 4], [100, 122, 12, 6], [50, 134, 9, 4], [84, 142, 7, 4], [18, 144, 8, 5]]) stone(w, x, y, a, b);
+      const top = (x: number) => 92 + 3 * hump(x, 20, 30) - 4 * hump(x, 90, 50);
+      soil(w, f, p, top, w.h - 2, 156, 1200, 1, w.w - 2, 0);
+      // a little rain has just fallen
+      for (let x = 1; x < w.w - 1; x++) for (let y = Math.round(top(x)); y < top(x) + 7; y++) { const i = y * w.w + x; if (w.type[i] === M.FEED && f.liq[i] === 0) { f.liq[i] = PORE; f.added += PORE; } }
+      [[KIND.TREE, 38], [KIND.FLOWER, 14], [KIND.GRASS, 60], [KIND.FLOWER, 76], [KIND.TREE, 98], [KIND.GRASS, 116]].forEach(([k, x]) => plant(w, p, k, x));
+      return w;
+    },
+  },
+  {
+    id: 'frost',
+    name: 'Frost Line',
+    blurb: 'Warm on the right, frozen on the left. Plants creep toward the cold.',
+    hint: 'Heat the cold side, or raise mutation in the menu.',
+    green: 5,
+    build(seed) {
+      const w = world(seed, { gx: 0, gy: 1, ambient: 0.085, mutation: 90 });
+      const f = wet(w, seed), p = green(w, seed);
+      for (const [a, b] of [[60, 62], [76, 79], [90, 95], [104, 110], [117, 126]]) rect(w, a, 168, b, 170, M.HEATER);
+      const top = (x: number) => 128 + 6 * hump(x, 30, 40) + 2 * hump(x, 90, 30);
+      soil(w, f, p, top, w.h - 2, 148, 1500);
+      for (let y = 0; y < w.h; y++) for (let x = 0; x < w.w; x++) {
+        const t = x / w.w;
+        w.temp[y * w.w + x] = Math.fround(0.085 + 0.17 * t * t);
+      }
+      [[KIND.FERN, 46], [KIND.GRASS, 54], [KIND.FLOWER, 64], [KIND.TREE, 80], [KIND.FERN, 90], [KIND.FLOWER, 100], [KIND.GRASS, 110], [KIND.GRASS, 30], [KIND.FERN, 18]].forEach(([k, x]) => plant(w, p, k, x));
+      return w;
+    },
+  },
+  {
+    id: 'meadow',
+    name: 'Meadow',
+    blurb: 'Many seeds, one field. They race for light, water and room.',
+    hint: 'Clear a gap with Erase and see who moves in.',
+    green: 7,
+    build(seed) {
+      const w = world(seed, { gx: 0, gy: 1, ambient: 0.2, mutation: 25 });
+      const f = wet(w, seed), p = green(w, seed);
+      const top = (x: number) => 140 - 9 * hump(x, 24, 34) + 3 * hump(x, 66, 26) - 13 * hump(x, 106, 40);
+      soil(w, f, p, top, w.h - 2, 148, 1500);
+      plant(w, p, KIND.TREE, 106);
+      plant(w, p, KIND.TREE, 20);
+      for (let x = 7; x < w.w - 6; x += 5 + nextInt(w.rng, 3)) plant(w, p, [KIND.GRASS, KIND.FLOWER, KIND.FERN, KIND.FLOWER, KIND.GRASS][nextInt(w.rng, 5)], x);
+      return w;
+    },
+  },
+  {
+    id: 'pond',
+    name: 'Lily Pond',
+    blurb: 'Lilies rise from the mud and lie on the water. Reeds line the bank.',
+    hint: 'Drop seeds on the water, or pour more in.',
+    green: 6,
+    build(seed) {
+      const w = world(seed, { gx: 0, gy: 1, ambient: 0.2 });
+      const f = wet(w, seed), p = green(w, seed);
+      const top = (x: number) => 156 - 40 * hump(Math.max(0, x - 18), 0, 30) - 36 * hump(Math.max(0, 109 - x), 0, 26);
+      soil(w, f, p, top, w.h - 2, 128, 1600);
+      pour(w, f, 1, 126, w.w - 2, w.h - 2);
+      for (const x of [50, 62, 76]) plant(w, p, KIND.LILY, x);
+      for (const x of [18, 21, 24, 105, 108]) plant(w, p, KIND.GRASS, x);
+      plant(w, p, KIND.TREE, 9);
+      plant(w, p, KIND.FERN, 120);
+      plant(w, p, KIND.FLOWER, 116);
+      return w;
+    },
+  },
+  {
+    id: 'terrarium',
+    name: 'Terrarium',
+    blurb: 'A closed glass case. What the leaves give off drips from the roof.',
+    hint: 'Nothing comes in or goes out. See how long it lasts.',
+    green: 8,
+    build(seed) {
+      const w = world(seed, { gx: 0, gy: 1, ambient: 0.2, mutation: 25 });
+      const f = wet(w, seed), p = green(w, seed);
+      rect(w, 1, 26, w.w - 2, 28, M.CRYSTAL, 3);
+      p.roof = 28;
+      const top = (x: number) => 150 - 22 * hump(x, 112, 66) - 6 * hump(x, 4, 24);
+      for (let x = 1; x < w.w - 1; x++) for (let y = 70; y < 76; y++) if (x < 30 - (y - 70) * 3) placeCell(w, y * w.w + x, M.WALL);
+      for (let x = 1; x < 24; x++) for (let y = 65; y < 70; y++) if (x < 22 - (69 - y) * 2) { const i = y * w.w + x; placeCell(w, i, M.FEED); f.liq[i] = DAMP_GROUND; f.added += DAMP_GROUND; }
+      soil(w, f, p, top, w.h - 2, 144, 1500);
+      pour(w, f, 1, 143, w.w - 2, w.h - 2);
+      plant(w, p, KIND.TREE, 104);
+      plant(w, p, KIND.VINE, 14);
+      plant(w, p, KIND.LILY, 36);
+      for (const [k, x] of [[KIND.FERN, 78], [KIND.FERN, 90], [KIND.GRASS, 84], [KIND.FLOWER, 96], [KIND.FLOWER, 114], [KIND.GRASS, 120], [KIND.GRASS, 8]]) plant(w, p, k, x);
+      return w;
+    },
+  },
+  {
+    id: 'bed',
+    name: 'Garden Bed',
+    blurb: 'Rich damp ground and nothing in it. Yours to sow.',
+    hint: 'Pick a seed and tap the ground.',
+    green: 1,
+    build(seed) {
+      const w = world(seed, { gx: 0, gy: 1, ambient: 0.2 });
+      const f = wet(w, seed), p = green(w, seed);
+      const top = (x: number) => 138 + 14 * hump(x, 92, 22);
+      soil(w, f, p, top, w.h - 2, 146, 1800);
+      pour(w, f, 72, 144, 112, 156);
+      return w;
+    },
+  },
+];
+export const PLANT_SCENES = ALL.filter((e) => (e.green ?? 0) <= REL12);
+

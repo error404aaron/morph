@@ -1,5 +1,6 @@
 import { seedState } from './rng';
 import { cloneFluid, copyFluid, type Fluid } from './fluid';
+import { clonePlants, copyPlants, type Plants } from './plants';
 
 export const GRID_W = 128;
 export const GRID_H = 176;
@@ -14,6 +15,8 @@ export interface Params {
 /** Optional parts of a world (v11). Absent in every world made before v11 and in the six original scenes. */
 export interface WorldExt {
   fluid?: Fluid;
+  /** v12, only together with a liquid layer. */
+  plants?: Plants;
 }
 
 export interface World {
@@ -89,7 +92,9 @@ export function cloneWorld(src: World): World {
 }
 
 function cloneExt(e: WorldExt): WorldExt {
-  return e.fluid ? { fluid: cloneFluid(e.fluid) } : {};
+  const c: WorldExt = e.fluid ? { fluid: cloneFluid(e.fluid) } : {};
+  if (e.plants) c.plants = clonePlants(e.plants);
+  return c;
 }
 
 /** Copy state of src into dst (same dimensions). */
@@ -107,7 +112,10 @@ export function copyInto(dst: World, src: World): void {
   dst.params = { ...src.params };
   dst.stamp.fill(0);
   if (!src.ext) delete dst.ext;
-  else if (dst.ext?.fluid && src.ext.fluid) copyFluid(dst.ext.fluid, src.ext.fluid);
+  else if (dst.ext?.fluid && src.ext.fluid && !dst.ext.plants === !src.ext.plants) {
+    copyFluid(dst.ext.fluid, src.ext.fluid);
+    if (dst.ext.plants && src.ext.plants) copyPlants(dst.ext.plants, src.ext.plants);
+  }
   else dst.ext = cloneExt(src.ext);
 }
 

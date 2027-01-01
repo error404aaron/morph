@@ -4,6 +4,7 @@ import { createWorld, defaultParams, GRID_H, type Params, type World } from './w
 import { placeCell } from './inputs';
 import { REL11, rulesOf } from './rel11';
 import { createFluid, FULL, HEAD, LIQUID, type Fluid } from './fluid';
+import { PLANT_SCENES } from './scenes12';
 
 const Y = (f: number) => Math.round(GRID_H * f);
 /** Key coordinates, exported so tests and docs can target structures. */
@@ -17,6 +18,8 @@ export const LAYOUT = {
 export interface Experiment {
   /** v11: a scene with the liquid layer, and the release it belongs to. */
   wet?: number;
+  /** v12: a scene with plants, and the release it belongs to. */
+  green?: number;
   id: string;
   name: string;
   blurb: string;
@@ -35,7 +38,7 @@ function frame(w: World): void {
   }
 }
 
-function rect(w: World, x0: number, y0: number, x1: number, y1: number, mat: number, gene = 0): void {
+export function rect(w: World, x0: number, y0: number, x1: number, y1: number, mat: number, gene = 0): void {
   for (let y = y0; y <= y1; y++)
     for (let x = x0; x <= x1; x++) if (x >= 0 && y >= 0 && x < w.w && y < w.h) placeCell(w, y * w.w + x, mat, gene);
 }
@@ -48,7 +51,7 @@ function scatter(w: World, x0: number, y0: number, x1: number, y1: number, mat: 
     }
 }
 
-function world(seed: number, p: Partial<Params>): World {
+export function world(seed: number, p: Partial<Params>): World {
   const w = createWorld(seed, undefined, undefined, { ...defaultParams(), ...p });
   frame(w);
   return w;
@@ -171,12 +174,12 @@ export const EXPERIMENTS: Experiment[] = [
 ];
 
 /** Gives a world the liquid layer. Everything after this may place liquid. */
-function wet(w: World, seed: number, rules = rulesOf(REL11)): Fluid {
+export function wet(w: World, seed: number, rules = rulesOf(REL11)): Fluid {
   const f = createFluid(w.n, w.h, seed, rules);
   w.ext = { fluid: f };
   return f;
 }
-function pour(w: World, f: Fluid, x0: number, y0: number, x1: number, y1: number, to: 'liq' | 'ice' = 'liq', kind: number = LIQUID.WATER): void {
+export function pour(w: World, f: Fluid, x0: number, y0: number, x1: number, y1: number, to: 'liq' | 'ice' = 'liq', kind: number = LIQUID.WATER): void {
   for (let y = y0; y <= y1; y++)
     for (let x = x0; x <= x1; x++) {
       const i = y * w.w + x;
@@ -196,7 +199,7 @@ function drop(w: World, f: Fluid, cx: number, cy: number, r: number, kind: numbe
   }
 }
 /** A wall drawn as a slope, `t` cells thick. */
-function ramp(w: World, x0: number, y0: number, x1: number, y1: number, t: number, mat: number = M.WALL): void {
+export function ramp(w: World, x0: number, y0: number, x1: number, y1: number, t: number, mat: number = M.WALL): void {
   const n = Math.abs(x1 - x0);
   for (let k = 0; k <= n; k++) {
     const x = x0 + (x1 > x0 ? k : -k), y = Math.round(y0 + ((y1 - y0) * k) / n);
@@ -373,9 +376,9 @@ const WET: Experiment[] = [
   },
 ];
 export const WET_SCENES = WET.filter((e) => (e.wet ?? 0) <= REL11);
-/** Every scene by id: the six originals, then the wet ones. */
+/** Every scene by id: the six originals, the wet ones, then the ones with plants. */
 export function getExperiment(id: string): Experiment {
-  const e = EXPERIMENTS.find((x) => x.id === id) ?? WET_SCENES.find((x) => x.id === id);
+  const e = EXPERIMENTS.find((x) => x.id === id) ?? WET_SCENES.find((x) => x.id === id) ?? PLANT_SCENES.find((x) => x.id === id);
   if (!e) throw new Error(`Unknown experiment: ${id}`);
   return e;
 }

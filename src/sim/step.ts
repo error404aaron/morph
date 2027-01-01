@@ -2,6 +2,7 @@ import { M, T, DX8, DY8, LATTICES, geneDir, geneTol, replThreshold, replMaxAge, 
 import { nextU32, nextInt, chance } from './rng';
 import type { World } from './world';
 import { diffuseWet, holdLoose, iceBlocks, stepFluid, tradePlaces } from './fluid';
+import { carrySoil, holdRoots, stepPlants } from './plants';
 
 const DIFFUSE = 0.2;
 const RELAX = 0.0015;
@@ -15,6 +16,7 @@ export function step(w: World): void {
   updateCells(w);
   decayForces(w);
   if (w.ext?.fluid) stepFluid(w, w.ext.fluid); // v11: only worlds with a liquid layer
+  if (w.ext?.plants) stepPlants(w, w.ext.plants); // v12: only worlds with a plant layer
   w.tick++;
 }
 
@@ -72,7 +74,7 @@ function updateCells(w: World): void {
       const t = type[i];
       switch (t) {
         case M.FEED:
-          if (w.ext && holdLoose(w, i)) break; // v11
+          if (w.ext && (holdLoose(w, i) || holdRoots(w, i))) break; // v11, v12
           moveLoose(w, x, y, i, mark);
           break;
         case M.CRYSTAL:
@@ -101,7 +103,10 @@ function moveCell(w: World, from: number, to: number, mark: number): void {
   w.gene[from] = 0;
   w.age[from] = 0;
   w.stamp[to] = mark;
-  if (w.ext) tradePlaces(w, from, to); // v11
+  if (w.ext) { // v11, v12
+    tradePlaces(w, from, to);
+    carrySoil(w, from, to);
+  }
 }
 
 function isEmptyAt(w: World, x: number, y: number): boolean {
