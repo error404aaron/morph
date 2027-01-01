@@ -122,7 +122,7 @@ describe('v12.3: roots', () => {
       exact(w);
       return n;
     };
-    // predicted under half (P12.8b); measured 54% over four seeds, so the prediction missed by a little
+    // predicted under half (P12.8b); measured 56% over four seeds, so the prediction missed by a little
     const bare = mean([1, 2].map((s) => moved(s, false))), held = mean([1, 2].map((s) => moved(s, true))), off = moved(1, true, PR_ALL & ~PR.cycle);
     expect(bare).toBeGreaterThan(20);
     expect(held).toBeLessThan(bare * 0.65);

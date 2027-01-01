@@ -39,7 +39,7 @@ Scenes: First Sprout, Root Cellar, Frost Line, Meadow, Lily Pond, Terrarium, Gar
 | P12.6a second generation within 6,000 ticks in Meadow | **held**: about 2,050 | EMU |
 | P12.7a under 75% of the leaf of a plant alone | **held** over two seeds | EMU |
 | P12.8a Terrarium alive after 50,000 ticks | **held** in the scene as it opens (28 plants, 15 generations), but by then all of them are grass: it lasts, it does not stay varied | EMU |
-| P12.8b a rooted bank loses under half the grains | **missed**: it loses 54% of what a bare one does (four seeds, 50 to 59%). With the rule off, roots hold nothing | EMU |
+| P12.8b a rooted bank loses under half the grains | **missed**: it loses 56% of what a bare one does (four seeds, 52 to 61%). With the rule off, roots hold nothing | EMU |
 | P12.9a plant step at most 0.25 ms a tick at 2,500 nodes | **missed**: 0.27 ms at 1,900 nodes, which makes about 0.35 at 2,500 (MODEL) | EMU |
 | P12.9b drawing adds at most 15% to a frame | **held**: 8 to 11%, 1.1 ms of packing every fourth tick | EMU |
 
@@ -69,7 +69,7 @@ the largest part. Skipping damp ground at rest took Meadow's water from 1.37 to 
 | Unit tests | 169 of 169 | 169 of 169 |
 | Chromium suite | 31 of 31 (replay ran out of time beside other work, passed when run alone with SLOW=3) | not rerun |
 | WebKit suite | 15 of 15 | 15 of 15 |
-| App check by touch, plant half | all passed | see CHECKPOINT |
+| App check by touch, plant half | all passed | all passed |
 | Same hashes in Node, Chromium and WebKit, seven plant scenes | same | same |
 | Pictures | 28 opened | 12 opened, frames/ has all 28 |
 | Old scenes' pictures against v11.10 | differ by less than two v11.10 runs differ from each other | not rerun |
