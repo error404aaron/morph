@@ -1,8 +1,8 @@
 # MORPH v12 phone session, iPhone 16e, about 12 minutes
 
-Not published. The v11 phone benchmark comes first; these steps are for after v12 has its own page at Aaron's yes.
+Page: https://error404aaron.github.io/morph/v12/ (published Jan 1 2027). The v11 check does not have to come first.
 
-Version check: Menu, bottom line starts with v12.9.0-exp. Quality **Auto**, Frame pace **60**. Phone cool, screen on.
+Version check: Menu, bottom line starts with v12.9.0-exp.3. Quality **Auto**, Frame pace **60**. Phone cool, screen on.
 
 1. **Meadow (2 minutes).** Scene list, under Plants, **Meadow**. Set the speed to 4x for half a minute, then back to 1x. Do the plants
    look right, and does it stay smooth? What does the box at the top say (for example "High 70%" and "60 fps")?

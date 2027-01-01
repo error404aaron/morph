@@ -1,9 +1,12 @@
 # MORPH v12: cycles
 
-Labels: EMU emulation · MODEL calculated · THEORY reasoned · DEVICE / OWNER phone. Nothing in v12 is published, and nothing here was
-measured on a phone.
+Labels: EMU emulation · MODEL calculated · THEORY reasoned · DEVICE / OWNER phone. Nothing here was measured on a
+phone.
 
-Version 12.9.0-exp.2, Jan 1 2027. Base: v11.10.0-exp.1 (merged from branch v11, 2544994).
+**Published** Jan 1 2027 at /morph/v12/ (gh-pages e803b7b, v12/ only) on Aaron's "Only v12": v12.9.0-exp.3, archive sha256 f80b6c54,
+worker morph-v12-160805d91056.
+
+Version 12.9.0-exp.3, Jan 1 2027. Base: v11.10.0-exp.1 (merged from branch v11, 2544994).
 
 ## What was built
 A plant is a graph of segments, not a pattern of cells. Files: `src/sim/plants.ts` (the layer), `src/sim/scenes12.ts` (seven scenes),
@@ -53,9 +56,14 @@ the largest part. Skipping damp ground at rest took Meadow's water from 1.37 to 
    two seeds died out. The short test had passed. Drips now add to a film, and come faster when there is more in the air.
 3. **The meadow died in one go.** Plants of one kind had one length of life. It now varies by plant, 0.7 to 1.7 of its kind's.
 4. Water from a dead plant rained down in mid-air. What stood in the air now dries off and comes back as dew.
-5. Frost Line first had no ice and then no living plants. It now has a frozen pond on the left and a warm pipe on the right.
+5. Frost Line first had no ice and then no living plants. exp.2 gave it a frozen pond on the left and a
+   warm pipe on the right, but by 6,000 ticks it was bare. In exp.3 the pond lies in a walled basin and the pipe is gentler: 15 to 21 plants
+   and about 285 cells of pond to 12,000 ticks (EMU). Late on it is mostly grass.
 6. Sown seeds could not be seen on dark ground, and not at all while paused. They are paler, larger and drawn at once.
-7. Fine roots broke into dashes at Low. They are never drawn thinner than a pixel now.
+7. Fine roots broke into dashes at Low. They are never drawn thinner than a pixel now, and exp.3 makes that
+   minimum a little fuller (0.75 of a pixel in radius, was 0.62). An app picture from before the fix had stayed in frames/; it is replaced.
+8. One scratch build used esbuild 0.28.2, which npx fetched outside the lockfile. It and what it built were deleted, and everything was
+   rebuilt with the lockfile's 0.25.12. Nothing published came from it. `npx --no-install` from now on.
 
 ## Looks odd, left as it is
 - A thin sliver of ice can float above the pond in Frost Line as it melts down (v11's rule).
@@ -64,18 +72,22 @@ the largest part. Skipping damp ground at rest took Meadow's water from 1.37 to 
 - In the long run one kind tends to win: flowers in Meadow, grass in Terrarium.
 
 ## Checks run
-| | 12.9.0-exp.1 | 12.9.0-exp.2 (packaged) |
-|---|---|---|
-| Unit tests | 169 of 169 | 169 of 169 |
-| Chromium suite | 31 of 31 (replay ran out of time beside other work, passed when run alone with SLOW=3) | not rerun |
-| WebKit suite | 15 of 15 | 15 of 15 |
-| App check by touch, plant half | all passed | all passed |
-| Same hashes in Node, Chromium and WebKit, seven plant scenes | same | same |
-| Pictures | 28 opened | 12 opened, frames/ has all 28 |
-| Old scenes' pictures against v11.10 | differ by less than two v11.10 runs differ from each other | not rerun |
+| | 12.9.0-exp.1 | 12.9.0-exp.2 | 12.9.0-exp.3 (published) |
+|---|---|---|---|
+| Unit tests | 169 of 169 | 169 of 169 | 169 of 169 |
+| Chromium suite | 31 of 31 (replay ran out of time beside other work, passed when run alone with SLOW=3) | not rerun | 31 of 31 |
+| WebKit suite | 15 of 15 | 15 of 15 | 15 of 15 |
+| App check by touch, plant half | all passed | all passed | all passed |
+| Same hashes in Node, Chromium and WebKit, seven plant scenes | same | same | same |
+| Pictures | 28 opened | 12 opened, frames/ has all 28 | Frost Line at six ages and the app pictures |
+| Old scenes' pictures against v11.10 | differ by less than two v11.10 runs differ from each other | not rerun | not rerun |
+| Archive against the build, checksum | same | same | same |
+| Live page | | | opens, Meadow grows (Classic view), "Available offline" |
 
 One test was changed: "rejects unknown save versions" now uses version 4, because version 3 is v12's own.
-exp.2 differs from exp.1 in findings 3 and 4, the drip speed in 2, the water line and blurb of Root Cellar, and nothing else.
+exp.2 differs from exp.1 in findings 3 and 4, the drip speed in 2, the water line and blurb of Root Cellar, and nothing else. exp.3 differs from exp.2 in the Frost Line scene, the minimum root
+width and the version number.
 
 ## Not verified
-Speed, heat and touch on an iPhone; what the plants cost there; replay on the phone; the live service worker on GitHub Pages.
+Speed, heat and touch on an iPhone; what the plants cost there; replay on the phone. The live page was opened in a
+browser without WebGL 2, so its 3D picture was not seen there, only the same files run locally.
