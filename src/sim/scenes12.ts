@@ -64,7 +64,7 @@ const ALL: Experiment[] = [
   {
     id: 'cellar',
     name: 'Root Cellar',
-    blurb: 'Deep ground with stones in it. Roots look for the water below.',
+    blurb: 'Deep ground with stones in it. Roots feel their way round them.',
     hint: 'Pour water into the ground and watch the roots turn.',
     green: 3,
     build(seed) {
@@ -72,7 +72,7 @@ const ALL: Experiment[] = [
       const f = wet(w, seed), p = green(w, seed);
       for (const [x, y, a, b] of [[28, 116, 11, 5], [66, 108, 8, 4], [100, 122, 12, 6], [50, 134, 9, 4], [84, 142, 7, 4], [18, 144, 8, 5]]) stone(w, x, y, a, b);
       const top = (x: number) => 92 + 3 * hump(x, 20, 30) - 4 * hump(x, 90, 50);
-      soil(w, f, p, top, w.h - 2, 156, 1200, 1, w.w - 2, 0);
+      soil(w, f, p, top, w.h - 2, 132, 1200, 1, w.w - 2, 0);
       // a little rain has just fallen
       for (let x = 1; x < w.w - 1; x++) for (let y = Math.round(top(x)); y < top(x) + 7; y++) { const i = y * w.w + x; if (w.type[i] === M.FEED && f.liq[i] === 0) { f.liq[i] = PORE; f.added += PORE; } }
       [[KIND.TREE, 38], [KIND.FLOWER, 14], [KIND.GRASS, 60], [KIND.FLOWER, 76], [KIND.TREE, 98], [KIND.GRASS, 116]].forEach(([k, x]) => plant(w, p, k, x));

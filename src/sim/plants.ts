@@ -350,7 +350,7 @@ function live(w: World, f: Fluid, p: Plants): void {
     const kill = 20 + (warm >> 2) - ((p.hard[k] * 2) / 3 | 0); // colder than this hurts
     if (t < kill) hurt += 3 + ((kill - t) >> 4);
     if (t > 460) hurt += 4 + ((t - 460) >> 4);
-    if (p.old[k] > lifeOf(gen(p, k, G.WOOD))) hurt += 3; // its time is up
+    if (p.old[k] > (lifeOf(gen(p, k, G.WOOD)) * (176 + p.rnd[p.col[k]])) >> 8) hurt += 3; // its time is up: 0.7 to 1.7 of its kind's, so a field does not die in one go
     const off = t > like ? t - like : (like - t) * 2;
     const ease = off < 40 ? 256 : off > 296 ? 0 : 296 - off; // 0 to 256
     if (p.kind[i] === NK.ROOT || (gen(p, k, G.FLOAT) > 128 && f.liq[j] > FULL >> 1)) {
@@ -806,7 +806,7 @@ function clear(w: World, f: Fluid, p: Plants, gone: boolean): void {
 function give(w: World, f: Fluid, p: Plants, at: number, water: number, nut: number, gone: boolean): void {
   if (gone) { f.added -= water; p.given -= nut; return; }
   const j = at < 0 ? w.w * (w.h >> 1) + (w.w >> 1) : at;
-  if (f.liq[j] > 0 && f.kind[j] !== LIQUID.WATER) p.air += water;
+  if (f.liq[j] > 0 ? f.kind[j] !== LIQUID.WATER : w.type[j] === M.EMPTY && (p.rules & PR.cycle) !== 0) p.air += water; // what stood in the air dries off; it comes back as dew
   else if (water > 0) { if (f.liq[j] === 0) f.kind[j] = LIQUID.WATER; f.liq[j] += water; }
   p.lit[j] += nut;
 }
@@ -991,7 +991,7 @@ function dew(w: World, f: Fluid, p: Plants): void {
     const x = 1 + nextInt(p.rng, W - 2);
     if (p.roof > 0) {
       const i = (p.roof + 1) * W + x;
-      if (p.air < FULL || q > 1 || w.type[i] !== M.EMPTY || f.liq[i] >= FULL >> 1 || (f.liq[i] > 0 && f.kind[i] !== LIQUID.WATER)) continue; // a film left from the last drop is added to
+      if (p.air < FULL || q > 1 + p.air / (FULL * 4) || w.type[i] !== M.EMPTY || f.liq[i] >= FULL >> 1 || (f.liq[i] > 0 && f.kind[i] !== LIQUID.WATER)) continue; // a film left from the last drop is added to
       f.kind[i] = LIQUID.WATER;
       f.liq[i] += FULL >> 2;
       p.air -= FULL >> 2;
