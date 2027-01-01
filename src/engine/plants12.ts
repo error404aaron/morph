@@ -24,6 +24,7 @@ uniform vec4 u_wind; // two slow swings and their quarter turns
 uniform vec3 u_eye;
 uniform vec3 u_lightDir;
 uniform vec4 u_sm; // light plane: offset x, y, scale x, y
+uniform float u_pix; // size of a drawn pixel, for each unit of distance
 // the swing at a place: sin(time + place) from sines taken once a frame, so no large angles here
 vec2 sway(vec2 p, float w) {
   float a = p.x * 0.055 + p.y * 0.021, b = p.x * 0.13 - p.y * 0.047;
@@ -61,6 +62,9 @@ void main() {
   vec3 d = a * (6.0 * t2 - 6.0 * t) + ta * (3.0 * t2 - 4.0 * t + 1.0) + b * (6.0 * t - 6.0 * t2) + tb * (3.0 * t2 - 2.0 * t);
   d = normalize(d + vec3(0.0, 1e-5, 0.0));
   float r = mix(a_p0.w, a_p1.w, t);
+#ifndef SHADOW
+  r = max(r, 0.62 * u_pix * (u_viewProj * vec4(c, 1.0)).w); // never thinner than a pixel, so fine roots stay whole lines
+#endif
 #ifdef SHADOW
   vec3 side = normalize(cross(d, u_lightDir));
   emit(c + side * s * r);
@@ -268,6 +272,7 @@ export class PlantLayer {
   private progs = new Map<string, Program>();
   private lastTick = -1;
   private lastN = -1;
+  private lastGiven = -1;
   private from: Plants | null = null;
   private stale = true;
   /** For readings: instances and time of the last pack. */
@@ -389,9 +394,11 @@ export class PlantLayer {
     // seeds
     for (let k = 0; k < p.st.length; k++) {
       if (p.st[k] !== PS.SEED) continue;
-      const x = p.sx[k] / U, y = p.sy[k] / U, a = (k * 37 + p.wait[k] * 2) & 255, c = COS[a] / 1024 * 0.42, s = SIN[a] / 1024 * 0.42;
-      this.tube(x - c, y - s, 2.35, 0.16, x, y, 2.4, 0.34, c * 2, s * 2, c * 2, s * 2, 0, 0, 0.20, 0.11, 0.045, 0.3);
-      this.tube(x, y, 2.4, 0.34, x + c, y + s, 2.35, 0.1, c * 2, s * 2, c * 2, s * 2, 0, 0, 0.20, 0.11, 0.045, 0.3);
+      const x = p.sx[k] / U, y = p.sy[k] / U, a = (k * 37 + p.wait[k] * 2) & 255, c = COS[a] / 1024 * 0.75, s = SIN[a] / 1024 * 0.75;
+      // drawn a little larger than it is, and pale, so a sown seed can be seen on dark ground
+      const t = p.gene[k * GENES + G.HUE] / 255, sr = 0.42 - 0.12 * t, sg = 0.27, sb = 0.10 + 0.05 * t;
+      this.tube(x - c, y - s, 2.5, 0.18, x, y, 2.6, 0.46, c * 2, s * 2, c * 2, s * 2, 0, 0, sr, sg, sb, 0.15);
+      this.tube(x, y, 2.6, 0.46, x + c, y + s, 2.5, 0.12, c * 2, s * 2, c * 2, s * 2, 0, 0, sr, sg, sb, 0.15);
       if (p.gene[k * GENES + G.SEED] > 100 && p.old[k] === 0 && f.liq[Math.min(w.n - 1, (y | 0) * w.w + (x | 0))] === 0) {
         // a flying seed still has its plume
         for (let m = -1; m <= 1; m++) this.leaf(x, y - 0.3, 2.4, 1.5, m * 0.55, -1, 0.2, 0.05, 0, 0.62, 0.6, 0.55, 0.2, 0.9, 0.3, 0.5, 0);
@@ -493,10 +500,10 @@ export class PlantLayer {
     if (!p) return false;
     const gl = this.gl;
     if (!this.tubeBuf) { this.setup(); this.stale = true; }
-    if (this.stale || this.from !== p || (w.tick >> 2) !== this.lastTick || p.n !== this.lastN) {
+    if (this.stale || this.from !== p || (w.tick >> 2) !== this.lastTick || p.n !== this.lastN || p.given !== this.lastGiven) {
       const t0 = performance.now();
       this.pack(w, p);
-      this.from = p; this.lastTick = w.tick >> 2; this.lastN = p.n; this.stale = false;
+      this.from = p; this.lastTick = w.tick >> 2; this.lastN = p.n; this.lastGiven = p.given; this.stale = false;
       gl.bindBuffer(gl.ARRAY_BUFFER, this.tubeBuf);
       if (this.nt) gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.tf, 0, this.nt * TUBE_F);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.leafBuf);
@@ -549,7 +556,7 @@ export class PlantLayer {
     return 1;
   }
 
-  draw(s: { viewProj: Float32Array; eye: ArrayLike<number>; lightDir: ArrayLike<number>; lightCol: ArrayLike<number>; time: number; wind: number; direct: boolean; env: WebGLTexture | null; water: WebGLTexture | null; shadow: boolean; leaves: boolean }): number {
+  draw(s: { viewProj: Float32Array; eye: ArrayLike<number>; lightDir: ArrayLike<number>; lightCol: ArrayLike<number>; time: number; wind: number; height: number; direct: boolean; env: WebGLTexture | null; water: WebGLTexture | null; shadow: boolean; leaves: boolean }): number {
     const gl = this.gl, sm = this.plane(s.lightDir), key = s.env ? 'e' : 'p';
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
     const amp = 0.35 + 0.65 * Math.abs(s.wind), a = s.time * 1.15, b = s.time * 2.3 + 1;
@@ -562,6 +569,7 @@ export class PlantLayer {
       gl.useProgram(p.prog);
       gl.uniformMatrix4fv(u.u_viewProj, false, s.viewProj);
       gl.uniform4f(u.u_wind, Math.sin(a) * amp + s.wind * 0.8, Math.cos(a) * amp, Math.sin(b) * amp, Math.cos(b) * amp);
+      gl.uniform1f(u.u_pix, 2 / (s.height * Math.hypot(s.viewProj[1], s.viewProj[5], s.viewProj[9])));
       gl.uniform3f(u.u_eye, s.eye[0], s.eye[1], s.eye[2]);
       gl.uniform3f(u.u_lightDir, s.lightDir[0], s.lightDir[1], s.lightDir[2]);
       gl.uniform3f(u.u_lightCol, s.lightCol[0], s.lightCol[1], s.lightCol[2]);

@@ -213,7 +213,10 @@ export function stepFluid(w: World, f: Fluid): void {
   f.qr.fill(0);
   f.qd.fill(0);
   if (spans(w, f)) {
-    if ((w.tick & 1) === 0) sweep(w, f);
+    if ((w.tick & 1) === 0) {
+      sweep(w, f);
+      if (f.hold !== 0) widen(w, f); // v12: a crumb can have woken a cell at the edge of what was looked at
+    }
     // drops without weight move slowly enough for half the steps
     for (let k = weight ? 0 : 2; k < STEPS; k++) {
       if (k > 0) widen(w, f);
@@ -232,7 +235,25 @@ export function stepFluid(w: World, f: Fluid): void {
 
 /** Finds the wet stretch of every row, one cell wider on each side and taking in the rows above and below. */
 function spans(w: World, f: Fluid): boolean {
-  return extent(w, f, f.liq);
+  return f.hold !== 0 ? loose(w, f) : extent(w, f, f.liq);
+}
+/** v12: where plants grow nearly all ground is damp, and damp ground is at rest: only what is free to move counts as wet. */
+function loose(w: World, f: Fluid): boolean {
+  const { liq, cls, x0, x1, hold } = f;
+  const W = w.w, H = w.h;
+  let any = false;
+  for (let y = 0; y < H; y++) {
+    const r = y * W;
+    let a = 0, b = W - 1;
+    while (a < W && (liq[r + a] === 0 || (cls[r + a] === PORES && liq[r + a] <= hold))) a++;
+    if (a === W) { x0[y] = W; x1[y] = -1; continue; }
+    while (liq[r + b] === 0 || (cls[r + b] === PORES && liq[r + b] <= hold)) b--;
+    x0[y] = a;
+    x1[y] = b;
+    any = true;
+  }
+  if (any) widen(w, f);
+  return any;
 }
 function extent(w: World, f: Fluid, also: Int32Array): boolean {
   const { liq, x0, x1 } = f;
@@ -282,6 +303,7 @@ function sweep(w: World, f: Fluid): void {
       const i = r + x;
       const m = p[i];
       if (m === 0 || m >= CRUMB || cls[i] === SOLID) continue;
+      if (m <= f.hold && cls[i] === PORES) continue; // v12: what the ground holds stays
       let best = m, to = -1;
       for (let d = 0; d < 4; d++) {
         if ((d === 0 && x === 0) || (d === 1 && x === W - 1) || (d === 2 && y === 0) || (d === 3 && y === H - 1)) continue;
@@ -446,6 +468,8 @@ function flow(w: World, f: Fluid, weight: boolean): void {
         const b = axis === 0 ? a + 1 : a + W;
         const cb = (axis === 0 ? a < edge : !last) ? cls[b] : ICED;
         if ((ma | mb) === 0 || cb === ICED || ca === ICED || (ma !== 0 && mb !== 0 && kind[a] !== kind[b])) { q[a] = 0; v[a] = 0; continue; }
+        // v12: two cells at rest (dry, or ground that holds its damp) stay at rest; nothing else here may look at them
+        if (hold !== 0 && (ma === 0 || (ca === PORES && ma <= hold)) && (mb === 0 || (cb === PORES && mb <= hold))) { q[a] = 0; v[a] = 0; continue; }
         const G = axis === 0 ? gx : gy;
         const dp = p[a] + G * HEAD - p[b];
         let u = 0;

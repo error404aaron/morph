@@ -1703,7 +1703,7 @@ export class EngineRenderer implements WorldRenderer {
     }
     // v12 plants: in front of the water, tinted by it where they stand in it (see plants12.ts)
     if (grown) {
-      draws += this.plants12!.draw({ viewProj: v.viewProj, eye: v.eye, lightDir: this.style.light.dir, lightCol: this.style.light.color, time: this.time, wind: this.fx9 & (FX9.rain | FX9.snow) ? this.s9[3] : 0, direct: this.direct, env: this.fx8 & FX8.env ? this.env8Tex : null, water: wet ? this.water11!.state : null, shadow: shade12, leaves: !this.skip.has('leaves') });
+      draws += this.plants12!.draw({ viewProj: v.viewProj, eye: v.eye, lightDir: this.style.light.dir, lightCol: this.style.light.color, time: this.time, height: sh, wind: this.fx9 & (FX9.rain | FX9.snow) ? this.s9[3] : 0, direct: this.direct, env: this.fx8 & FX8.env ? this.env8Tex : null, water: wet ? this.water11!.state : null, shadow: shade12, leaves: !this.skip.has('leaves') });
       tp = this.mark('plants', tp);
     }
     // particles
