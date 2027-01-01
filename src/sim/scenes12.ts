@@ -86,10 +86,14 @@ const ALL: Experiment[] = [
     hint: 'Heat the cold side, or raise mutation in the menu.',
     green: 5,
     build(seed) {
-      const w = world(seed, { gx: 0, gy: 1, ambient: 0.09, mutation: 90 });
+      const w = world(seed, { gx: 0, gy: 1, ambient: 0.095, mutation: 90 });
       const f = wet(w, seed), p = green(w, seed);
-      for (const x of [66, 78, 90, 100, 110, 120]) rect(w, x, 148, x + (x > 90 ? 4 : 2), 148, M.HEATER);
-      const top = (x: number) => 130 + 18 * hump(x, 26, 22) - 4 * hump(x, 104, 34);
+      // a pipe just under the roots: warm enough to sow in, cased so that it does not boil the ground dry
+      rect(w, 62, 136, w.w - 2, 138, M.WALL);
+      for (let x = 64; x < w.w - 1; x += 7) rect(w, x, 137, Math.min(w.w - 2, x + 2), 137, M.HEATER);
+      const top = (x: number) => 130 + 18 * hump(x, 26, 22) - 8 * hump(x, 104, 50);
+      // the pond lies in a basin, or it would drain away into the ground
+      for (let x = 2; x < 50; x++) { const y = Math.max(133, Math.round(top(x))); rect(w, x, y, x, y + 2, M.WALL); }
       soil(w, f, p, top, w.h - 2, 133, 1500, 1, 52);
       soil(w, f, p, top, w.h - 2, 150, 1500, 53);
       pour(w, f, 1, 134, 50, 148);

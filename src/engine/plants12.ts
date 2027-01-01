@@ -63,7 +63,7 @@ void main() {
   d = normalize(d + vec3(0.0, 1e-5, 0.0));
   float r = mix(a_p0.w, a_p1.w, t);
 #ifndef SHADOW
-  r = max(r, 0.62 * u_pix * (u_viewProj * vec4(c, 1.0)).w); // never thinner than a pixel, so fine roots stay whole lines
+  r = max(r, 0.75 * u_pix * (u_viewProj * vec4(c, 1.0)).w); // never thinner than a pixel, so fine roots stay whole lines
 #endif
 #ifdef SHADOW
   vec3 side = normalize(cross(d, u_lightDir));
