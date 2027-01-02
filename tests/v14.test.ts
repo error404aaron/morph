@@ -32,6 +32,7 @@ beforeEach(() => new Promise<void>((r) => setTimeout(r, 5)));
 describe('v14: worlds without the layer are untouched', () => {
   it.each(Object.keys(skyPins) as (keyof typeof skyPins)[])('%s gives what v13 gave, to 1,000 ticks', (id) => {
     const w = getExperiment(id).build(1);
+    if (w.ext!.plants) w.ext!.plants.rules &= 255; // with the plant rules v13 had
     expect(hashWorld(w)).toBe(skyPins[id]['0']);
     run(w, 300); expect(hashWorld(w)).toBe(skyPins[id]['300']);
     run(w, 700); expect(hashWorld(w)).toBe(skyPins[id]['1000']);

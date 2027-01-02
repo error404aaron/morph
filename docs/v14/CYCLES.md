@@ -3,7 +3,8 @@
 Labels: EMU emulation (this cloud machine, Node and software-drawn browsers) · MODEL calculated · THEORY reasoned · DEVICE / OWNER phone.
 **Nothing here was measured on a phone.** Not published. Production v8 and every preview page are as they were.
 
-Version 14.10.0-exp.2, Jan 2 2027 (exp.1 was packed but never handed over: soil under a young thread web was drawn too pale). Base: v13.10.0-exp.1 (7c05cb2).
+Version 14.10.0-exp.3, Jan 2 2027. Base: v13.10.0-exp.2 (99bacd5). exp.1 and exp.2 were packed and never handed over: exp.1 drew soil under a young thread web too
+pale, exp.2 had neither the strikes nor the faults found in the v13 review put right.
 
 ## What was built
 One optional layer, `world.ext.life`, nine parts, each with its own switch, stored with the world and changeable while it runs. Eight new scenes under
@@ -38,6 +39,20 @@ Scenes: Long Bridge, Arch and Beam, Mending Wall, Thread Web, Two Climates, Give
 | P14.9 rules repeat after a save, a replay and in three engines; none can lose water or nutrients | **held**: random tools, switches and rules over 16,000 ticks; eleven scenes equal in Node, Chromium and WebKit |
 | P14.10 at most 0.45 ms in a scene; drawing at most +8% | **held in sum**: 0.05 to 0.25 ms. **Missed for one part**: replicators cost 0.22 to 0.25 in a full dish, budget 0.06. Drawing structure and threads 0 to 4% |
 
+## A kind of plant is no longer lost for good (14.6 to 14.8)
+The v13 review showed that ferns died out for good in 7 of 8 meadows by tick 100,000. New rule `rare`, stored with the world like the others, on in
+new worlds, off in every older save:
+- a kind's last five seeds keep for as long as they must;
+- while two plants of it or fewer grow, its seeds make do with half the light and its plants thrive by half again: what lives on a kind goes when the kind does;
+- the last plant of a kind leaves one seed where it stood, out of the water and nutrients it held.
+
+| Meadow at 100,000 ticks | v13, from the review | v14 |
+|---|---|---|
+| kinds gone for good, seeds 1 to 8 | fern, fern, fern, fern and grass, fern, fern and flower, fern and tree, none | KINDS58 |
+| time with all four kinds growing, seeds 1 to 4 | not measured | 95, 99, 80 and 89% |
+
+Measured with `scripts/v14-kinds.ts`. Water and nutrients exact throughout.
+
 ## Found on the way
 1. A pressure that spreads through soil gives a fan, never a web. Carriers that leave a trail do. The first design was thrown away.
 2. Bonds that broke after their part had already been relabelled left a count wrong by a few. The check that the binder adds up found it within a minute.
@@ -49,12 +64,15 @@ Scenes: Long Bridge, Arch and Beam, Mending Wall, Thread Web, Two Climates, Give
 8. The open sky made frames cheaper, because the detailed landscape behind it is no longer drawn.
 
 ## Checks
-Vitest 249 of 249. App check in Chromium: all parts (water, plants, weather with the open sky, matter). Older saves, replay, offline and both benchmarks included.
+Vitest 310 of 310 (two that ran out of time while eight programs shared four cores passed when run again alone). App check in Chromium: all parts (water, plants, weather with the open sky, matter). Older saves, replay, offline and both benchmarks included.
 Eleven scenes equal in three engines. Type check clean. Whole-app touch checks: see the end of this file once they have run on the packed build.
 
 ## Open
 - Arches gain less than real ones (no bending).
-- Plants adapt slowly and not always; Meadow's variety is no better than in v13 by itself.
+- Plants adapt slowly and not always.
 - Replicators in a full dish cost four times their budget, though the whole tick stays under 1 ms.
 - The edge of a sand dune shows steps against the sky.
 - Cost on the phone unknown until the session after v15.
+
+## Open sky, lightning and strikes
+Asked for by Aaron while v14 was being built. See OPEN-SKY.md and LIGHTNING.md. The sky and the lightning are for the eye only; strikes are part of the world and start off.

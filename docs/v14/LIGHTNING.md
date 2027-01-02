@@ -32,6 +32,36 @@ For the eye only: in no save, hash or replay. Code: `src/engine/storm14.ts`.
 
 **Cost:** about 1% of a frame while it flashes, and about the same between flashes (3,336 against 3,303 ms, 3,323 against 3,290; within what two runs differ by).
 
-## Proposals, not built
-1. **Strikes that act on the world:** heat where the bolt lands, so it can light a dry tree, melt sand to glass or boil a puddle. It would be part of the simulation, so it needs its own switch, a place in saves and replays, and a fixed order of strikes. Small for the code, large for what scenes can do.
-2. **Thunder**, later the further away it strikes. MORPH has no sound yet.
+## Strikes that act on the world
+Asked for by Aaron the same day ("Yes, add it"). **Weather, Lightning, Strikes act on the world.** Off in every world until he switches it on. A world
+where it was never on has no such layer: same states, same saves.
+
+With it on, the order is turned round: the world strikes (`src/sim/strike.ts`), and the sky shows that bolt and no other, ending where it came down. It
+has its own random numbers, goes into saves and replays, and comes as often as Lightning is set to. A bolt turns toward the tallest thing near it.
+
+| It hits | What happens |
+|---|---|
+| a plant | the crown catches. Fire goes along branches and to what stands within two cells, faster upward, and much faster in dry air. Rain, snow and water put it out. What burns leaves its water and nutrients behind; the foot stays and grows again |
+| dry sand | a branch of glass stays in the ground, red at first. Damp sand does not melt |
+| water | it boils where it is hit and steam goes up |
+| a built wall | it cracks |
+
+**Predicted (before building) and measured (EMU)**
+
+| P14.11 | Predicted | Measured |
+|---|---|---|
+| switched off | nothing changes | **held**: no layer, no change in any pin |
+| saves and replays | exact, water and nutrients too | **held**: saved in the middle of fires and storms in three scenes; 7,000 stormy ticks on two seeds, exact |
+| a dry tree loses over half within 600 ticks; in rain under a fifth | | **held**: 1% of it left; in rain over 80% |
+| dry sand gives a branch of 4 to 9 cells, damp none | | **changed on purpose**: 17 cells. Nine could hardly be seen. Damp none, held |
+| a pool gives off a cell or more of steam within 60 ticks | | **held**: about 17 |
+| at most 0.03 ms a tick, 0.3 ms in any one | | **missed**: 0.04 ms on average with Often, 0.10 while something burns, 1 to 2 ms in one tick of a thousand |
+
+**How much burns.** The first fire spread well in damp night air too: with Often on, Long Day fell from 1,368 living parts to 294 in 6,000 ticks and lost two of its
+six kinds. Now it takes dry air to spread. The same storm leaves about 1,100 parts and five or six kinds.
+
+**Flashing light:** the limit holds however fast the world runs. A bolt within four seconds of the last one still acts and is not shown.
+Classic draws the fire and the glass, not the flash.
+
+## Proposal, not built
+**Thunder**, later the further away it strikes. MORPH has no sound yet.

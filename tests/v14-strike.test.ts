@@ -24,7 +24,7 @@ describe('v14 strikes act on the world', () => {
     const c = getExperiment('valley').build(1); delete c.ext; env(c, 'bolts', 2); expect(c.ext).toBeUndefined();
   });
   it('a dry tree loses more than half of itself and comes back from its foot; in rain it loses less than a fifth', () => {
-    const left = [1, 2].map((mode) => { const w = getExperiment('longday').build(1); env(w, 'mode', mode); run(w, 3000); const t = tallest(w), n = parts(w, t.who); env(w, 'bolts', t.x + 3); let least = n; for (let i = 0; i < 600; i++) { step(w); if (i % 20 === 0) least = Math.min(least, parts(w, t.who)); } expect(exact(w)).toBe(true); return { share: least / n, still: parts(w, t.who), burning: w.ext!.strikes!.burning }; });
+    const left = [1, 2].map((mode) => { const w = getExperiment('longday').build(1); env(w, 'mode', mode); if (mode === 1) applyInput(w, { k: 'env', key: 'warm', value: 60 } as Input); run(w, 3000); const t = tallest(w), n = parts(w, t.who); env(w, 'bolts', t.x + 3); let least = n; for (let i = 0; i < 600; i++) { step(w); if (i % 20 === 0) least = Math.min(least, parts(w, t.who)); } expect(exact(w)).toBe(true); return { share: least / n, still: parts(w, t.who), burning: w.ext!.strikes!.burning }; });
     expect(left[0].share).toBeLessThan(0.5); expect(left[0].still).toBeGreaterThan(0); expect(left[1].share).toBeGreaterThan(0.8); expect(left[1].burning).toBe(0);
   }, 60000);
   it('dry sand melts to a branch of glass that stays; damp sand does not', () => {
