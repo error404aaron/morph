@@ -436,15 +436,11 @@ const EDGE = 128;
  * order of the cells does not matter. Then all of it at once.
  */
 function flow(w: World, f: Fluid, weight: boolean): void {
-  const { liq, kind, cls, ice, p, qr, qd, out, s, x0, x1, fr, fd } = f;
-  const W = w.w, H = w.h, n = w.n;
+  const { liq, cls, ice, p, qr, qd, out, s, x0, x1, fr, fd } = f;
+  const W = w.w, H = w.h;
   const { gx, gy } = w.params;
   const tension = !weight && (f.rules & FR.tension) !== 0;
   const { fx, fy } = w;
-  const seep = (f.rules & FR.seep) !== 0;
-  const hold = f.hold;
-  const thin = (f.rules & FR.pour) !== 0 ? 14 : 4;
-  const below = gy * W + gx;
   const base = weight ? HEAD : 0;
 
   for (let y = 0; y < H; y++) {
@@ -463,85 +459,9 @@ function flow(w: World, f: Fluid, weight: boolean): void {
     }
   }
 
-  let over = false;
-  for (let y = 0; y < H; y++) {
-    const row = y * W, last = y === H - 1;
-    for (let a = row + x0[y], e = row + x1[y], edge = row + W - 1; a <= e; a++) {
-      const ma = liq[a];
-      const mr = a < edge ? liq[a + 1] : 0, md = last ? 0 : liq[a + W];
-      if ((ma | mr | md) === 0) { qr[a] = 0; qd[a] = 0; fr[a] = 0; fd[a] = 0; continue; }
-      const ca = cls[a];
-      for (let axis = 0; axis < 2; axis++) {
-        const mb = axis === 0 ? mr : md;
-        const q = axis === 0 ? qr : qd, v = axis === 0 ? fr : fd;
-        const b = axis === 0 ? a + 1 : a + W;
-        const cb = (axis === 0 ? a < edge : !last) ? cls[b] : ICED;
-        if ((ma | mb) === 0 || cb === ICED || ca === ICED || (ma !== 0 && mb !== 0 && kind[a] !== kind[b])) { q[a] = 0; v[a] = 0; continue; }
-        // v12: two cells at rest (dry, or ground that holds its damp) stay at rest; nothing else here may look at them
-        if (hold !== 0 && (ma === 0 || (ca === PORES && ma <= hold)) && (mb === 0 || (cb === PORES && mb <= hold))) { q[a] = 0; v[a] = 0; continue; }
-        const G = axis === 0 ? gx : gy;
-        const dp = p[a] + G * HEAD - p[b];
-        let u = 0;
-        let t = 0;
-        if (ca === OPEN && cb === OPEN) {
-          const thick = kind[ma !== 0 ? a : b] === LIQUID.OIL;
-          u = v[a] + (((dp * 3) / 8) | 0);
-          if (thick) u -= (u / thin) | 0;
-          else {
-            const g = u < 0 ? -u : u;
-            // a little drag, and more the faster it runs; the last unit always goes, so still water comes to a full stop
-            const loss = (g >> (weight ? 8 : 5)) + (((g >> 10) * (g >> 10)) >> 4) + 1;
-            u = g <= loss ? 0 : u < 0 ? u + loss : u - loss;
-          }
-          const push = axis === 0 ? fx[a] + fx[b] : fy[a] + fy[b];
-          if (push !== 0) u += push * (FULL >> 8);
-          if (u > FULL >> 1) u = FULL >> 1; else if (u < -(FULL >> 1)) u = -(FULL >> 1);
-          t = u;
-          const m = u > 0 ? ma : mb;
-          if (m < FULL) {
-            const g = ((u < 0 ? -u : u) >> 6) * (m >> 6) >> 8;
-            t = u < 0 ? -g : g;
-          }
-          // a shallow surface evens out faster than its small weight alone would drive it
-          if (weight && G === 0 && !thick && (ma < FULL || mb < FULL)) {
-            const ba = a + below, bb = b + below;
-            if (ba >= 0 && ba < n && bb >= 0 && bb < n && (cls[ba] !== OPEN || liq[ba] >= FULL - ice[ba] - WET_MIN || ma === 0) && (cls[bb] !== OPEN || liq[bb] >= FULL - ice[bb] - WET_MIN || mb === 0)) {
-              const ha = ma + ice[a] > FULL ? FULL : ma + ice[a], hb = mb + ice[b] > FULL ? FULL : mb + ice[b];
-              t += ((ha - hb) / 8) | 0;
-            }
-          }
-        } else if (ca === SOLID || cb === SOLID) {
-          // matter that moved onto liquid pushes it out; nothing flows into a solid
-          t = ca === cb ? 0 : ca === SOLID ? ma >> 2 : -(mb >> 2);
-        } else if (seep) {
-          // through grains: half of the speed goes every step, so it creeps
-          u = v[a] + (((dp * 3) / 8) | 0);
-          u = (u / 2) | 0;
-          t = u;
-          if (ca === OPEN && t > f.tight) t = f.tight; else if (cb === OPEN && -t > f.tight) t = -f.tight;
-          if (hold !== 0) {
-            if (t > 0 && ca === PORES) t = ma <= hold ? 0 : Math.min(t, ma - hold);
-            else if (t < 0 && cb === PORES) t = mb <= hold ? 0 : Math.max(t, hold - mb);
-          }
-        }
-        if (t > 0) {
-          if (ma === 0 || mb > OVER || (mb === 0 && weight && G === 0 && t < WET_MIN && ca === OPEN)) t = 0;
-          if (ma === 0) u = 0;
-          if (mb === 0 && G > 0 && ma < DRIP && ca === OPEN) t = 0; // the fall pass moves thin water down
-          if (t > ma) t = ma;
-          if ((out[a] += t) > ma) over = true;
-        } else if (t < 0) {
-          if (mb === 0 || ma > OVER || (ma === 0 && weight && G === 0 && -t < WET_MIN && cb === OPEN)) t = 0;
-          if (mb === 0) u = 0;
-          if (ma === 0 && G < 0 && mb < DRIP && cb === OPEN) t = 0;
-          if (-t > mb) t = -mb;
-          if ((out[b] -= t) > mb) over = true;
-        }
-        v[a] = u;
-        q[a] = t;
-      }
-    }
-  }
+  // v15: the edges to the right and the edges below, one kind at a time. What an edge carries depends on nothing but the
+  // amounts before the step, so the order changes no result, and each pass asks fewer questions per cell.
+  const over = (edges(w, f, 0, 1, gx, fx, qr, fr, weight) ? 1 : 0) | (edges(w, f, 1, W, gy, fy, qd, fd, weight) ? 1 : 0);
 
   // a cell never gives more than it holds
   if (over) for (let y = 0; y < H; y++) {
@@ -560,6 +480,90 @@ function flow(w: World, f: Fluid, weight: boolean): void {
   }
   if (f.two) keepApart(w, f);
   apply(w, f);
+}
+
+const HALF = FULL >> 1;
+/** What crosses every edge towards the cell `off` further on. True where some cell would give more than it holds. */
+function edges(w: World, f: Fluid, axis: number, off: number, G: number, force: Int16Array | Int8Array | Float32Array | Int32Array, q: Int32Array, v: Int32Array, weight: boolean): boolean {
+  const { liq, kind, cls, ice, p, out, x0, x1, hold, tight } = f;
+  const W = w.w, H = w.h, n = w.n;
+  const seep = (f.rules & FR.seep) !== 0;
+  const thin = (f.rules & FR.pour) !== 0 ? 14 : 4;
+  const below = w.params.gy * W + w.params.gx;
+  const level = weight && G === 0, drop = G * HEAD, slow = weight ? 8 : 5;
+  let over = false;
+  for (let y = 0; y < H; y++) {
+    const row = y * W, e = row + x1[y];
+    // the last cell of a row, or the last row, has nothing further on
+    const end = axis === 1 && y === H - 1 ? row - 1 : axis === 0 && x1[y] === W - 1 ? e - 1 : e;
+    for (let a = end + 1 > row + x0[y] ? end + 1 : row + x0[y]; a <= e; a++) { q[a] = 0; v[a] = 0; }
+    for (let a = row + x0[y]; a <= end; a++) {
+      const b = a + off, ma = liq[a], mb = liq[b];
+      if ((ma | mb) === 0) { q[a] = 0; v[a] = 0; continue; }
+      const ca = cls[a], cb = cls[b];
+      if (cb === ICED || ca === ICED || (ma !== 0 && mb !== 0 && kind[a] !== kind[b])) { q[a] = 0; v[a] = 0; continue; }
+      // v12: two cells at rest (dry, or ground that holds its damp) stay at rest; nothing else here may look at them
+      if (hold !== 0 && (ma === 0 || (ca === PORES && ma <= hold)) && (mb === 0 || (cb === PORES && mb <= hold))) { q[a] = 0; v[a] = 0; continue; }
+      let u = 0, t = 0;
+      if (ca === OPEN && cb === OPEN) {
+        const thick = kind[ma !== 0 ? a : b] === LIQUID.OIL;
+        u = (v[a] + ((Math.imul((p[a] + drop - p[b]) | 0, 3) / 8) | 0)) | 0;
+        if (thick) u -= (u / thin) | 0;
+        else {
+          const g = u < 0 ? -u : u, k = g >> 10;
+          // a little drag, and more the faster it runs; the last unit always goes, so still water comes to a full stop
+          const loss = (g >> slow) + ((k * k) >> 4) + 1;
+          u = g <= loss ? 0 : u < 0 ? u + loss : u - loss;
+        }
+        const push = force[a] + force[b];
+        if (push !== 0) u = (u + push * (FULL >> 8)) | 0;
+        if (u > HALF) u = HALF; else if (u < -HALF) u = -HALF;
+        t = u;
+        const m = u > 0 ? ma : mb;
+        if (m < FULL) {
+          const g = ((u < 0 ? -u : u) >> 6) * (m >> 6) >> 8;
+          t = u < 0 ? -g : g;
+        }
+        // a shallow surface evens out faster than its small weight alone would drive it
+        if (level && !thick && (ma < FULL || mb < FULL)) {
+          const ba = a + below, bb = b + below;
+          if (ba >= 0 && ba < n && bb >= 0 && bb < n && (cls[ba] !== OPEN || liq[ba] >= FULL - ice[ba] - WET_MIN || ma === 0) && (cls[bb] !== OPEN || liq[bb] >= FULL - ice[bb] - WET_MIN || mb === 0)) {
+            const ha = ma + ice[a] > FULL ? FULL : ma + ice[a], hb = mb + ice[b] > FULL ? FULL : mb + ice[b];
+            t += ((ha - hb) / 8) | 0;
+          }
+        }
+      } else if (ca === SOLID || cb === SOLID) {
+        // matter that moved onto liquid pushes it out; nothing flows into a solid
+        t = ca === cb ? 0 : ca === SOLID ? ma >> 2 : -(mb >> 2);
+      } else if (seep) {
+        // through grains: half of the speed goes every step, so it creeps
+        u = (v[a] + ((Math.imul((p[a] + drop - p[b]) | 0, 3) / 8) | 0)) | 0;
+        u = (u / 2) | 0;
+        t = u;
+        if (ca === OPEN && t > tight) t = tight; else if (cb === OPEN && -t > tight) t = -tight;
+        if (hold !== 0) {
+          if (t > 0 && ca === PORES) t = ma <= hold ? 0 : Math.min(t, ma - hold);
+          else if (t < 0 && cb === PORES) t = mb <= hold ? 0 : Math.max(t, hold - mb);
+        }
+      }
+      if (t > 0) {
+        if (ma === 0 || mb > OVER || (mb === 0 && level && t < WET_MIN && ca === OPEN)) t = 0;
+        if (ma === 0) u = 0;
+        if (mb === 0 && G > 0 && ma < DRIP && ca === OPEN) t = 0; // the fall pass moves thin water down
+        if (t > ma) t = ma;
+        if ((out[a] += t) > ma) over = true;
+      } else if (t < 0) {
+        if (mb === 0 || ma > OVER || (ma === 0 && level && -t < WET_MIN && cb === OPEN)) t = 0;
+        if (mb === 0) u = 0;
+        if (ma === 0 && G < 0 && mb < DRIP && cb === OPEN) t = 0;
+        if (-t > mb) t = -mb;
+        if ((out[b] -= t) > mb) over = true;
+      }
+      v[a] = u;
+      q[a] = t;
+    }
+  }
+  return over;
 }
 
 /** Two different liquids never enter one empty cell together: the thicker one goes first. */
@@ -609,10 +613,11 @@ function apply(w: World, f: Fluid): void {
       const now = m + L + U - R - D;
       out[a] = now;
       if (heat) {
-        const inn = (L > 0 ? L : 0) + (R < 0 ? -R : 0) + (U > 0 ? U : 0) + (D < 0 ? -D : 0);
+        // what comes in from each side, or nothing, without a question to guess wrong
+        const l = L & ~(L >> 31), r = -(R & (R >> 31)), u = U & ~(U >> 31), d = -(D & (D >> 31)), inn = l + r + u + d;
         if (inn === 0) hin[a] = temp[a];
         else {
-          const h = (L > 0 ? L * temp[a - 1] : 0) + (R < 0 ? -R * temp[a + 1] : 0) + (U > 0 ? U * temp[a - W] : 0) + (D < 0 ? -D * temp[a + W] : 0);
+          const h = (a > 0 ? l * temp[a - 1] : 0) + (R < 0 ? r * temp[a + 1] : 0) + (y > 0 ? u * temp[a - W] : 0) + (y < H - 1 ? d * temp[a + W] : 0);
           const c = FULL + CW * (now - inn + ice[a]);
           hin[a] = (temp[a] * c + CW * h) / (c + CW * inn);
         }
@@ -636,11 +641,8 @@ function apply(w: World, f: Fluid): void {
       if (liq[a] === 0 && now > 0) kind[a] = (a > row && qr[a - 1] > 0) ? kind[a - 1] : qr[a] < 0 ? kind[a + 1] : (y > 0 && qd[a - W] > 0) ? kind[a - W] : kind[a + W];
       if (heat) temp[a] = hin[a];
       if (grains) sed[a] = sin[a];
+      liq[a] = now;
     }
-  }
-  for (let y = 0; y < H; y++) {
-    const row = y * W;
-    for (let a = row + x0[y], e = row + x1[y]; a <= e; a++) if (out[a] >= 0) liq[a] = out[a];
   }
 }
 
