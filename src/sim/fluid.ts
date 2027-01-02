@@ -13,6 +13,7 @@ import { M } from './materials';
 import { copyTip, stepTips, tipOver, type Tip } from './topple';
 import { chance, seedState } from './rng';
 import type { World } from './world';
+import { AIR_PULL, GROUND_PULL } from './rates';
 
 /** One full cell of liquid. */
 export const FULL = 1 << 20;
@@ -118,6 +119,8 @@ export interface Fluid {
   anyVap: boolean;
   /** v12: what damp ground keeps against its weight. 0 in every world without plants. */
   hold: number;
+  /** v13 (EV.soil): most water that open ground takes in from above it in one pass; the rest runs off. */
+  tight: number;
   /** First and last column with liquid in each row (x1 < x0: none), widened as liquid moves within a tick. */
   x0: Int16Array;
   x1: Int16Array;
@@ -159,6 +162,7 @@ export function createFluid(n: number, h: number, seed: number, rules = FR_ALL):
     anyIce: false,
     anyVap: false,
     hold: 0,
+    tight: FULL,
     x0: new Int16Array(h),
     x1: new Int16Array(h),
   };
@@ -193,6 +197,8 @@ export function stepFluid(w: World, f: Fluid): void {
   const R = f.rules;
   const grown = w.ext!.plants;
   f.hold = grown && grown.given > 0 ? DAMP_GROUND : 0; // an empty layer changes nothing
+  if (w.ext!.env && w.ext!.env.rules & 2) f.hold = DAMP_GROUND; // v13 (EV.rain): rained-on ground is at rest once it holds its share
+  f.tight = w.ext!.env && w.ext!.env.rules & 16 ? PORE >> 7 : FULL;
   if (R & FR.phase) changeState(w, f);
   survey(f);
   classify(w, f);
@@ -509,6 +515,7 @@ function flow(w: World, f: Fluid, weight: boolean): void {
           u = v[a] + (((dp * 3) / 8) | 0);
           u = (u / 2) | 0;
           t = u;
+          if (ca === OPEN && t > f.tight) t = f.tight; else if (cb === OPEN && -t > f.tight) t = -f.tight;
           if (hold !== 0) {
             if (t > 0 && ca === PORES) t = ma <= hold ? 0 : Math.min(t, ma - hold);
             else if (t < 0 && cb === PORES) t = mb <= hold ? 0 : Math.max(t, hold - mb);
@@ -577,7 +584,7 @@ function keepApart(w: World, f: Fluid): void {
 }
 
 /** Temperature of a cell that holds `have` and takes in `d` at temperature `tin`; heat in equals heat out. */
-function mixed(t: number, have: number, tin: number, d: number): number {
+export function mixed(t: number, have: number, tin: number, d: number): number {
   const c = 1 + (CW * have) / FULL, e = (CW * d) / FULL;
   return (t * c + tin * e) / (c + e);
 }
@@ -674,6 +681,7 @@ function fallAxis(w: World, f: Fluid, start: number, dir: number, count: number,
       if (ca === PORES || cb === PORES) {
         if (!seep) continue;
         if (d > PORE >> 4) d = PORE >> 4;
+        if (ca === OPEN && d > f.tight) d = f.tight;
         if (f.hold !== 0 && ca === PORES) {
           if (m <= f.hold) continue;
           if (d > m - f.hold) d = m - f.hold;
@@ -878,6 +886,8 @@ export function diffuseWet(w: World, f: Fluid): void {
   const W = w.w, H = w.h;
   const amb = w.params.ambient;
   const react = (f.rules & FR.react) !== 0;
+  const env = w.ext!.env && w.ext!.env.rules & 8 ? w.ext!.env : undefined; // v13 (EV.heat)
+  const deep = env ? Math.fround((env.climate.base + env.warm) / 1000) : 0;
   const wetAt = (j: number) => (liq[j] | ice[j]) !== 0;
   if (!extent(w, f, ice)) return;
   const { x0, x1 } = f;
@@ -900,7 +910,7 @@ export function diffuseWet(w: World, f: Fluid): void {
       }
       const c = 1 + (CW * m) / FULL;
       let nt = t + q / c;
-      nt += (RELAX * (amb - nt)) / c;
+      nt += env ? (type[i] === M.EMPTY ? AIR_PULL * (amb - nt) : GROUND_PULL * (deep - nt)) / c : (RELAX * (amb - nt)) / c;
       tempB[i] = nt < 0 ? 0 : nt > 1 ? 1 : nt;
     }
   }

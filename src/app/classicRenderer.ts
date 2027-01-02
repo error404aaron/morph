@@ -1,6 +1,8 @@
 import { M, geneDir, geneMeta, geneTol } from '../sim/materials';
 import type { World } from '../sim/world';
 import { FULL, LIQUID } from '../sim/fluid';
+import { SNOW, type Env } from '../sim/env';
+import { hourTint } from '../engine/weather13';
 import { COS, G, GENES, leafDir, NF, NK, PS, SIN, type Plants } from '../sim/plants';
 import { Viewport, type WorldRenderer } from '../render/types';
 import type { DrawRect } from '../render/camera';
@@ -172,6 +174,7 @@ export class ClassicRenderer implements WorldRenderer {
       px[i] = c;
     }
     if (w.ext?.plants && !heatView) drawPlants(px, W, w.h, w.ext.plants);
+    if (w.ext?.env && !heatView) drawWeather(px, W, w.h, w.ext.env);
     this.offCtx.putImageData(this.img, 0, 0);
     const ctx = this.ctx;
     const d = this.dpr;
@@ -180,6 +183,24 @@ export class ClassicRenderer implements WorldRenderer {
     ctx.imageSmoothingEnabled = false;
     const r = this.rect;
     ctx.drawImage(this.off, Math.round(r.x * d), Math.round(r.y * d), Math.round(r.w * d), Math.round(r.h * d));
+  }
+}
+
+/** v13: lying snow, what is falling, and the light of the hour over all of it. */
+function drawWeather(px: Uint32Array, W: number, H: number, e: Env): void {
+  const blend = (i: number, r: number, g: number, b: number, k: number): void => {
+    const c = px[i];
+    px[i] = rgba(clamp((c & 255) * (1 - k) + r * k), clamp(((c >> 8) & 255) * (1 - k) + g * k), clamp(((c >> 16) & 255) * (1 - k) + b * k));
+  };
+  for (let i = 0; i < e.snow.length; i++) if (e.snow[i] !== 0) blend(i, 236, 242, 250, Math.min(0.95, 0.25 + e.snow[i] / SNOW));
+  for (let k = 0; k < e.n; k++) {
+    const i = (e.dy[k] >> 6) * W + (e.dx[k] >> 6);
+    if (e.dk[k]) blend(i, 240, 246, 255, 0.85); else { blend(i, 130, 176, 232, 0.7); if (i >= W * 2) blend(i - W, 130, 176, 232, 0.35); }
+  }
+  const t = hourTint(e);
+  for (let y = 0; y < H; y++) {
+    const u = 1 - y / H, m = [0, 1, 2].map((c) => Math.round((t.low[c] + (t.high[c] - t.low[c]) * u) * 256));
+    for (let i = y * W, n = i + W; i < n; i++) { const c = px[i]; px[i] = rgba(clamp(((c & 255) * m[0]) >> 8), clamp((((c >> 8) & 255) * m[1]) >> 8), clamp((((c >> 16) & 255) * m[2]) >> 8)); }
   }
 }
 

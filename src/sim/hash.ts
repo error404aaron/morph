@@ -1,6 +1,7 @@
 import type { World } from './world';
 import { FLUID_ARRAYS } from './fluid';
 import { GROUND_ARRAYS, NODE_ARRAYS, PLANT_ARRAYS } from './plants';
+import { CLIMATE_KEYS, DROP_ARRAYS, ENV_NUMBERS } from './env';
 
 function fnv(h: number, bytes: Uint8Array): number {
   for (let i = 0; i < bytes.length; i++) {
@@ -33,6 +34,15 @@ function hashPlants(h: number, w: World): number {
   return fnv(h, bytesOf(new Float64Array([p.rules, p.sun, p.roof, p.n, p.air, p.given])));
 }
 
+/** The weather's part, after the plants'. Only the drops in the air count. */
+function hashEnv(h: number, w: World): number {
+  const e = w.ext!.env!;
+  for (const k of DROP_ARRAYS) h = fnv(h, bytesOf(e[k].subarray(0, e.n)));
+  h = fnv(h, bytesOf(e.snow));
+  h = fnv(h, bytesOf(e.rng));
+  return fnv(h, bytesOf(new Float64Array([...ENV_NUMBERS.map((k) => e[k]), ...CLIMATE_KEYS.map((k) => e.climate[k])])));
+}
+
 /** 32-bit FNV-1a over every state array, RNG, tick and params. */
 export function hashWorld(w: World): string {
   let h = 0x811c9dc5;
@@ -50,5 +60,6 @@ export function hashWorld(w: World): string {
   h = fnv(h, bytesOf(meta));
   if (w.ext?.fluid) h = hashFluid(h, w);
   if (w.ext?.plants) h = hashPlants(h, w);
+  if (w.ext?.env) h = hashEnv(h, w);
   return h.toString(16).padStart(8, '0');
 }

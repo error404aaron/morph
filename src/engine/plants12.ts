@@ -10,6 +10,7 @@
  */
 import type { World } from '../sim/world';
 import { COS, G, GENES, leafDir, NF, NK, PS, SIN, U, type Plants } from '../sim/plants';
+import { EV, seasonWarmth, yearAngle } from '../sim/env';
 import { program, type Program } from '../render/gl/util';
 
 type GL = WebGL2RenderingContext;
@@ -315,6 +316,8 @@ export class PlantLayer {
     this.nt = this.nl = 0;
     const { z, dz, sway } = this;
     const f = w.ext!.fluid!;
+    // v13: as the cold season comes, woody kinds turn, each leaf in its own time
+    const env = w.ext!.env, fall = env && env.rules & EV.year && yearAngle(env) > 112 && yearAngle(env) < 226 ? Math.max(0, Math.min(1, (env.climate.base + env.warm + 18 - seasonWarmth(env)) / 46)) : 0;
     const many = p.n > 2600; // with very many plants each twig carries one leaf instead of three
     for (let i = 0; i < p.n; i++) {
       const k = p.who[i], q = p.par[i], kind = p.kind[i], o = k * GENES, rn = p.rnd[i] / 255;
@@ -365,6 +368,10 @@ export class PlantLayer {
       const y1 = Math.min(1, old * 2), br = Math.max(0, old * 2 - 1);
       r += (0.42 - r) * y1; g += (0.28 - g) * y1; b += (0.03 - b) * y1;
       r += (0.16 - r) * br; g += (0.085 - g) * br; b += (0.03 - b) * br;
+      if (fall > 0 && wood > 90) {
+        const t = Math.max(0, Math.min(1, fall * 1.9 - rn * 0.9)), u = (p.rnd[i] * 7 + k * 53) % 256 / 256;
+        r += (0.34 + 0.22 * u - r) * t; g += (0.05 + 0.2 * (1 - u) - g) * t; b += (0.015 - b) * t;
+      }
       if (p.form[i] & NF.FLOAT) {
         const s = p.form[i] & NF.SIDE ? 1 : -1;
         this.leaf(x - s * L * 0.3, y - 0.1, 2.6 + rn * 1.6, L, s, 0, 0, 0.36, 0, r, g, b, 0.9, 0.12, 0.05, 0.93, 0);

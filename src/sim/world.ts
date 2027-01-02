@@ -1,6 +1,7 @@
 import { seedState } from './rng';
 import { cloneFluid, copyFluid, type Fluid } from './fluid';
 import { clonePlants, copyPlants, type Plants } from './plants';
+import { cloneEnv, copyEnv, type Env } from './env';
 
 export const GRID_W = 128;
 export const GRID_H = 176;
@@ -17,6 +18,8 @@ export interface WorldExt {
   fluid?: Fluid;
   /** v12, only together with a liquid layer. */
   plants?: Plants;
+  /** v13: weather, soil and seasons; only together with a liquid layer. */
+  env?: Env;
 }
 
 export interface World {
@@ -94,6 +97,7 @@ export function cloneWorld(src: World): World {
 function cloneExt(e: WorldExt): WorldExt {
   const c: WorldExt = e.fluid ? { fluid: cloneFluid(e.fluid) } : {};
   if (e.plants) c.plants = clonePlants(e.plants);
+  if (e.env) c.env = cloneEnv(e.env);
   return c;
 }
 
@@ -112,9 +116,10 @@ export function copyInto(dst: World, src: World): void {
   dst.params = { ...src.params };
   dst.stamp.fill(0);
   if (!src.ext) delete dst.ext;
-  else if (dst.ext?.fluid && src.ext.fluid && !dst.ext.plants === !src.ext.plants) {
+  else if (dst.ext?.fluid && src.ext.fluid && !dst.ext.plants === !src.ext.plants && !dst.ext.env === !src.ext.env) {
     copyFluid(dst.ext.fluid, src.ext.fluid);
     if (dst.ext.plants && src.ext.plants) copyPlants(dst.ext.plants, src.ext.plants);
+    if (dst.ext.env && src.ext.env) copyEnv(dst.ext.env, src.ext.env);
   }
   else dst.ext = cloneExt(src.ext);
 }

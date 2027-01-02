@@ -3,6 +3,7 @@ import { chance } from './rng';
 import type { Params, World } from './world';
 import { eraseLiquid, pourCell, type Pour } from './fluid';
 import { cutPlants, sow } from './plants';
+import { eraseSnow, pourSnow, setEnv, type EnvKey } from './env';
 
 export type Tool = 'draw' | 'erase' | 'cut' | 'heat' | 'cool' | 'push';
 
@@ -28,7 +29,8 @@ export interface ParamInput {
 export interface PourInput {
   k: 'pour';
   t: number;
-  what: Pour;
+  /** 'snow' (v13) needs a world with weather. */
+  what: Pour | 'snow';
   x: number;
   y: number;
   r: number;
@@ -41,8 +43,15 @@ export interface SowInput {
   x: number;
   y: number;
 }
-export type Input = BrushInput | ParamInput | PourInput | SowInput;
-export type InputDraft = Omit<BrushInput, 't'> | Omit<ParamInput, 't'> | Omit<PourInput, 't'> | Omit<SowInput, 't'>;
+/** v13: changes the weather, the time or one of the layer's switches. Does nothing in a world without the layer. */
+export interface EnvInput {
+  k: 'env';
+  t: number;
+  key: EnvKey;
+  value: number;
+}
+export type Input = BrushInput | ParamInput | PourInput | SowInput | EnvInput;
+export type InputDraft = Omit<BrushInput, 't'> | Omit<ParamInput, 't'> | Omit<PourInput, 't'> | Omit<SowInput, 't'> | Omit<EnvInput, 't'>;
 
 export function applyInput(w: World, inp: Input): void {
   if (inp.k === 'param') {
@@ -51,6 +60,10 @@ export function applyInput(w: World, inp: Input): void {
   }
   if (inp.k === 'sow') {
     if (w.ext?.plants) sow(w, w.ext.plants, inp.kin | 0, inp.x | 0, inp.y | 0);
+    return;
+  }
+  if (inp.k === 'env') {
+    if (w.ext?.env) setEnv(w, w.ext.env, inp.key, inp.value);
     return;
   }
   if (inp.k === 'pour' && !w.ext?.fluid) return;
@@ -65,10 +78,14 @@ export function applyInput(w: World, inp: Input): void {
       const y = cy + oy;
       if (x < 0 || y < 0 || x >= w.w || y >= w.h) continue;
       const i = y * w.w + x;
-      if (inp.k === 'pour') pourCell(w, w.ext!.fluid!, inp.what, i);
+      if (inp.k === 'pour') {
+        if (inp.what !== 'snow') pourCell(w, w.ext!.fluid!, inp.what, i);
+        else if (w.ext!.env) pourSnow(w, w.ext!.fluid!, w.ext!.env, i);
+      }
       else {
         brushCell(w, inp, i);
         if (inp.tool === 'erase' && w.ext?.fluid) eraseLiquid(w.ext.fluid, i);
+        if (inp.tool === 'erase' && w.ext?.env) eraseSnow(w.ext.fluid!, w.ext.env, i);
       }
     }
   }

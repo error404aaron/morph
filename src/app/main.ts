@@ -5,6 +5,8 @@ import { REL11 } from '../sim/rel11';
 import { FULL, type Pour } from '../sim/fluid';
 import { MAX_PLANTS, nutrientTotal, plantStats, PS, SPECIES, waterTotal } from '../sim/plants';
 import { PLANT_SCENES } from '../sim/scenes12';
+import { WEATHER_SCENES } from '../sim/scenes13';
+import { airWarmth, DAY, drynessOf, EV, EV_NAMES, FREE_WIND, seasonOf, SEASONS, SKY, sunOf, type EnvKey } from '../sim/env';
 import { M, MATERIAL_NAMES } from '../sim/materials';
 import { step } from '../sim/step';
 import { hashWorld } from '../sim/hash';
@@ -42,7 +44,8 @@ const PREF_NS = typeof location !== 'undefined' && /^\/morph\/(index\.html)?$/.t
   : typeof location !== 'undefined' && /^\/morph\/v9\//.test(location.pathname) ? 'morph.v9p.'
   : typeof location !== 'undefined' && /^\/morph\/v10\//.test(location.pathname) ? 'morph.v10p.' // v10: likewise
   : typeof location !== 'undefined' && /^\/morph\/v11\//.test(location.pathname) ? 'morph.v11p.'
-  : typeof location !== 'undefined' && /^\/morph\/v12\//.test(location.pathname) ? 'morph.v12p.' : 'morph.'; // v12: likewise
+  : typeof location !== 'undefined' && /^\/morph\/v12\//.test(location.pathname) ? 'morph.v12p.' // v12: likewise
+  : typeof location !== 'undefined' && /^\/morph\/v13\//.test(location.pathname) ? 'morph.v13p.' : 'morph.'; // v13: likewise
 // v8.2.15: where the sustained run keeps its progress (one run, overwritten by the next)
 const SUSTAIN_KEY = PREF_NS + 'v8.sustain';
 // v8.2.15-rc.1: the last touch test
@@ -91,12 +94,13 @@ const MAT_SWATCH: Record<number, string> = {
   [M.HEATER]: 'radial-gradient(circle at 50% 50%, #fff3c0 0 10%, #ff9a30 35%, #ff2d55 100%)',
 };
 /** v11 brushes: offered only in a scene that has the liquid layer. */
-const POURS: { id: Pour; name: string; sw: string }[] = ([
+const POURS: { id: Pour | 'snow'; name: string; sw: string }[] = ([
   { id: 'water', name: 'Water', rel: 1, sw: 'radial-gradient(circle at 35% 30%, #d8f1ff 0 12%, #4aa3e8 40%, #174a86 100%)' },
   { id: 'oil', name: 'Oil', rel: 3, sw: 'radial-gradient(circle at 35% 30%, #ffe9b0 0 12%, #dc9a2c 45%, #7a430c 100%)' },
   { id: 'ice', name: 'Ice', rel: 6, sw: 'linear-gradient(135deg, #ffffff 0%, #cfe9f7 45%, #86b4d2 100%)' },
   { id: 'steam', name: 'Steam', rel: 6, sw: 'radial-gradient(circle at 50% 55%, #eef2f7 0 20%, #98a4b5 70%, #5a6473 100%)' },
-] as { id: Pour; name: string; rel: number; sw: string }[]).filter((p) => p.rel <= REL11);
+  { id: 'snow', name: 'Snow', rel: 6, sw: 'radial-gradient(circle at 40% 35%, #ffffff 0 30%, #dfe8f4 60%, #a9bad0 100%)' }, // v13: only where there is weather
+] as { id: Pour | 'snow'; name: string; rel: number; sw: string }[]).filter((p) => p.rel <= REL11);
 /** v12 brushes: the seeds, offered only in a scene with plants. One small picture each. */
 const leafy = (d: string, more = ''): string => `<svg class="sw seed" viewBox="0 0 16 16" aria-hidden="true"><path d="${d}" fill="none" stroke="#5f9a3c" stroke-width="1.5" stroke-linecap="round"/>${more}</svg>`;
 const SEED_ICON = [
@@ -116,6 +120,7 @@ const MAX_REBUILDS = 2;
 const PREF_RENDERER = 'morph.v7.renderer';
 const PREF_QUALITY = 'morph.quality';
 const PREF_DYNAMICS = 'morph.v7.dynamics';
+const PREF_SKY13 = PREF_NS + 'v13.sky'; // '0' hides the painted sky in worlds with weather
 // v8 rendering effects: each can be switched off (all off = the v7 image) and has a strength slider
 const PREF_FX8 = PREF_NS + 'v8.fx';
 // v8.2.4 Surface mesh: Fine = the level's relief mesh (2 vertices per cell at High), Light = 1 vertex per cell.
@@ -240,7 +245,7 @@ class App {
   tool: Tool = 'draw';
   mat: number = M.FEED;
   /** v11: what the Draw tool pours in a water scene, or null when it draws matter. */
-  pour: Pour | null = null;
+  pour: Pour | 'snow' | null = null;
   /** v12: the kind of seed the Draw tool sows in a scene with plants, or null. */
   seed: number | null = null;
   private sown: { x: number; y: number } | null = null;
@@ -327,6 +332,7 @@ class App {
       try {
         const g = new EngineRenderer(canvas, w, gh, this.quality, 'materials');
         g.dynamics = readPref(PREF_DYNAMICS) !== '0';
+        g.sky13 = readPref(PREF_SKY13) !== '0';
         const f8 = readFx8();
         g.fx8 = f8.fx;
         g.s8.set(f8.s);
@@ -476,7 +482,9 @@ class App {
     dock.append(mats, tools, transport);
     root.append(dock);
     root.append(h('<div class="scrim" id="scrim"></div>'));
-    root.append(this.buildExperimentSheet(), this.buildMenuSheet(), this.buildBenchSheet());
+    root.append(h('<button class="sky-btn" id="sky-btn" aria-haspopup="dialog" aria-label="Weather" hidden><span id="sky-line"></span><span class="caret">▼</span></button>'));
+    root.append(this.buildExperimentSheet(), this.buildMenuSheet(), this.buildBenchSheet(), this.buildSkySheet());
+    $('#sky-btn').addEventListener('click', () => { this.openSheet('sky-sheet'); this.syncSky(); });
 
     $('#exp-btn').addEventListener('click', () => this.openSheet('exp-sheet'));
     $('#menu-btn').addEventListener('click', () => {
@@ -491,7 +499,7 @@ class App {
     mats.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest('[data-mat], [data-pour], [data-seed]') as HTMLElement | null;
       if (!b) return;
-      this.pour = (b.dataset.pour as Pour | undefined) ?? null;
+      this.pour = (b.dataset.pour as Pour | 'snow' | undefined) ?? null;
       this.seed = b.dataset.seed !== undefined ? Number(b.dataset.seed) : null;
       if (b.dataset.mat !== undefined) this.mat = Number(b.dataset.mat);
       this.tool = 'draw';
@@ -569,7 +577,81 @@ class App {
       }
       sheet.append(green);
     }
+    sheet.append(h('<h3>Weather</h3>'));
+    const sky = h('<div class="cards" id="sky-cards"></div>');
+    for (const ex of WEATHER_SCENES) {
+      const b = h(`<button class="card" data-exp="${ex.id}"><span class="t">${ex.name}</span><span class="d">${ex.blurb}</span></button>`);
+      b.addEventListener('click', () => {
+        this.pour = ex.id === 'snowfield' ? 'snow' : null;
+        this.seed = ex.id === 'dunes' || ex.id === 'snowfield' ? null : 2;
+        this.tool = 'draw';
+        this.loadExperiment(ex.id, 1);
+        this.closeSheets();
+      });
+      sky.append(b);
+    }
+    sheet.append(sky);
     return sheet;
+  }
+
+  /** v13: what the sky does, the time, and a switch for each part of the weather. Every change is an input, so a replay makes it too. */
+  private buildSkySheet(): HTMLElement {
+    const sheet = h(`<div class="sheet" id="sky-sheet" role="dialog" aria-label="Weather"><div class="grab"></div>
+      <h2>Weather</h2>
+      <p class="muted small" id="sky-now"></p>
+      <h3>Sky</h3>
+      <div class="seg" id="sky-mode"><button data-v="${SKY.AUTO}">By itself</button><button data-v="${SKY.DRY}">Dry</button><button data-v="${SKY.RAIN}">Rain</button><button data-v="${SKY.SNOW}">Snow</button></div>
+      <h3>Wind <span class="muted small" id="sky-wind-v"></span></h3>
+      <div class="seg" id="sky-wind"><button data-v="${FREE_WIND}">By itself</button><button data-v="-220">Storm left</button><button data-v="-110">Left</button><button data-v="0">Calm</button><button data-v="110">Right</button><button data-v="220">Storm right</button></div>
+      <h3>Hour <span class="muted small" id="sky-hour-v"></span></h3>
+      <input class="range" id="sky-hour" type="range" min="0" max="23" step="1" aria-label="Hour of the day" />
+      <h3>Season</h3>
+      <div class="seg" id="sky-season">${SEASONS.map((n, i) => `<button data-v="${i}">${n}</button>`).join('')}</div>
+      <h3>Climate <span class="muted small" id="sky-warm-v"></span></h3>
+      <input class="range" id="sky-warm" type="range" min="-15" max="15" step="1" aria-label="Warmer or colder than usual" />
+      <div class="row-between"><span>Show the sky</span><button class="switch" id="sky-air" role="switch" aria-checked="true" aria-label="Show the sky"></button></div>
+      <h3>Parts</h3>
+      ${EV_NAMES.map(([k, n]) => `<div class="row-between"><span>${n}</span><button class="switch" data-part="${EV[k]}" role="switch" aria-checked="true" aria-label="${n}"></button></div>`).join('')}
+      <p class="muted small">Switching a part off stops it in this world. Everything else goes on.</p>
+    </div>`);
+    const set = (key: EnvKey, value: number): void => {
+      if (!this.sky || this.replay) return;
+      this.engine.queue({ k: 'env', key, value });
+      if (!this.playing) this.engine.flush();
+      this.dirty = true;
+      requestAnimationFrame(() => requestAnimationFrame(() => this.syncSky()));
+    };
+    for (const [id, key] of [['sky-mode', 'mode'], ['sky-wind', 'wind'], ['sky-season', 'season']] as [string, EnvKey][])
+      $(`#${id}`, sheet).addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest('[data-v]') as HTMLElement | null; if (b) set(key, Number(b.dataset.v)); });
+    $('#sky-air', sheet).addEventListener('click', () => { const r = this.renderer.kind === 'engine' ? (this.renderer as EngineRenderer) : null; if (!r) return; r.sky13 = !r.sky13; writePref(PREF_SKY13, r.sky13 ? '1' : '0'); this.syncSky(); });
+    $('#sky-hour', sheet).addEventListener('change', (e) => set('hour', Math.round((Number((e.target as HTMLInputElement).value) * DAY) / 24)));
+    $('#sky-warm', sheet).addEventListener('change', (e) => set('warm', Number((e.target as HTMLInputElement).value) * 5.2));
+    sheet.querySelectorAll<HTMLElement>('[data-part]').forEach((b) => b.addEventListener('click', () => { const v = Number(b.dataset.part), e = this.engine.world.ext?.env; if (e) set('rule', e.rules & v ? -v : v); }));
+    return sheet;
+  }
+
+  private skyText = '';
+  /** v13: the line under the scene's name, and the open sheet. */
+  syncSky(): void {
+    const e = (this.replay ? this.replay.world : this.engine.world).ext?.env, btn = $('#sky-btn');
+    if (btn.hidden === !!e) { btn.hidden = !e; this.onResize(); }
+    if (!e) return;
+    const min = Math.floor(((e.clock % DAY) * 1440) / DAY), hh = `${Math.floor(min / 60)}:${String(Math.floor((min % 60) / 10) * 10).padStart(2, '0')}`;
+    const deg = Math.round((airWarmth(e) - 100) * 0.192), falls = e.n > 12 ? (e.dk[0] ? 'snow' : 'rain') : sunOf(e) === 0 ? 'night' : e.sky > 50 * FULL ? 'cloudy' : 'clear';
+    const text = `${e.rules & EV.year ? SEASONS[seasonOf(e)] + ' · ' : ''}${e.rules & EV.day ? hh + ' · ' : ''}${e.rules & EV.heat ? deg + '° · ' : ''}${falls}`;
+    if (text !== this.skyText) { this.skyText = text; $('#sky-line').textContent = text; }
+    if (!$('#sky-sheet').classList.contains('open')) return;
+    $('#sky-now').textContent = `${text}. Wind ${Math.abs(e.wind) < 20 ? 'calm' : `${Math.round(Math.abs(e.wind) / 10)} m/s to the ${e.wind > 0 ? 'right' : 'left'}`}, air ${100 - Math.round(drynessOf(e) / 2.56)}% humid.`;
+    const press = (id: string, v: number) => document.querySelectorAll<HTMLElement>(`#${id} [data-v]`).forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.v) === v)));
+    press('sky-mode', e.mode); press('sky-wind', e.hold); press('sky-season', seasonOf(e));
+    for (const [id, v] of [['sky-hour', Math.floor(min / 60)], ['sky-warm', Math.round(e.warm / 5.2)]] as [string, number][]) if (document.activeElement?.id !== id) ($(`#${id}`) as HTMLInputElement).value = String(v);
+    $('#sky-hour-v').textContent = hh;
+    $('#sky-warm-v').textContent = e.warm === 0 ? 'as usual' : `${e.warm > 0 ? '+' : ''}${Math.round(e.warm / 5.2)}°`;
+    document.querySelectorAll<HTMLElement>('#sky-sheet [data-part]').forEach((b) => b.setAttribute('aria-checked', String((e.rules & Number(b.dataset.part)) !== 0)));
+    for (const [id, part] of [['sky-season', EV.year], ['sky-wind', EV.wind], ['sky-mode', EV.rain]] as [string, number][]) document.querySelectorAll<HTMLButtonElement>(`#${id} button`).forEach((b) => { b.disabled = !(e.rules & part); });
+    ($('#sky-hour') as HTMLInputElement).disabled = !(e.rules & EV.day);
+    const air = $('#sky-air') as HTMLButtonElement, eng = this.renderer.kind === 'engine' ? (this.renderer as EngineRenderer) : null;
+    air.disabled = !eng; air.setAttribute('aria-checked', String(!!eng && eng.sky13));
   }
 
   private buildBenchSheet(): HTMLElement {
@@ -802,6 +884,11 @@ class App {
     return !!this.engine.world.ext?.fluid;
   }
 
+  /** v13: whether the scene on screen has weather. */
+  private get sky(): boolean {
+    return !!this.engine.world.ext?.env;
+  }
+
   /** v12: whether the scene on screen has plants. */
   private get green(): boolean {
     return !!this.engine.world.ext?.plants;
@@ -814,7 +901,8 @@ class App {
       b.setAttribute('aria-pressed', String(this.tool === 'draw' && !(wet && this.pour) && !seeding && Number(b.dataset.mat) === this.mat)),
     );
     document.querySelectorAll<HTMLElement>('[data-pour]').forEach((b) => {
-      if (b.hidden === wet) { b.hidden = !wet; $('#mats').scrollLeft = 0; }
+      const show = b.dataset.pour === 'snow' ? this.sky : wet;
+      if (b.hidden === show) { b.hidden = !show; $('#mats').scrollLeft = 0; }
       b.setAttribute('aria-pressed', String(this.tool === 'draw' && wet && b.dataset.pour === this.pour));
     });
     document.querySelectorAll<HTMLElement>('[data-seed]').forEach((b) => {
@@ -832,6 +920,8 @@ class App {
     $('#brush-btn').setAttribute('aria-label', `Brush size ${this.brush}`);
     const ex = getExperiment(this.engine.experimentId);
     $('#exp-name').textContent = ex.name;
+    if (this.pour === 'snow' && !this.sky) this.pour = null;
+    this.syncSky();
     document.querySelectorAll<HTMLElement>('[data-exp]').forEach((c) => c.setAttribute('aria-current', String(c.dataset.exp === ex.id)));
   }
 
@@ -1566,6 +1656,7 @@ class App {
     this.dbgFrame?.(dt, t2 - t0, now, t0, n);
     this.fps = this.fps * 0.95 + (1000 / Math.max(dt, 1)) * 0.05;
     if ((this.engine.world.tick & 15) === 0 || !this.playing) {
+      if (this.sky) this.syncSky();
       // v10.10: with v10 parts on, the box shows the quality and the rate and never changes size; the tick is in the menu
       const lean = this.renderer.kind === 'engine' && (this.renderer as EngineRenderer).lean10, gl = this.renderer.kind !== 'classic';
       if (document.body.classList.contains('lean') !== lean) document.body.classList.toggle('lean', lean); // v10.10: bars without live blur (it reread the picture behind them on every frame)

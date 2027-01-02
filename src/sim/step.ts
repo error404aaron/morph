@@ -3,6 +3,7 @@ import { nextU32, nextInt, chance } from './rng';
 import type { World } from './world';
 import { diffuseWet, holdLoose, iceBlocks, stepFluid, tradePlaces } from './fluid';
 import { carrySoil, holdRoots, stepPlants } from './plants';
+import { EV, spreadHeat, stepEnv } from './env';
 
 const DIFFUSE = 0.2;
 const RELAX = 0.0015;
@@ -16,12 +17,19 @@ export function step(w: World): void {
   updateCells(w);
   decayForces(w);
   if (w.ext?.fluid) stepFluid(w, w.ext.fluid); // v11: only worlds with a liquid layer
+  if (w.ext?.env) stepEnv(w, w.ext.fluid!, w.ext.env); // v13: only worlds with weather
   if (w.ext?.plants) stepPlants(w, w.ext.plants); // v12: only worlds with a plant layer
   w.tick++;
 }
 
 function diffuseHeat(w: World): void {
   const { w: W, h: H, temp, tempB, type } = w;
+  if (w.ext?.env && w.ext.env.rules & EV.heat) { // v13
+    spreadHeat(w, w.ext.env);
+    diffuseWet(w, w.ext.fluid!);
+    temp.set(tempB);
+    return;
+  }
   const amb = w.params.ambient;
   for (let y = 0; y < H; y++) {
     const row = y * W;
@@ -106,6 +114,8 @@ function moveCell(w: World, from: number, to: number, mark: number): void {
   if (w.ext) { // v11, v12
     tradePlaces(w, from, to);
     carrySoil(w, from, to);
+    const e = w.ext.env; // v13: snow changes places with what moves into it
+    if (e && e.snow[to] !== 0) { const s = e.snow[from]; e.snow[from] = e.snow[to]; e.snow[to] = s; }
   }
 }
 

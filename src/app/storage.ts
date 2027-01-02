@@ -9,9 +9,9 @@ export interface SaveRecord {
 }
 export type SaveMeta = Omit<SaveRecord, 'bytes'> & { size: number };
 
-// v12 keeps its saves in a list of its own: v12 reads what every older MORPH saved, but its plant scenes would not open there.
-const DB = 'morph-v12';
-const OLD_DBS = ['morph', 'morph-v11'];
+// v13 keeps its saves in a list of its own: it reads what every older MORPH saved, but its weather scenes would not open there.
+const DB = 'morph-v13';
+const OLD_DBS = ['morph', 'morph-v11', 'morph-v12'];
 const STORE = 'saves';
 
 function open(): Promise<IDBDatabase> {
@@ -50,7 +50,7 @@ export async function listSaves(): Promise<SaveMeta[]> {
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
-/** Copies the saves of the older versions into v12's list (never the other way, and nothing there is changed). */
+/** Copies the saves of the older versions into v13's list (never the other way, and nothing there is changed). */
 export async function copyOlderSaves(): Promise<number> {
   let n = 0;
   for (const name of OLD_DBS) n += await copyFrom(name);

@@ -2,14 +2,16 @@ import type { Input } from './inputs';
 import { createWorld, type Params, type World } from './world';
 import { hashWorld } from './hash';
 import { createFluid, FLUID_ARRAYS, FR_KNOWN, type Tap } from './fluid';
-import { createPlants, GROUND_ARRAYS, mapRoots, MAX_NODES, NODE_ARRAYS, PLANT_ARRAYS } from './plants';
+import { createPlants, GROUND_ARRAYS, mapRoots, MAX_NODES, NODE_ARRAYS, PLANT_ARRAYS, PR_KNOWN } from './plants';
 import { copyTip, type Tip } from './topple';
+import { CLIMATE_KEYS, createEnv, DROP_ARRAYS, ENV_NUMBERS, EV_KNOWN, MAX_DROPS, type Climate } from './env';
 
 export const SAVE_FORMAT = 'morph-save';
 /** Newest version this build reads. A world without a liquid layer is still written as version 1, byte for byte, so every
  *  earlier build can open it; version 2 (v11) adds the layer, and earlier builds refuse it by its number. Version 3
- *  (v12) adds plants; water without plants is still written as version 2. */
-export const SAVE_VERSION = 3;
+ *  (v12) adds plants; water without plants is still written as version 2. Version 4 (v13) adds
+ *  weather; plants without weather are still written as version 3. */
+export const SAVE_VERSION = 4;
 
 interface SnapshotV1 {
   w: number;
@@ -45,6 +47,14 @@ interface FluidSnap {
 interface SnapshotV2 extends SnapshotV1 {
   fluid?: FluidSnap;
   plants?: PlantSnap;
+  env?: EnvSnap;
+}
+interface EnvSnap {
+  v: Record<string, number>;
+  climate: Climate;
+  rng: string;
+  snow: string;
+  a: Record<string, string>;
 }
 interface PlantSnap {
   rules: number;
@@ -59,7 +69,7 @@ interface PlantSnap {
 
 export interface SaveFile {
   format: typeof SAVE_FORMAT;
-  version: 1 | 2 | 3;
+  version: 1 | 2 | 3 | 4;
   name: string;
   createdAt: string;
   experimentId: string;
@@ -130,6 +140,8 @@ export function snapshot(w: World): SnapshotV2 {
     for (const k of GROUND_ARRAYS) a[k] = toB64(p[k]);
     s.plants = { rules: p.rules, sun: p.sun, roof: p.roof, n: p.n, air: p.air, given: p.given, rng: toB64(p.rng), a };
   }
+  const e = w.ext?.env;
+  if (e) s.env = { v: Object.fromEntries(ENV_NUMBERS.map((k) => [k, e[k]])), climate: { ...e.climate }, rng: toB64(e.rng), snow: toB64(e.snow), a: Object.fromEntries(DROP_ARRAYS.map((k) => [k, toB64(e[k].subarray(0, e.n))])) };
   return s;
 }
 
@@ -159,6 +171,7 @@ export function restore(s: SnapshotV2): World {
     const q = s.plants;
     if (q) {
       if (!(q.n >= 0 && q.n <= MAX_NODES)) throw new Error('Save is corrupt: bad plant count');
+      if (q.rules & ~PR_KNOWN) throw new Error('This save was made by a newer MORPH; update to open it');
       const p = createPlants(w.n, 0, q.rules);
       p.sun = q.sun; p.roof = q.roof; p.n = q.n; p.air = q.air; p.given = q.given;
       fill(p.rng, q.rng, 'plant rng');
@@ -168,6 +181,19 @@ export function restore(s: SnapshotV2): World {
       for (let i = 0; i < p.n; i++) if (p.par[i] >= i || p.who[i] >= p.st.length) throw new Error('Save is corrupt: bad plant');
       mapRoots(w, p);
       w.ext.plants = p;
+    }
+    const v = s.env;
+    if (v) {
+      if (!(v.v.n >= 0 && v.v.n <= MAX_DROPS) || ENV_NUMBERS.some((k) => !Number.isFinite(v.v[k])) || CLIMATE_KEYS.some((k) => !Number.isFinite(v.climate[k]))) throw new Error('Save is corrupt: bad weather');
+      if (v.v.rules & ~EV_KNOWN) throw new Error('This save was made by a newer MORPH; update to open it');
+      const e = createEnv(w.n, w.w, 0, v.climate);
+      for (const k of ENV_NUMBERS) e[k] = v.v[k];
+      fill(e.rng, v.rng, 'weather rng');
+      fill(e.snow, v.snow, 'snow');
+      for (const k of DROP_ARRAYS) fill(e[k].subarray(0, e.n), v.a[k], k);
+      for (let k = 0; k < e.n; k++) if (e.dx[k] < 0 || e.dy[k] < 0 || e.dx[k] >> 6 >= w.w || e.dy[k] >> 6 >= w.h) throw new Error('Save is corrupt: bad weather');
+      e.anySnow = true;
+      w.ext.env = e;
     }
   }
   return w;
@@ -183,7 +209,7 @@ export function makeSave(
 ): SaveFile {
   return {
     format: SAVE_FORMAT,
-    version: current.ext?.plants || base.ext?.plants ? 3 : current.ext || base.ext ? 2 : 1,
+    version: current.ext?.env || base.ext?.env ? 4 : current.ext?.plants || base.ext?.plants ? 3 : current.ext || base.ext ? 2 : 1,
     name,
     createdAt: new Date().toISOString(),
     experimentId,
@@ -199,7 +225,7 @@ export function parseSave(raw: unknown): LoadedSave {
   if (!raw || typeof raw !== 'object') throw new Error('Not a MORPH save');
   const obj = raw as { format?: string; version?: number };
   if (obj.format !== SAVE_FORMAT) throw new Error('Not a MORPH save');
-  if (obj.version !== 1 && obj.version !== 2 && obj.version !== 3) {
+  if (obj.version !== 1 && obj.version !== 2 && obj.version !== 3 && obj.version !== 4) {
     throw new Error(`Unsupported save version ${String(obj.version)} (this build reads versions 1 to ${SAVE_VERSION})`);
   }
   const s = obj as SaveFile;

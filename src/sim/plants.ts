@@ -13,6 +13,7 @@
 import { M } from './materials';
 import { chance, nextInt, nextU32, seedState } from './rng';
 import type { World } from './world';
+import { drynessOf, envWater, EV, seasonWarmth, slantOf, SNOW, sunOf, type Env } from './env';
 import { DAMP_GROUND, fluidTotal, FULL, LIQUID, PORE, type Fluid } from './fluid';
 
 export const MAX_NODES = 4096;
@@ -35,8 +36,11 @@ export const NF = {
 export const PS = { NONE: 0, SEED: 1, GROWING: 2 } as const;
 
 /** Rules, one switch each, stored with the scene. */
-export const PR = { grow: 1, root: 2, carry: 4, adapt: 8, seed: 16, compete: 32, cycle: 64 } as const;
-export const PR_ALL = 127;
+export const PR = { grow: 1, root: 2, carry: 4, adapt: 8, seed: 16, compete: 32, cycle: 64, niche: 128 } as const;
+/** Every rule v12 had. Saves keep the rules they were made with. */
+export const PR_V12 = 127;
+export const PR_ALL = 255;
+export const PR_KNOWN = 255;
 
 // ---- genome: 16 bytes ----
 export const GENES = 16;
@@ -139,11 +143,19 @@ export interface Plants {
   under: Uint16Array;
   tips: Uint16Array; // growing tips of its shoots, and of its roots
   dips: Uint16Array;
+  /** v13 niches: living parts of each kind in each stretch of 8 columns, and how well each plant's spot suits it (256 = fully). */
+  crowd: Uint16Array;
+  suit: Uint16Array;
+  /** Leaf area on and above a node once its buds have opened. */
+  buds: Int32Array;
 }
 
 export const NODE_ARRAYS = ['x', 'y', 'par', 'who', 'kind', 'dir', 'len', 'form', 'ord', 'idx', 'rnd', 'ill', 'leaf', 'big', 'age', 'gir', 'wat', 'sug', 'nut'] as const;
 export const PLANT_ARRAYS = ['st', 'gene', 'kin', 'gen', 'hard', 'made', 'kids', 'wait', 'old', 'sx', 'sy', 'sw', 'ss', 'sn'] as const;
 export const GROUND_ARRAYS = ['soil', 'lit'] as const;
+
+/** Stretches of 8 columns that crowding is counted in. */
+const CROWD_W = 64;
 
 export function createPlants(cells: number, seed: number, rules = PR_ALL): Plants {
   const N = MAX_NODES, P = MAX_PLANTS;
@@ -162,6 +174,7 @@ export function createPlants(cells: number, seed: number, rules = PR_ALL): Plant
     area: new Int32Array(N), near: new Uint8Array(N), green: new Int32Array(N), aim: new Uint16Array(N),
     rU: new Int32Array(N), rV: new Int32Array(N), rS: new Int32Array(N), rW: new Int32Array(N), rN: new Int32Array(N), cU: new Float64Array(N), cV: new Float64Array(N), cS: new Float64Array(N), cW: new Float64Array(N), cN: new Float64Array(N),
     aS: new Int32Array(N), own: new Int32Array(N), aW: new Int32Array(N), aN: new Int32Array(N), dead: new Uint8Array(N), map: new Int16Array(N), col: new Int16Array(P), share: new Uint8Array(P), needy: new Uint8Array(P), many: new Uint16Array(P), under: new Uint16Array(P), tips: new Uint16Array(P), dips: new Uint16Array(P),
+    crowd: new Uint16Array(CROWD_W * 8), suit: new Uint16Array(P), buds: new Int32Array(N),
   };
 }
 
@@ -202,7 +215,7 @@ export function nutrientTotal(p: Plants): number {
 /** All water in a world, in any layer and state. */
 export function waterTotal(w: World): number {
   const e = w.ext;
-  return (e?.fluid ? fluidTotal(e.fluid) : 0) + (e?.plants ? plantWater(e.plants) : 0);
+  return (e?.fluid ? fluidTotal(e.fluid) : 0) + (e?.plants ? plantWater(e.plants) : 0) + (e?.env ? envWater(e.env) : 0);
 }
 
 // ---------- what the genes mean ----------
@@ -260,12 +273,14 @@ export function stepPlants(w: World, p: Plants): void {
     for (let k = 0; k < MAX_PLANTS; k++) if (p.st[k] === PS.SEED) moveSeed(w, f, p, k);
     if (p.rules & PR.grow) {
       live(w, f, p);
-      carry(p);
+      const e = w.ext!.env;
+      carry(p, e && e.rules & EV.day ? 60 : 0); // v13: something put by for the night
       grow(w, f, p);
     }
     mapRoots(w, p);
   }
   if (p.air > 0 && p.rules & PR.cycle) dew(w, f, p);
+  if (w.ext!.env) w.ext!.env.known = false;
 }
 
 /** Light comes down row by row and is dimmed by what it passes. Worked out on the spot each step, so it is never state. */
@@ -286,7 +301,8 @@ function shine(w: World, f: Fluid, p: Plants): void {
       }
     }
   }
-  const s = p.sun, a = 2 + (s > 0 ? s : 0), c = 2 + (s < 0 ? -s : 0), b = 16 - a - c;
+  const e = w.ext!.env, snow = e && e.anySnow ? e.snow : null;
+  const s = e && e.rules & EV.day ? slantOf(e) : p.sun, a = 2 + (s > 0 ? s : 0), c = 2 + (s < 0 ? -s : 0), b = 16 - a - c;
   const FULL_L = 65280;
   for (let x = 0; x < W; x++) { light[x] = FULL_L; beam[x] = FULL_L; }
   for (let y = 1; y < H; y++) {
@@ -301,6 +317,7 @@ function shine(w: World, f: Fluid, p: Plants): void {
       if (y <= p.roof) { beam[x] = l; continue; } // a lid with lamps in it
       if (t !== M.EMPTY) l = t === M.MESH || t === M.REPLICATOR ? l >> 1 : t === M.CRYSTAL ? l - (l >> 3) : 0;
       else if ((f.liq[i] | f.ice[i]) !== 0) l -= f.liq[i] + f.ice[i] > FULL >> 1 ? l >> 6 : l >> 8;
+      if (snow !== null && snow[i] > SNOW >> 1) l -= l >> 3;
       if (cov[i] !== 0) l = Math.floor((l * 160) / (160 + cov[i]));
       beam[x] = l;
     }
@@ -329,9 +346,17 @@ function live(w: World, f: Fluid, p: Plants): void {
     if (p.form[i] & NF.TIP) (p.kind[i] === NK.ROOT ? p.dips : p.tips)[p.who[i]]++;
     if (p.par[i] < 0) p.col[p.who[i]] = i;
   }
+  const e = w.ext!.env;
+  const niche = (rules & PR.niche) !== 0;
+  // v13: night, dry air, wind and the cold season
+  const sun = e && e.rules & EV.day ? sunOf(e) : 100;
+  const night = sun < 12;
+  const thirstOf = e && e.rules & EV.eco ? 128 + drynessOf(e) + (Math.abs(e.wind) >> 1) : 256;
+  const gale = e && (e.rules & (EV.eco | EV.wind)) === (EV.eco | EV.wind) && Math.abs(e.wind) > 110 ? Math.abs(e.wind) : 0;
+  if (niche) crowdAndSuit(w, f, p);
   for (let k = 0; k < MAX_PLANTS; k++) {
     if (p.st[k] !== PS.GROWING) continue;
-    p.old[k]++;
+    if (!resting(e, p, k) || (p.old[k] & 3) === 0) p.old[k]++; // a plant at rest ages slowly
     // cold that does not kill makes it hardier, warmth undoes that
     if (rules & PR.adapt && (p.old[k] & 7) === 0) {
       const c = p.col[k], j = cellOf(w, p.x[c], p.y[c]);
@@ -350,9 +375,11 @@ function live(w: World, f: Fluid, p: Plants): void {
     const kill = 20 + (warm >> 2) - ((p.hard[k] * 2) / 3 | 0); // colder than this hurts
     if (t < kill) hurt += 3 + ((kill - t) >> 4);
     if (t > 460) hurt += 4 + ((t - 460) >> 4);
-    if (p.old[k] > (lifeOf(gen(p, k, G.WOOD)) * (176 + p.rnd[p.col[k]])) >> 8) hurt += 3; // its time is up: 0.7 to 1.7 of its kind's, so a field does not die in one go
+    if (p.old[k] > (lifeOf(gen(p, k, G.WOOD)) * (176 + p.rnd[p.col[k]]) * (niche ? 384 - gen(p, k, G.PALE) : 256)) / 65536) hurt += 3; // its time is up: 0.7 to 1.7 of its kind's, so a field does not die in one go
     const off = t > like ? t - like : (like - t) * 2;
-    const ease = off < 40 ? 256 : off > 296 ? 0 : 296 - off; // 0 to 256
+    let ease = off < 40 ? 256 : off > 296 ? 0 : 296 - off; // 0 to 256
+    if (niche) ease = (ease * p.suit[k]) >> 8;
+    const rest = resting(e, p, k);
     if (p.kind[i] === NK.ROOT || (gen(p, k, G.FLOAT) > 128 && f.liq[j] > FULL >> 1)) {
       const c = p.col[k];
       drink(w, f, p, i, j, p.wat[c] < FULL + p.many[k] * W0, carryOn && p.nut[c] < 6000);
@@ -362,10 +389,13 @@ function live(w: World, f: Fluid, p: Plants): void {
     if (leaf > 0 && p.kind[i] === NK.STEM) {
       const a = leafDir(p, i), r = leaf << 1;
       const jl = cellOf(w, p.x[i] + ((COS[a] * r) >> 10), p.y[i] + ((SIN[a] * r) >> 10));
-      const l = jl < 0 || (w.type[jl] !== M.EMPTY && w.type[jl] !== M.MESH) ? 0 : p.light[jl] >> 8; // 0 to 255
+      let l = jl < 0 || (w.type[jl] !== M.EMPTY && w.type[jl] !== M.MESH) ? 0 : p.light[jl] >> 8; // 0 to 255
+      if (niche) l = lightUse(gen(p, k, G.PALE), l);
+      if (sun !== 100) l = (l * sun) / 100 | 0;
       const la = leafArea(leaf);
       const thirst = 96 + gen(p, k, G.THIRST); // 96 to 351 of 256
       let need = (la * l * thirst) >> 12;
+      if (thirstOf !== 256) need = (need * thirstOf) >> 8;
       // short of water it shuts its pores: it loses less and makes less
       const have = p.wat[i], keep = W_LEAF * la;
       let open = 256;
@@ -382,12 +412,73 @@ function live(w: World, f: Fluid, p: Plants): void {
         p.sug[i] += (made * ease) >> 8;
       }
       cost += la >> 5;
-      if (p.wat[i] < keep >> 3) hurt += 1;
+      if (p.wat[i] < keep >> 3 && !rest) hurt += 1;
+      if (gale !== 0 && jl >= 0) {
+        // a storm tears leaves off whoever stands tall and thin in it, and a strong one breaks the stem
+        const v = (gale * e!.shel[jl]) >> 8, arm = Math.abs(p.y[i] - p.y[p.col[k]]) >> 6;
+        const pull = v > 110 ? ((v - 100) * (v - 100) * la * (4 + arm)) >> 14 : 0, holds = p.gir[i] * p.gir[i] * 2;
+        if (pull > holds * 3) hurt += 2;
+        if (pull > holds && nextInt(p.rng, 90) === 0) {
+          const have = Math.min(p.nut[i], la * N_LEAF) >> 1;
+          p.nut[i] -= have; p.lit[j] += have;
+          p.leaf[i] = 0; // it grows again from the bud
+        }
+      }
     }
+    // in the dark and in the cold season it lives slowly
+    if (night || rest) cost = ((p.age[i] + i) & 7) === 0 ? 1 : 0;
     const s = p.sug[i] - cost;
     p.sug[i] = s < 0 ? 0 : s;
     if (s < 0) hurt += 1;
     if (hurt > 0) { const v = p.ill[i] + hurt; p.ill[i] = v > 255 ? 255 : v; } else if (p.ill[i] > 0) p.ill[i] -= p.ill[i] > 2 ? 2 : 1;
+  }
+}
+
+/** v13: warm-blooded kinds stop for the cold part of the year; what likes it cool rests later. A function of the clock alone. */
+function resting(e: Env | undefined, p: Plants, k: number): boolean {
+  return e !== undefined && (e.rules & EV.year) !== 0 && seasonWarmth(e) < 112 + (gen(p, k, G.WARM) >> 2);
+}
+/**
+ * v13 niches: how a kind uses light. Dark leaves (shade plants) reach their most in little light, pale ones gain on and on.
+ * Takes and gives 0 to 255.
+ */
+function lightUse(pale: number, l: number): number {
+  const full = 70 + pale; // where it has enough
+  return ((Math.min(l, full) * (150 + ((pale * 3) >> 2))) / full) | 0;
+}
+/** Dampness a kind likes at its roots, of 256: grass in dry ground, lilies under water. */
+const likesWet = (thirst: number): number => Math.max(20, Math.min(256, (thirst - 112) * 4));
+
+/**
+ * v13 niches: how well the spot of each plant suits its kind (damp at its roots), less what it loses to its own kind standing
+ * close by. In a real field that is soil pests and the same roots at the same depth; here it is what keeps one kind
+ * from taking everything.
+ */
+function crowdAndSuit(w: World, f: Fluid, p: Plants): void {
+  const { crowd, suit, n } = p;
+  crowd.fill(0);
+  suit.fill(0);
+  for (let i = 0; i < n; i++) {
+    if (p.leaf[i] === 0) continue;
+    const a = leafArea(p.leaf[i]) >> 3;
+    crowd[p.kin[p.who[i]] * CROWD_W + (p.x[i] >> 9)] += a;
+    suit[p.who[i]] += a;
+  }
+  const g = w.params.gy * w.w + w.params.gx;
+  for (let k = 0; k < MAX_PLANTS; k++) {
+    if (p.st[k] !== PS.GROWING) continue;
+    const c = p.col[k], b = p.x[c] >> 9, row = p.kin[k] * CROWD_W;
+    let wet = 0, seen = 0;
+    for (let d = 2, j = cellOf(w, p.x[c], p.y[c]) + g * 2; d < 10; d += 2, j += g * 2) {
+      if (j < 0 || j >= w.n || (w.type[j] !== M.FEED && w.type[j] !== M.EMPTY)) break;
+      wet += w.type[j] === M.FEED ? Math.min(256, Math.floor((f.liq[j] * 256) / PORE)) : f.liq[j] > FULL >> 1 ? 256 : 0;
+      seen++;
+    }
+    if (seen > 0) wet = (wet / seen) | 0;
+    const off = Math.abs(wet - likesWet(gen(p, k, G.THIRST)));
+    const own = crowd[row + b] * 2 + (b > 0 ? crowd[row + b - 1] : 0) + crowd[row + b + 1];
+    const press = Math.max(0, own - suit[k] * 2); // less its own leaves: a plant alone loses nothing
+    suit[k] = Math.max(48, 256 - Math.max(0, off - 40) - Math.min(140, press >> 2));
   }
 }
 
@@ -424,11 +515,11 @@ function drink(w: World, f: Fluid, p: Plants, i: number, j: number, thirsty: boo
  * Sap. Going up the list backwards every node passes what it does not need to its parent and adds up what it wants; going
  * forwards each node hands out what it has, in proportion to what is wanted above, never more than the branch lets through.
  */
-function carry(p: Plants): void {
-  const { n, par, kind, form, ord, leaf, big, gir, wat, sug, nut, area, near, green, aim, own, rU, rV, rS, rW, rN, cU, cV, cS, cW, cN, aS, aW, aN, who } = p;
+function carry(p: Plants, keep: number): void {
+  const { n, par, kind, form, ord, leaf, big, gir, wat, sug, nut, area, near, green, buds, aim, own, rU, rV, rS, rW, rN, cU, cV, cS, cW, cN, aS, aW, aN, who } = p;
   const N = (p.rules & PR.carry) !== 0;
   cU.fill(0, 0, n); cV.fill(0, 0, n); cS.fill(0, 0, n); cW.fill(0, 0, n); cN.fill(0, 0, n);
-  area.fill(1, 0, n); near.fill(255, 0, n); green.fill(0, 0, n);
+  area.fill(1, 0, n); near.fill(255, 0, n); green.fill(0, 0, n); buds.fill(0, 0, n);
   for (let c = 0; c < n; c++) {
     if (par[c] >= 0) continue;
     const k = who[c];
@@ -446,11 +537,12 @@ function carry(p: Plants): void {
     const g2 = gir[i] * gir[i] + 60;
     const la = leafArea(leaf[i]);
     green[i] += la;
+    buds[i] += big[i] > leaf[i] ? leafArea(big[i]) : la;
     area[i] += la >> 5;
     if (tip || kind[i] === NK.FLOWER) near[i] = 0;
     // what it holds on to
     // upkeep comes first, and root tips when the plant is short of what they bring; then young leaves, then everything else
-    const tU = 12 + (gir[i] >> 2) + (tip && root && p.needy[who[i]] ? 90 : 0);
+    const tU = 12 + keep + (gir[i] >> 2) + (tip && root && p.needy[who[i]] ? 90 : 0);
     let tV = tU, tS = tU, tN = 0;
     if (tip && !(root && young(p, who[i]))) { tS += 120; tN += N_SEG * 2; if (root) tV += 40; else if (ord[i] === 0) tV += 30; } // the leader has a claim of its own
     if (kind[i] === NK.FLOWER) { const m = p.len[i] < 255 ? 0 : seedsOf(p, who[i]); tS += 300 + m * seedFood(p, who[i]); tN += m * SEED_NUT; }
@@ -488,6 +580,7 @@ function carry(p: Plants): void {
       cU[q] += rU[i]; cV[q] += rV[i]; cS[q] += rS[i]; cW[q] += rW[i]; cN[q] += rN[i];
       area[q] += area[i];
       green[q] += green[i];
+      buds[q] += buds[i];
       if (near[i] < 254 && near[i] + 1 < near[q] && !root) near[q] = near[i] + 1;
     }
   }
@@ -670,6 +763,7 @@ function grow(w: World, f: Fluid, p: Plants): void {
   const { rules, rng, dead } = p;
   const n0 = p.n;
   const N = (rules & PR.carry) !== 0;
+  const e = w.ext!.env, seasons = e !== undefined && (e.rules & EV.year) !== 0;
   dead.fill(0, 0, n0);
   let lost = false;
   for (let i = 0; i < n0; i++) {
@@ -679,9 +773,18 @@ function grow(w: World, f: Fluid, p: Plants): void {
     const lit = j < 0 ? 0 : p.light[j];
     const wood = gen(p, k, G.WOOD);
     if (kind === NK.ROOT && j >= 0 && w.type[j] !== M.FEED && f.liq[j] === 0 && p.age[i] > 40) p.ill[i] = Math.min(255, p.ill[i] + 5); // bare in dry air
-    if (kind === NK.STEM && q >= 0 && p.near[i] === 255 && p.green[i] === 0 && p.age[i] > 150 && p.big[i] <= p.leaf[i]) p.ill[i] = Math.min(255, p.ill[i] + 5); // nothing left to carry
+    if (kind === NK.STEM && q >= 0 && p.near[i] === 255 && (seasons ? p.buds[i] : p.green[i]) === 0 && p.age[i] > 150 && p.big[i] <= p.leaf[i]) p.ill[i] = Math.min(255, p.ill[i] + 5); // nothing left to carry
     if (p.ill[i] >= 240) { dead[i] = 1; lost = true; continue; }
-    const well = p.ill[i] < 24;
+    const rest = seasons && resting(e, p, k);
+    const well = p.ill[i] < 24 && !rest;
+    if (rest && kind === NK.STEM && p.leaf[i] > 0 && wood > 90 && nextInt(rng, 100) === 0) {
+      // v13: woody kinds take back what is in a leaf and let it go; the bud stays and opens in spring
+      const have = Math.min(p.nut[i], leafArea(p.leaf[i]) * N_LEAF);
+      p.nut[i] -= have >> 2;
+      if (j >= 0) p.lit[j] += have >> 2; else p.nut[i] += have >> 2;
+      p.leaf[i] = 0;
+      p.age[i] = 0;
+    }
 
     if (kind === NK.STEM && p.leaf[i] > 0) {
       const old = (p.age[i] > LEAF_LIFE + p.rnd[i] * 2 && wood > 60) || (p.gir[i] > 72 && wood > 90); // or the stem has turned to wood
@@ -741,7 +844,7 @@ function grow(w: World, f: Fluid, p: Plants): void {
     }
 
     if (kind === NK.FLOWER) {
-      flower(w, p, i);
+      if (!rest) flower(w, p, i);
       continue;
     }
 
@@ -753,6 +856,7 @@ function grow(w: World, f: Fluid, p: Plants): void {
       p.form[i] &= ~NF.BUD;
       if (d >= 0) { addNode(p, k, i, NK.STEM, d, ord, ord === 0 ? p.idx[i] + 1 : 0, NF.TIP | (p.form[i] & NF.SIDE), L); p.near[i] = 0; }
     }
+    if (rest) continue;
     if (q < 0 && p.old[k] % 20 === 10 && rules & PR.root && p.dips[k] === 0 && p.sug[i] > 60 && rootRoom(p, k) && (p.under[k] < 4 || p.wat[i] < W0 * 2 || (N && p.nut[i] < 400))) {
       // thirsty or hungry, and no root on its way: a new one starts at the collar
       const d = steerRoot(w, f, p, k, i, upOf(w) + 128 + nextInt(rng, 101) - 50, 0, 120);
@@ -793,7 +897,7 @@ function clear(w: World, f: Fluid, p: Plants, gone: boolean): void {
     map[i] = m;
     if (m !== i) {
       for (const k of NODE_ARRAYS) p[k][m] = p[k][i];
-      p.near[m] = p.near[i]; p.green[m] = p.green[i];
+      p.near[m] = p.near[i]; p.green[m] = p.green[i]; p.buds[m] = p.buds[i];
     }
     p.par[m] = q < 0 ? -1 : map[q];
     if (q < 0) p.col[p.who[i]] = m;
@@ -826,6 +930,7 @@ function flower(w: World, p: Plants, i: number): void {
   const food = seedFood(p, k), most = seedsOf(p, k);
   if (p.age[i] < 90 + (p.rnd[i] >> 2) || (p.age[i] < 420 && p.sug[i] < food * most)) return;
   let left = Math.min(most, Math.floor(p.sug[i] / food));
+  if (p.rules & PR.niche) left = Math.min(left, placesLeft(p, p.kin[k]));
   // pollen from the nearest open flower of its kind, if one is near enough
   let mate = -1, far = (52 * U) * (52 * U);
   for (let m = 0; m < p.n; m++) {
@@ -858,8 +963,21 @@ function flower(w: World, p: Plants, i: number): void {
   p.ill[i] = 255; // spent
 }
 
+/** v13: while other kinds live, one kind holds at most this many of the places for plants and seeds, so nobody is shut out. */
+const KIND_MOST = 26;
+function placesLeft(p: Plants, kin: number): number {
+  let mine = 0, other = false;
+  for (let k = 0; k < MAX_PLANTS; k++) {
+    if (p.st[k] === PS.NONE) continue;
+    if (p.kin[k] === kin) mine++; else other = true;
+  }
+  return other ? Math.max(0, KIND_MOST - mine) : MAX_PLANTS;
+}
+
 const SPROUT = 24;
 const SEED_LIFE = 700;
+/** v13 niches: seeds in the ground wait much longer, and sprout when there is light enough for their kind. So a gap is filled by whoever lies there. */
+const SEED_BANK = 9000;
 
 /** A seed falls, glides or floats until it lies on ground, then waits for damp, warmth and room. */
 function moveSeed(w: World, f: Fluid, p: Plants, k: number): void {
@@ -868,7 +986,9 @@ function moveSeed(w: World, f: Fluid, p: Plants, k: number): void {
   let x = p.sx[k], y = p.sy[k];
   const i = cellOf(w, x, y);
   if (i < 0) { rot(w, f, p, k); return; }
-  p.wait[k] = Math.min(65535, p.wait[k] + 1);
+  const e = w.ext!.env;
+  const winter = e !== undefined && (e.rules & EV.year) !== 0 && seasonWarmth(e) < 122 + (gen(p, k, G.WARM) >> 2);
+  if (!winter || (w.tick & 28) === 0) p.wait[k] = Math.min(65535, p.wait[k] + 1); // v13: a seed in cold ground keeps
   const gx = w.params.gx, gy = w.params.gy;
   const free = (j: number): boolean => j >= 0 && w.type[j] === M.EMPTY && f.ice[j] <= FULL >> 1;
   let dx = 0, dy = 0;
@@ -885,12 +1005,13 @@ function moveSeed(w: World, f: Fluid, p: Plants, k: number): void {
     dy = gy * fall; dx = gx * fall;
     const drift = wing >> 2;
     if (drift > 0) { const s = ((p.wait[k] >> 4) * 37 + k * 91) & 255; dx += ((COS[s] * drift) >> 10) + nextInt(p.rng, 7) - 3; }
+    if (e && e.rules & EV.wind && e.wind !== 0) { const b = (e.wind * e.shel[i] * (64 + wing)) >> 18; dx += b > 50 ? 50 : b < -50 ? -50 : b; } // v13
   }
   if (dx !== 0 && free(cellOf(w, x + dx, y))) x += dx;
   if (dy !== 0 && free(cellOf(w, x, y + dy))) y += dy;
   p.sx[k] = x; p.sy[k] = y;
   if (w.type[i] !== M.EMPTY && w.type[i] !== M.FEED) { rot(w, f, p, k); return; }
-  if (p.wait[k] > SEED_LIFE) { rot(w, f, p, k); return; }
+  if (p.wait[k] > (p.rules & PR.niche ? SEED_BANK : SEED_LIFE)) { rot(w, f, p, k); return; }
   const j = cellOf(w, x, y), b = cellOf(w, x + gx * U, y + gy * U);
   const lies = b >= 0 && (w.type[b] === M.FEED || w.type[j] === M.FEED);
   const drowned = f.liq[j] > FULL >> 1, soaked = drowned || (w.type[j] === M.FEED && f.liq[j] >= PORE);
@@ -899,10 +1020,17 @@ function moveSeed(w: World, f: Fluid, p: Plants, k: number): void {
   let damp = false;
   for (let d = 0, c = b; d < 7 && c >= 0 && c < w.n && w.type[c] === M.FEED; d++, c += gy * W + gx) if (f.liq[c] > PORE >> 3) { damp = true; break; }
   const t = (w.temp[j] * 1000) | 0, warm = gen(p, k, G.WARM);
-  if (!damp || t < 60 + (warm >> 2) || t > 420) { p.old[k] = 0; return; }
+  if (!damp || winter || t < 60 + (warm >> 2) || t > 420) { p.old[k] = 0; return; }
   if (++p.old[k] < SPROUT) return;
   let close = 0;
   for (let m = 0; m < p.n; m++) if (p.par[m] < 0 && Math.abs(p.x[m] - x) < 2 * U && Math.abs(p.y[m] - y) < 3 * U) close++;
+  if (p.rules & PR.niche && close === 0) {
+    // among many of its own kind a seedling has poor chances
+    let kin = 0;
+    for (let m = 0; m < p.n; m++) if (p.par[m] < 0 && p.kin[p.who[m]] === p.kin[k] && Math.abs(p.x[m] - x) < 9 * U) kin++;
+    const a = w.type[j] === M.EMPTY ? j : j - gy * W - gx;
+    if (kin > 2 || (a >= 0 && a < w.n && p.light[a] >> 8 < 50 + ((gen(p, k, G.PALE) * 3) >> 2))) { p.old[k] = 0; return; }
+  }
   if (close > 0 || p.n > MAX_NODES - 64) { p.old[k] = 0; return; }
   sprout(p, k, upOf(w));
 }
@@ -1080,6 +1208,7 @@ export function cutPlants(w: World, p: Plants, cx: number, cy: number, r: number
     }
   }
   mapRoots(w, p);
+  if (w.ext!.env) w.ext!.env.known = false;
 }
 
 /** Puts nutrients into every grain of a stretch of ground. */

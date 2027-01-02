@@ -10,15 +10,15 @@ import { createPlants, feedSoil, sow, type Plants } from './plants';
 import { plantRulesOf, REL12 } from './rel12';
 import { pour, rect, wet, world, type Experiment } from './experiments';
 
-const KIND = { GRASS: 0, FERN: 1, FLOWER: 2, TREE: 3, VINE: 4, LILY: 5 } as const;
+export const KIND = { GRASS: 0, FERN: 1, FLOWER: 2, TREE: 3, VINE: 4, LILY: 5 } as const;
 
-function green(w: World, seed: number): Plants {
+export function green(w: World, seed: number): Plants {
   const p = createPlants(w.n, seed, plantRulesOf(REL12));
   w.ext!.plants = p;
   return p;
 }
 /** Ground from `top(x)` down to `bottom`: full of water from row `table` down, damp above it, with nutrients in every grain. */
-function soil(w: World, f: Fluid, p: Plants, top: (x: number) => number, bottom: number, table: number, rich: number, x0 = 1, x1 = w.w - 2, damp = DAMP_GROUND): void {
+export function soil(w: World, f: Fluid, p: Plants, top: (x: number) => number, bottom: number, table: number, rich: number, x0 = 1, x1 = w.w - 2, damp = DAMP_GROUND): void {
   for (let x = x0; x <= x1; x++) for (let y = Math.round(top(x)); y <= bottom; y++) {
     const i = y * w.w + x;
     if (w.type[i] !== M.EMPTY || f.liq[i] > 0) continue;
@@ -31,19 +31,19 @@ function soil(w: World, f: Fluid, p: Plants, top: (x: number) => number, bottom:
   feedSoil(w, p, x0, 1, x1, bottom, rich);
 }
 /** A seed on the ground under column x. */
-function plant(w: World, p: Plants, kin: number, x: number): void {
+export function plant(w: World, p: Plants, kin: number, x: number): void {
   let y = p.roof + 2;
   while (y < w.h - 2 && w.type[(y + 1) * w.w + x] === M.EMPTY) y++;
   sow(w, p, kin, x, y);
 }
-function stone(w: World, cx: number, cy: number, rx: number, ry: number): void {
+export function stone(w: World, cx: number, cy: number, rx: number, ry: number): void {
   for (let y = cy - ry; y <= cy + ry; y++) for (let x = cx - rx; x <= cx + rx; x++) {
     const a = (x - cx) / (rx + 0.5), b = (y - cy) / (ry + 0.5);
     if (a * a + b * b <= 1) placeCell(w, y * w.w + x, M.WALL);
   }
 }
 /** A soft hump between 0 and 1, from whole-number steps, so every device builds the same ground. */
-const hump = (x: number, c: number, r: number): number => { const t = Math.max(0, 1 - Math.abs(x - c) / r); return t * t * (3 - 2 * t); };
+export const hump = (x: number, c: number, r: number): number => { const t = Math.max(0, 1 - Math.abs(x - c) / r); return t * t * (3 - 2 * t); };
 
 const ALL: Experiment[] = [
   {

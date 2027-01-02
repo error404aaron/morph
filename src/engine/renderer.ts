@@ -33,6 +33,7 @@ import { light10FS } from './shaders/light10';
 import { air10FS } from './shaders/air10';
 import { WaterLayer } from './water11';
 import { PlantLayer } from './plants12';
+import { hourTint, WeatherLayer } from './weather13';
 import { TONEMAP } from './shaders/common';
 
 export interface EngineLevel {
@@ -446,6 +447,11 @@ export class EngineRenderer implements WorldRenderer {
   water11: WaterLayer | null = null;
   /** v12: the plants; made the first time a world has a plant layer */
   plants12: PlantLayer | null = null;
+  /** v13 weather, made when a world with it is first drawn. */
+  weather13: WeatherLayer | null = null;
+  /** v13: whether a world with weather shows its sky on the plate. */
+  sky13 = true;
+  private sun13: [number, number, number] = [0, 0, 1];
   /** v12: grains are drawn as dark earth where plants grow; brass everywhere else, as ever */
   private soil12 = false;
   private earth12(on: boolean): void {
@@ -620,6 +626,7 @@ export class EngineRenderer implements WorldRenderer {
     this.progSets.clear(); // programs of a lost context are gone
     this.water11 = null; // v11: likewise, made again when needed
     this.plants12 = null; // v12: likewise
+    this.weather13 = null; // v13: likewise
     const fl = gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float');
     this.hdr = !!fl;
     this.direct = !this.hdr;
@@ -1386,7 +1393,12 @@ export class EngineRenderer implements WorldRenderer {
     const wet = !!w.ext?.fluid && this.water11!.prepare(w);
     if (w.ext?.plants && !this.plants12) this.plants12 = new PlantLayer(gl, this.gw, this.gh, TONEMAP);
     const shade12 = !this.skip.has('plantshadow');
-    const grown = !!w.ext?.plants && !this.skip.has('plants') && this.plants12!.prepare(w, this.style.light.dir, { shadow: shade12 });
+    // v13: the sun moves over the plants; matter keeps its studio light, whose shadows are cached
+    const sky13 = w.ext?.env;
+    const light12 = sky13 ? this.sunlight13(hourTint(sky13).slant) : this.style.light.dir;
+    const grown = !!w.ext?.plants && !this.skip.has('plants') && this.plants12!.prepare(w, light12, { shadow: shade12 });
+    if (sky13 && !this.weather13) this.weather13 = new WeatherLayer(gl, this.gw, this.gh, TONEMAP);
+    const windy13 = !!sky13 && !this.skip.has('weather13') && this.weather13!.prepare(w);
     const nShard = this.shards.pack(false);
     const nSpark = this.sparks.pack(true);
     this.uploadMs = performance.now() - t0;
@@ -1695,7 +1707,8 @@ export class EngineRenderer implements WorldRenderer {
     }
     if (!v7) tp = this.mark('micro', tp);
     else tp = this.mark('shell', tp);
-    if (grown && shade12) draws += this.plants12!.drawGround({ viewProj: v.viewProj, lightDir: this.style.light.dir, quad: this.quad });
+    if (windy13 && this.sky13 && !this.skip.has('air13')) { draws += this.weather13!.drawAir(sky13!, { viewProj: v.viewProj, direct: this.direct, quad: this.quad }); tp = this.mark('air', tp); }
+    if (grown && shade12) draws += this.plants12!.drawGround({ viewProj: v.viewProj, lightDir: light12, quad: this.quad });
     // v11 water, ice and steam: one translucent sheet over the finished scene (see water11.ts)
     if (wet && !this.skip.has('water')) {
       draws += this.water11!.draw({ viewProj: v.viewProj, eye: v.eye, lightDir: this.style.light.dir, lightCol: this.style.light.color, time: this.time, direct: this.direct, env: this.fx8 & FX8.env ? this.env8Tex : null, quad: this.quad });
@@ -1703,9 +1716,10 @@ export class EngineRenderer implements WorldRenderer {
     }
     // v12 plants: in front of the water, tinted by it where they stand in it (see plants12.ts)
     if (grown) {
-      draws += this.plants12!.draw({ viewProj: v.viewProj, eye: v.eye, lightDir: this.style.light.dir, lightCol: this.style.light.color, time: this.time, height: sh, wind: this.fx9 & (FX9.rain | FX9.snow) ? this.s9[3] : 0, direct: this.direct, env: this.fx8 & FX8.env ? this.env8Tex : null, water: wet ? this.water11!.state : null, shadow: shade12, leaves: !this.skip.has('leaves') });
+      draws += this.plants12!.draw({ viewProj: v.viewProj, eye: v.eye, lightDir: light12, lightCol: this.style.light.color, time: this.time, height: sh, wind: sky13 && sky13.rules & 1 ? sky13.wind / 200 : this.fx9 & (FX9.rain | FX9.snow) ? this.s9[3] : 0, direct: this.direct, env: this.fx8 & FX8.env ? this.env8Tex : null, water: wet ? this.water11!.state : null, shadow: shade12, leaves: !this.skip.has('leaves') });
       tp = this.mark('plants', tp);
     }
+    if (windy13) draws += this.weather13!.drawSnow({ viewProj: v.viewProj, eye: v.eye, lightDir: this.style.light.dir, lightCol: this.style.light.color, direct: this.direct, quad: this.quad });
     // particles
     if (nShard + nSpark > 0 && !this.skip.has('particles')) {
       gl.bindVertexArray(this.partVao);
@@ -1769,6 +1783,11 @@ export class EngineRenderer implements WorldRenderer {
         draws++; tris += n * 2;
       }
     } else this.wx9Count = 0;
+    if (windy13) {
+      draws += this.weather13!.drawDrops({ viewProj: v.viewProj, eye: v.eye, lightCol: this.style.light.color, height: sh, direct: this.direct });
+      if (!this.skip.has('hour')) draws += this.weather13!.drawTint(sky13!, this.quad);
+      tp = this.mark('weather', tp);
+    }
     gl.disable(gl.DEPTH_TEST);
     tp = this.mark('particles', tp);
 
@@ -2246,6 +2265,14 @@ export class EngineRenderer implements WorldRenderer {
       lost: this.lost,
       qualityChanges: this.quality.changes.slice(-5),
     };
+  }
+
+  /** Direction to the sun for the plants: the studio light, leaned over to the side the sun stands on. */
+  private sunlight13(slant: number): [number, number, number] {
+    const L = this.style.light.dir, k = Math.round(slant * 32) / 32, x = -k * 0.72 + L[0] * (1 - Math.abs(k)), y = L[1] * (1 - 0.3 * Math.abs(k)), z = L[2];
+    const n = 1 / Math.hypot(x, y, z), s = this.sun13;
+    if (Math.abs(s[0] - x * n) > 1e-4 || Math.abs(s[1] - y * n) > 1e-4) { this.sun13 = [x * n, y * n, z * n]; this.plants12?.touch(); }
+    return this.sun13;
   }
 
   dispose(): void {
