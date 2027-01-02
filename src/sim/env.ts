@@ -90,7 +90,7 @@ export function createEnv(cells: number, width: number, seed: number, climate: C
     wind: climate.windy >> 1, gust: climate.windy, hum: 0, sky: 0, falls: 0, n: 0,
     dx: new Int16Array(MAX_DROPS), dy: new Int16Array(MAX_DROPS), dm: new Int32Array(MAX_DROPS), dk: new Uint8Array(MAX_DROPS),
     snow: new Int32Array(cells), rng: seedState((seed ^ 0x71c4e5b9) >>> 0),
-    top: new Int16Array(width), shel: new Uint16Array(cells), anySnow: false, over: new Uint16Array(width), down: new Float64Array(width), known: false,
+    top: new Int16Array(width), shel: new Uint16Array(cells), anySnow: true, over: new Uint16Array(width), down: new Float64Array(width), known: false,
   };
 }
 export function copyEnv(dst: Env, src: Env): void {
@@ -119,7 +119,11 @@ export function envWater(e: Env): number {
 export const yearAngle = (e: Env): number => Math.floor(((e.clock % YEAR) * 256) / YEAR);
 const dayAngle = (e: Env): number => Math.floor(((e.clock % DAY) * 256) / DAY);
 /** 0 clear to 256 overcast. */
-export const cloudOf = (e: Env): number => (e.rules & EV.rain ? Math.max(Math.min(256, Math.floor(e.sky / (FULL >> 2))), e.mode >= SKY.RAIN ? 200 : 0) : 0);
+/** The wind that is felt: none while the part is off. */
+export const windOf = (e: Env): number => (e.rules & EV.wind ? e.wind : 0);
+/** Winter sends plants and seeds to rest only where there are seasons and the air has a temperature. */
+export const winters = (e: Env | undefined): e is Env => e !== undefined && (e.rules & (EV.year | EV.heat)) === (EV.year | EV.heat);
+export const cloudOf = (e: Env): number => (e.rules & (EV.rain | EV.snow) ? Math.max(Math.min(256, Math.floor(e.sky / (FULL >> 2))), e.mode >= SKY.RAIN ? 200 : 0) : 0);
 /** Strength of the sun on the ground, 0 at night, about 230 at noon in spring under a clear sky. */
 export function sunOf(e: Env): number {
   const decl = e.rules & EV.year ? (SIN[yearAngle(e)] * 5) >> 4 : 0;
@@ -155,7 +159,7 @@ export function stepEnv(w: World, f: Fluid, e: Env): void {
     if (R & EV.heat) w.params.ambient = Math.fround(airWarmth(e) / 1000);
     surface(w, f, e);
     if (R & EV.wind) blow(w, f, e);
-    if (R & EV.rain) { dry(w, f, e); gather(w, f, e); }
+    if (R & (EV.rain | EV.snow)) { dry(w, f, e); gather(w, f, e); }
     if (R & EV.heat) shineOn(w, f, e);
     if (R & EV.soil) wash(w, f, e);
   } else if (phase === 1) settleSnow(w, f, e);
@@ -252,14 +256,14 @@ function dry(w: World, f: Fluid, e: Env): void {
   const W = w.w;
   const p = w.ext!.plants;
   if (p && p.air > 0) { e.hum += p.air; p.air = 0; } // what the leaves gave off
-  const a = e.wind < 0 ? -e.wind : e.wind;
+  const a = Math.abs(windOf(e)); // `shel` is only kept up while the wind is on
   const heat = (f.rules & FR.heat) !== 0;
   for (let x = 1 + ((w.tick >> 2) & 1); x < W - 1; x += 2) {
     const i = top[x] * W + x;
     const lack = satOf(Math.floor(temp[i] * 1000)) - e.hum;
     if (lack <= 0) continue;
     const v = top[x] > 1 ? (a * shel[i - W]) >> 8 : 0;
-    const most = Math.floor(((lack >> 11) * (64 + v)) / 256);
+    const most = Math.floor((Math.floor(lack / 2048) * (64 + v)) / 256);
     if (snow[i] > 0 && type[i] === M.EMPTY) { const d = Math.min(snow[i], most >> 3); snow[i] -= d; e.hum += d; continue; }
     const m = f.liq[i];
     if (m === 0 || f.kind[i] !== LIQUID.WATER || (type[i] !== M.EMPTY && type[i] !== M.FEED)) continue;
@@ -278,8 +282,8 @@ function gather(w: World, f: Fluid, e: Env): void {
   const holds = satOf(air);
   const over = e.hum - holds;
   if (over > 0) {
-    const dew = over >> 4;
-    const up = over >> 3;
+    const dew = Math.floor(over / 16);
+    const up = Math.floor(over / 8);
     e.hum -= up; e.sky += up;
     if (e.rules & EV.heat && sunOf(e) === 0) for (let q = 0; q < 4 && dew > 1024; q++) {
       const x = 1 + nextInt(rng, W - 2), y = top[x], i = y * W + x, d = dew >> 2;
@@ -289,13 +293,13 @@ function gather(w: World, f: Fluid, e: Env): void {
       e.hum -= d;
     }
   }
-  const rise = e.hum >> 9; // warm air carries damp up
+  const rise = Math.floor(e.hum / 512); // warm air carries damp up
   e.hum -= rise; e.sky += rise;
   const start = Math.floor((e.climate.cloud * FULL) / (air < 112 ? 3 : 1)); // cold air holds little, so a little cloud is enough for snow
+  const cold = e.mode === SKY.SNOW || (e.mode !== SKY.RAIN && air < 112);
+  if (!(e.rules & (cold ? EV.snow : EV.rain))) { e.falls = 0; return; } // the part that would fall is off: it stays cloud
   if (e.mode === SKY.AUTO) { if (e.falls === 0) { if (e.sky > start) e.falls = 1; } else if (e.sky < start >> 3) e.falls = 0; } else e.falls = e.mode >= SKY.RAIN ? 1 : 0;
   if (e.falls === 0) return;
-  const cold = e.mode === SKY.SNOW || (e.mode !== SKY.RAIN && air < 112);
-  if (cold && !(e.rules & EV.snow) && e.mode !== SKY.SNOW) { /* too cold for rain and snow is off: it stays cloud */ return; }
   const size = cold ? FLAKE_M : RAIN_M;
   let many = e.mode >= SKY.RAIN ? (cold ? 10 : 5) : cold ? 5 + Math.floor((e.sky * 4) / start) : 2 + Math.min(18, Math.floor(e.sky / (FULL * 6)));
   while (many-- > 0 && e.n < MAX_DROPS) {
@@ -314,7 +318,7 @@ function gather(w: World, f: Fluid, e: Env): void {
 function moveDrops(w: World, f: Fluid, e: Env): void {
   const { dx, dy, dm, dk } = e;
   const W = w.w, H = w.h, wide = (W - 2) * U;
-  const wind = e.rules & EV.wind ? e.wind : 0;
+  const wind = windOf(e);
   for (let k = 0; k < e.n; k++) {
     const snow = dk[k] !== 0;
     const vy = snow ? 24 + (k & 7) : 88;

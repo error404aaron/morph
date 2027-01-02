@@ -1398,7 +1398,7 @@ export class EngineRenderer implements WorldRenderer {
     const light12 = sky13 ? this.sunlight13(hourTint(sky13).slant) : this.style.light.dir;
     const grown = !!w.ext?.plants && !this.skip.has('plants') && this.plants12!.prepare(w, light12, { shadow: shade12 });
     if (sky13 && !this.weather13) this.weather13 = new WeatherLayer(gl, this.gw, this.gh, TONEMAP);
-    const windy13 = !!sky13 && !this.skip.has('weather13') && this.weather13!.prepare(w);
+    const windy13 = !!sky13 && !this.heatView && !this.skip.has('weather13') && this.weather13!.prepare(w);
     const nShard = this.shards.pack(false);
     const nSpark = this.sparks.pack(true);
     this.uploadMs = performance.now() - t0;

@@ -3,11 +3,12 @@ import { build } from 'esbuild';
 import { readdirSync } from 'node:fs';
 import { basename, join } from 'node:path';
 
-const root = new URL('.', import.meta.url).pathname, sim = join(root, 'src/sim/'), out = join(root, 'node_modules/.cache/morph-sim/');
+const root = new URL('.', import.meta.url).pathname, sim = join(root, 'src/sim/'), out = join(root, 'node_modules/.cache/morph-sim/', process.env.MORPH_SIM_CACHE ?? 'one') + '/';
 
 /**
  * Tests run the simulation as the app does: bundled, not module by module. The test runner wraps every module in
  * a function, which made a tick 1.7 times as slow (3.9 ms against 2.2). Same source, same names.
+ * Two runs at once must not share the bundle: give each its own MORPH_SIM_CACHE, and never link one node_modules into two checkouts.
  */
 function bundledSim(): Plugin {
   let ready: Promise<unknown> | null = null;

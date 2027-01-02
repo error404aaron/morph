@@ -641,15 +641,15 @@ class App {
     const text = `${e.rules & EV.year ? SEASONS[seasonOf(e)] + ' · ' : ''}${e.rules & EV.day ? hh + ' · ' : ''}${e.rules & EV.heat ? deg + '° · ' : ''}${falls}`;
     if (text !== this.skyText) { this.skyText = text; $('#sky-line').textContent = text; }
     if (!$('#sky-sheet').classList.contains('open')) return;
-    $('#sky-now').textContent = `${text}. Wind ${Math.abs(e.wind) < 20 ? 'calm' : `${Math.round(Math.abs(e.wind) / 10)} m/s to the ${e.wind > 0 ? 'right' : 'left'}`}, air ${100 - Math.round(drynessOf(e) / 2.56)}% humid.`;
+    $('#sky-now').textContent = `${text}. Wind ${!(e.rules & EV.wind) || Math.abs(e.wind) < 20 ? 'calm' : `${Math.round(Math.abs(e.wind) / 10)} m/s to the ${e.wind > 0 ? 'right' : 'left'}`}, air ${100 - Math.round(drynessOf(e) / 2.56)}% humid.`;
     const press = (id: string, v: number) => document.querySelectorAll<HTMLElement>(`#${id} [data-v]`).forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.v) === v)));
     press('sky-mode', e.mode); press('sky-wind', e.hold); press('sky-season', seasonOf(e));
     for (const [id, v] of [['sky-hour', Math.floor(min / 60)], ['sky-warm', Math.round(e.warm / 5.2)]] as [string, number][]) if (document.activeElement?.id !== id) ($(`#${id}`) as HTMLInputElement).value = String(v);
     $('#sky-hour-v').textContent = hh;
     $('#sky-warm-v').textContent = e.warm === 0 ? 'as usual' : `${e.warm > 0 ? '+' : ''}${Math.round(e.warm / 5.2)}°`;
     document.querySelectorAll<HTMLElement>('#sky-sheet [data-part]').forEach((b) => b.setAttribute('aria-checked', String((e.rules & Number(b.dataset.part)) !== 0)));
-    for (const [id, part] of [['sky-season', EV.year], ['sky-wind', EV.wind], ['sky-mode', EV.rain]] as [string, number][]) document.querySelectorAll<HTMLButtonElement>(`#${id} button`).forEach((b) => { b.disabled = !(e.rules & part); });
-    ($('#sky-hour') as HTMLInputElement).disabled = !(e.rules & EV.day);
+    for (const [id, part] of [['sky-season', EV.year], ['sky-wind', EV.wind], ['sky-mode', EV.rain | EV.snow]] as [string, number][]) document.querySelectorAll<HTMLButtonElement>(`#${id} button`).forEach((b) => { b.disabled = !(e.rules & part); });
+    ($('#sky-hour') as HTMLInputElement).disabled = !(e.rules & EV.day); ($('#sky-warm') as HTMLInputElement).disabled = !(e.rules & EV.heat);
     const air = $('#sky-air') as HTMLButtonElement, eng = this.renderer.kind === 'engine' ? (this.renderer as EngineRenderer) : null;
     air.disabled = !eng; air.setAttribute('aria-checked', String(!!eng && eng.sky13));
   }
