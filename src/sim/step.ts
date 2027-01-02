@@ -26,6 +26,17 @@ export function step(w: World): void {
   w.tick++;
 }
 
+/** v15: the same step in its parts, in the same order, for measuring what each costs. `step` stays as it is: a test holds the two together. */
+export const PARTS: [string, (w: World) => void][] = [
+  ['heat', diffuseHeat], ['matter', (w) => { updateCells(w); decayForces(w); }], ['fluid', (w) => { if (w.ext?.fluid) stepFluid(w, w.ext.fluid); }],
+  ['env', (w) => { if (w.ext?.env) stepEnv(w, w.ext.fluid!, w.ext.env); }], ['strikes', (w) => { if (w.ext?.strikes) stepStrikes(w, w.ext.fluid!, w.ext.strikes); }],
+  ['life', (w) => { if (w.ext?.life) stepLife(w, w.ext.life); }], ['plants', (w) => { if (w.ext?.plants) stepPlants(w, w.ext.plants); }],
+];
+export function stepParts(w: World, now: () => number, ms: Record<string, number>): void {
+  for (const [k, f] of PARTS) { const t = now(); f(w); ms[k] = (ms[k] ?? 0) + now() - t; }
+  w.tick++;
+}
+
 function diffuseHeat(w: World): void {
   const { w: W, h: H, temp, tempB, type } = w;
   if (w.ext?.env && w.ext.env.rules & EV.heat) { // v13

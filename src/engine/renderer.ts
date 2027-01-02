@@ -37,6 +37,7 @@ import { hourTint, WeatherLayer } from './weather13';
 import { OpenSky } from './open14';
 import { Storm } from './storm14';
 import { LifeLayer } from './life14';
+import { GpuCount } from '../app/memory';
 import { StrikeLayer } from './strike14';
 import { TONEMAP } from './shaders/common';
 
@@ -103,6 +104,8 @@ function hash01(i: number): number {
   x ^= x >>> 15; x = Math.imul(x, 2246822519) >>> 0; x ^= x >>> 13;
   return (x >>> 8) / 16777216;
 }
+
+const TRIM_MS = 20_000;
 
 export class EngineRenderer implements WorldRenderer {
   readonly kind = 'engine' as const;
@@ -466,6 +469,20 @@ export class EngineRenderer implements WorldRenderer {
   /** v14 structure and threads, made when a world with them is first drawn; and whether the load is shown in colour. */
   life14: LifeLayer | null = null;
   strike14: StrikeLayer | null = null;
+  /** v15: textures and render buffers, counted as they are made. */
+  gpu: GpuCount | null = null;
+  private idle15: Record<string, number> = {};
+  /** v15: what the scene on screen has had no use for during twenty seconds is given back. It is made again when a scene needs it. */
+  private trim(w: World, now: number): void {
+    const e = w.ext, drop = (k: string, used: boolean, gone: () => void): void => { if (used) { delete this.idle15[k]; return; } const t = (this.idle15[k] ??= now); if (now - t > TRIM_MS) { gone(); delete this.idle15[k]; } };
+    if (this.water11) drop('water', !!e?.fluid, () => { this.water11!.dispose(); this.water11 = null; });
+    if (this.plants12) drop('plants', !!e?.plants, () => { this.plants12!.dispose(); this.plants12 = null; });
+    if (this.weather13) drop('weather', !!e?.env || !!e?.life, () => { this.weather13!.dispose(); this.weather13 = null; });
+    if (this.openSky) drop('open', !!e?.env, () => { this.openSky!.dispose(); this.openSky = null; });
+    if (this.storm) drop('storm', !!e?.env && this.storm14 > 0, () => { this.storm!.dispose(); this.storm = null; });
+    if (this.life14) drop('life', !!e?.life, () => { this.life14!.dispose(); this.life14 = null; });
+    if (this.strike14) drop('strike', !!e?.strikes, () => { this.strike14!.dispose(); this.strike14 = null; });
+  }
   private lastBolt = 0;
   load14 = false;
   /** v13: whether a world with weather shows its sky on the plate. */
@@ -617,6 +634,7 @@ export class EngineRenderer implements WorldRenderer {
     this.sparks = new Pool(2000);
     const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: true, stencil: false, premultipliedAlpha: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
     if (!gl) throw new Error('WebGL 2 unavailable');
+    this.gpu = new GpuCount(gl);
     this.initGL(gl);
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; this.onLost?.(); });
     canvas.addEventListener('webglcontextrestored', () => {
@@ -1412,6 +1430,7 @@ export class EngineRenderer implements WorldRenderer {
     this.instCount = nInst;
     this.shards.step(sec, w.params.gx, w.params.gy, 14, 1.2);
     this.sparks.step(sec, w.params.gx, w.params.gy, 2, 1.8);
+    this.trim(w, _now);
     if (w.ext?.fluid && !this.water11) this.water11 = new WaterLayer(gl, this.gw, this.gh, TONEMAP);
     const wet = !!w.ext?.fluid && this.water11!.prepare(w);
     if (w.ext?.plants && !this.plants12) this.plants12 = new PlantLayer(gl, this.gw, this.gh, TONEMAP);

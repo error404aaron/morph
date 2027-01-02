@@ -4,6 +4,9 @@ import { cloneWorld, copyInto, type World } from './world';
 import { getExperiment } from './experiments';
 import { hashWorld } from './hash';
 
+/** Entries after which a long record takes a new start: about eight minutes of a finger that never lifts. */
+export const LOG_HALF = 30_000;
+
 /**
  * Recording simulation: owns the live world, a recording base snapshot and the
  * tick-stamped input log since that base, so the run can be replayed exactly.
@@ -15,6 +18,8 @@ export class Engine {
   experimentId: string;
   seed: number;
   private pending: Input[] = [];
+  /** v15: a second start, taken when the record had grown long, and where the record stood then. */
+  private mark: { world: World; at: number } | null = null;
 
   constructor(experimentId: string, seed: number) {
     this.experimentId = experimentId;
@@ -31,6 +36,7 @@ export class Engine {
     e.base = base;
     e.log = log.slice();
     e.pending = [];
+    e.mark = null;
     return e;
   }
 
@@ -41,6 +47,7 @@ export class Engine {
     this.base = cloneWorld(this.world);
     this.log = [];
     this.pending = [];
+    this.mark = null;
   }
 
   /** Queue an input; it applies before the next tick (or immediately via flush). */
@@ -57,6 +64,16 @@ export class Engine {
       this.log.push(p);
     }
     this.pending.length = 0;
+    if (this.log.length - (this.mark?.at ?? 0) >= LOG_HALF) this.forget();
+  }
+
+  /**
+   * v15: the record of a long session does not grow without end. Every so many entries the world of that moment is kept; when as many have
+   * come after it, it becomes the start and what lay before is dropped. So the record holds between one and two halves, and always replays.
+   */
+  private forget(): void {
+    if (this.mark) { this.base = this.mark.world; this.log = this.log.slice(this.mark.at); }
+    this.mark = { world: cloneWorld(this.world), at: this.log.length };
   }
 
   tick(): void {

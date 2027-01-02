@@ -81,6 +81,8 @@ export class Camera {
   }
 
   /** Ease towards the target; dt in ms. Returns true while still moving. */
+  /** v15: still on its way to where it was sent. */
+  get moving(): boolean { return Math.abs(this.tz - this.zoom) > 1e-4 || Math.abs(this.tcx - this.cx) > 1e-3 || Math.abs(this.tcy - this.cy) > 1e-3; }
   update(dt: number): boolean {
     const k = 1 - Math.exp(-dt * 0.016);
     const dz = this.tz - this.zoom;

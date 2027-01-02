@@ -32,6 +32,8 @@ import { putSave, putAutosave, setAside, getSave, listSaves, deleteSave, copyOld
 import { AUTOS, bootStart, GOOD_MS, whole } from './recovery';
 import { fileName, giveFile, pickFile, readWorldFile } from './files';
 import { Editor } from './editor';
+import { Governor } from './governor';
+import { run as runChecks, type Line } from './diagnostics';
 import { buildRecipe, checkRecipe, type Recipe } from '../sim/recipe';
 import { ICON } from './icons';
 
@@ -135,6 +137,7 @@ const PREF_DYNAMICS = 'morph.v7.dynamics';
 const PREF_MENU15 = PREF_NS + 'v15.menu'; // the page of the menu that was open last
 const PREF_BOOT15 = PREF_NS + 'v15.boot'; // starts in a row that did not come far
 const MENU_PAGES: [string, string][] = [['world', 'World'], ['look', 'Look'], ['speed', 'Speed'], ['files', 'Files'], ['checks', 'Checks']];
+const PREF_PACE15 = PREF_NS + 'v15.governor'; // '0' keeps time at full speed whatever it costs
 const PREF_LOAD14 = PREF_NS + 'v14.load'; // '1' shows the load in built walls
 const PREF_STORM14 = PREF_NS + 'v14.storm'; // lightning: 0 off (as it starts), 1 now and then, 2 often
 const PREF_OPEN14 = PREF_NS + 'v14.open'; // '0' keeps the weather inside the glass
@@ -312,6 +315,11 @@ export class App {
   private toastTimer = 0;
 
   readonly editor = new Editor(this);
+  /** v15: what gives way when the simulation takes too long, and rest when nothing moves. */
+  readonly governor = new Governor();
+  private stirred = 0; // when a finger, key or wheel last did anything
+  private lostCount = 0;
+  private readonly faults: string[] = [];
   /** v15: frames drawn since the start. */
   ran = 0;
   constructor(root: HTMLElement, safe = false) {
@@ -339,6 +347,11 @@ export class App {
     });
     window.addEventListener('pagehide', () => void this.autosave());
     setInterval(() => void this.autosave(), 15000);
+    this.governor.on = readPref(PREF_PACE15) !== '0';
+    for (const k of ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'keydown', 'click', 'resize', 'visibilitychange']) window.addEventListener(k, () => { this.stirred = performance.now(); }, { capture: true, passive: true });
+    const fault = (m: unknown): void => { const t = String(m ?? 'unknown').slice(0, 200); if (this.faults.length < 40 && this.faults[this.faults.length - 1] !== t) this.faults.push(t); };
+    window.addEventListener('error', (e) => fault(e.message || (e.error as Error)?.message));
+    window.addEventListener('unhandledrejection', (e) => fault((e.reason as Error)?.message ?? e.reason));
   }
 
   // ---------- renderer ----------
@@ -432,6 +445,7 @@ export class App {
    * to Classic so the simulation is never left without a picture. The simulation itself is unaffected.
    */
   private onGpuLost(g: WorldRenderer & { lost: boolean }, pref: RendererPref): void {
+    this.lostCount++;
     window.clearTimeout(this.restoreTimer);
     this.restoreTimer = window.setTimeout(() => {
       if (this.renderer !== g || !g.lost) return;
@@ -510,6 +524,9 @@ export class App {
     root.append(h('<div class="pills"><button class="sky-btn" id="sky-btn" aria-haspopup="dialog" aria-label="Weather" hidden><span id="sky-line"></span><span class="caret">▼</span></button><button class="sky-btn" id="life-btn" aria-haspopup="dialog" aria-label="Matter and rules" hidden><span id="life-line"></span><span class="caret">▼</span></button></div>'));
     root.append(this.buildExperimentSheet(), this.buildMenuSheet(), this.buildBenchSheet(), this.buildSkySheet(), this.buildLifeSheet());
     this.editor.build(root);
+    root.append(h(`<div class="sheet" id="check-sheet" role="dialog" aria-label="Check this phone"><div class="grab"></div><h2>Check this phone</h2><div id="check-list"></div><div class="btn-row"><button class="btn accent" id="check-save">Save the report</button><button class="btn" id="check-close">Close</button></div><p class="muted small">Nothing is sent anywhere. The report is a text file, with the last benchmark in it if there is one.</p></div>`));
+    $('#check-close').addEventListener('click', () => this.closeSheets());
+    $('#check-save').addEventListener('click', () => { const t = ($('#check-sheet').dataset.report ?? '') + ($('#bench-out').textContent ? `\n${$('#bench-out').textContent}\n` : ''); void giveFile(new TextEncoder().encode(t), `MORPH-check-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.txt`, 'text/plain'); });
     root.append(h(`<div class="sheet" id="safe-sheet" role="dialog" aria-label="Safe mode"><div class="grab"></div><h2>MORPH did not start well twice</h2><p>It has opened in its plainest form. Your saves are all still here.</p><div class="btn-row"><button class="btn accent" id="safe-go">Go on with my last world</button></div><div class="btn-row" style="margin-top:8px"><button class="btn" id="safe-full">Start normally</button><button class="btn" id="safe-new">Fresh world</button></div></div>`));
     $('#life-btn').addEventListener('click', () => { this.openSheet('life-sheet'); this.ruleText = ''; this.syncLife(); });
     $('#sky-btn').addEventListener('click', () => { this.openSheet('sky-sheet'); this.syncSky(); });
@@ -850,6 +867,28 @@ export class App {
     return sheet;
   }
 
+  /** v15: the Checks sheet, filled line by line; the same lines make the report. */
+  async checkPhone(): Promise<Line[]> {
+    const sheet = $('#check-sheet'), list = $('#check-list'), e = this.engine, r = this.renderer, lines: Line[] = [];
+    if (sheet.dataset.busy) return lines;
+    sheet.dataset.busy = '1'; list.innerHTML = '<p class="muted">Checking…</p>';
+    this.openSheet('check-sheet');
+    const eng = r.kind === 'engine' ? (r as EngineRenderer) : null, playing = this.playing;
+    this.playing = false;
+    try {
+      const canvas = document.createElement('canvas'), gl = canvas.getContext('webgl2'), ext = gl?.getExtension('WEBGL_debug_renderer_info');
+      const chip = gl ? `${String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER))}, pictures up to ${gl.getParameter(gl.MAX_TEXTURE_SIZE)}` : 'No WebGL 2 here: Classic is used';
+      gl?.getExtension('WEBGL_lose_context')?.loseContext();
+      for await (const l of runChecks({ world: e.world, gpu: eng?.gpu ? { bytes: eng.gpu.bytes, count: eng.gpu.count } : null, chip, lost: this.lostCount, strain: this.governor.strain, warm: this.governor.warm, pace: this.governor.speed, log: e.log.length, logBytes: e.log.length * 70, errors: this.faults })) {
+        if (!lines.length) list.innerHTML = '';
+        lines.push(l);
+        const row = h(`<div class="check" data-ok="${l.ok}"><b></b><p></p></div>`); $('b', row).textContent = l.name; $('p', row).textContent = l.text; list.append(row);
+      }
+    } finally { delete sheet.dataset.busy; this.playing = playing; }
+    sheet.dataset.report = `MORPH ${__APP_VERSION__}, ${new Date().toISOString()}\n${navigator.userAgent}\nScreen ${window.innerWidth}x${window.innerHeight} at ${window.devicePixelRatio}. Scene ${getExperiment(e.experimentId).name}, tick ${e.world.tick}. Graphics ${r.kind}, ${this.quality.current.name} ${Math.round(this.quality.scale * 100)}%, ${this.fps.toFixed(0)} fps\n\n${lines.map((l) => `${l.ok === true ? 'ok  ' : l.ok === false ? 'BAD ' : '-   '}${l.name}: ${l.text}`).join('\n')}\n`;
+    return lines;
+  }
+
   private buildMenuSheet(): HTMLElement {
     const sheet = h(`<div class="sheet" id="menu-sheet" role="dialog" aria-label="Menu"><div class="grab"></div>
       <h2>MORPH</h2>
@@ -907,6 +946,7 @@ export class App {
       <div class="row-between"><span>Frame pace <span class="muted small">for Auto and every level</span></span><div class="seg" id="pace10" style="min-width:150px"><button data-p="60">60</button><button data-p="30">Even 30</button></div></div>
       <div class="row-between"><span>Matter dynamics</span><button class="switch" id="dyn-view" role="switch" aria-checked="true" aria-label="Matter dynamics"></button></div>
       <div class="row-between"><span>Surface mesh</span><div class="seg" id="mesh8" style="min-width:150px"><button data-m="fine">Fine</button><button data-m="light">Light</button></div></div>
+      <div class="row-between"><span>Keep it smooth <span class="muted small" id="gov-v">slows time when a world is too heavy, never what happens in it</span></span><button class="switch" id="gov-btn" role="switch" aria-checked="true" aria-label="Keep it smooth"></button></div>
       </section>
       <section data-page="files">
       <h3>Saves</h3>
@@ -918,6 +958,7 @@ export class App {
       <p class="muted small">A file holds the whole world and its record, so it replays anywhere. Files and saves of every MORPH version open here.</p>
       </section>
       <section data-page="checks">
+      <div class="btn-row"><button class="btn accent" id="check-btn">Check this phone</button></div>
       <h3>Benchmarks</h3>
       <div class="btn-row"><button class="btn" id="bench-btn">Benchmark</button></div>
       <div class="btn-row"><button class="btn" id="bench8-btn">Benchmark v8 effects</button></div>
@@ -938,6 +979,8 @@ export class App {
     const last = readPref(PREF_MENU15);
     page(MENU_PAGES.some(([id]) => id === last) ? last! : 'world');
     $('#menu-tabs', sheet).addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest('[data-page]') as HTMLElement | null; if (b) { page(b.dataset.page!); writePref(PREF_MENU15, b.dataset.page!); } });
+    $('#gov-btn', sheet).addEventListener('click', () => { this.governor.on = !this.governor.on; writePref(PREF_PACE15, this.governor.on ? '1' : '0'); this.syncMenu(); });
+    $('#check-btn', sheet).addEventListener('click', () => void this.checkPhone());
     $('#export-btn', sheet).addEventListener('click', () => void this.exportFile());
     $('#import-btn', sheet).addEventListener('click', () => void pickFile('.morph,.gz,application/gzip,application/octet-stream').then((f) => { if (f) void this.importFile(f); }));
     $('#save-btn', sheet).addEventListener('click', () => void this.saveSlot());
@@ -1121,6 +1164,7 @@ export class App {
   }
 
   syncMenu(): void {
+    $('#gov-btn').setAttribute('aria-checked', String(this.governor.on));
     const p = this.engine.world.params;
     document.querySelectorAll<HTMLElement>('#grav [data-g]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.g === `${p.gx},${p.gy}`)));
     ($('#mut') as HTMLInputElement).value = String(p.mutation);
@@ -1850,16 +1894,20 @@ export class App {
 
   private qKey = '';
   private qTick = 0;
+  private rested = false;
   frame = (now: number): void => {
     // v10.10 even 30: every second display refresh is let pass, so frames come at one steady interval
     if (this.quality.capped && this.last && now - this.last < 26) { requestAnimationFrame(this.frame); return; }
+    // v15: a world that stands still, with no finger near it, is drawn one frame in six
+    if (this.governor.rests({ now, playing: this.playing || !!this.replay || !!this.bench || !!this.tt || this.editor.on, busy: now - this.stirred < 1500 || this.renderer.view.camera.moving })) { this.rested = true; requestAnimationFrame(this.frame); return; }
     {
       const e = this.engine, key = e.experimentId;
-      if (key !== this.qKey || e.world.tick < this.qTick) { this.qKey = key; this.quality.newScene(key, now); }
+      if (key !== this.qKey || e.world.tick < this.qTick) { this.qKey = key; this.quality.newScene(key, now); this.governor.newScene(now); }
       this.qTick = e.world.tick;
     }
     this.ran++;
-    const dt = this.last ? Math.min(now - this.last, 250) : TICK_MS;
+    const rest = this.rested; this.rested = false;
+    const dt = this.last && !rest ? Math.min(now - this.last, 250) : TICK_MS;
     this.last = now;
     if (this.drawnInputTs) {
       this.touchLat.push(now - this.drawnInputTs);
@@ -1880,7 +1928,7 @@ export class App {
     if (this.replay) {
       this.advanceReplay(Math.max(1, SPEEDS[this.speedIdx] * 4));
     } else if (this.playing) {
-      this.acc += dt * SPEEDS[this.speedIdx];
+      this.acc += dt * SPEEDS[this.speedIdx] * (this.bench ? 1 : this.governor.speed);
       while (this.acc >= TICK_MS && n < MAX_STEPS_PER_FRAME) {
         this.engine.tick();
         this.acc -= TICK_MS;
@@ -1896,7 +1944,7 @@ export class App {
     cam.update(dt);
     const zr = $('#zoom-reset');
     if (zr.hidden === cam.isZoomed) zr.hidden = !cam.isZoomed;
-    if (this.quality.sample(dt, now)) this.syncMenu();
+    if (!rest && this.quality.sample(dt, now)) this.syncMenu();
     this.renderer.draw(this.replay ? this.replay.world : this.engine.world, now, dt);
     this.syncOpen(now);
     if (this.inputTs) { this.drawnInputTs = this.inputTs; this.inputTs = 0; }
@@ -1910,6 +1958,7 @@ export class App {
     this.stepMs = this.stepMs * 0.9 + (t1 - t0) * 0.1;
     this.drawMs = this.drawMs * 0.9 + (t2 - t1) * 0.1;
     if (this.bench?.work) this.bench.work.push(t2 - t0);
+    if (!this.bench && !this.replay && this.governor.beat({ now, dt, simMs: t1 - t0, ticks: n, drawMs: t2 - t1, playing: this.playing, busy: false, capped: this.quality.capped }) && this.governor.changes < 2) this.toast('This world is heavy for the phone. Time runs a little slower so it stays smooth.', '', 4200);
     this.dbgFrame?.(dt, t2 - t0, now, t0, n);
     this.fps = this.fps * 0.95 + (1000 / Math.max(dt, 1)) * 0.05;
     if ((this.engine.world.tick & 15) === 0 || !this.playing) {
@@ -1919,7 +1968,7 @@ export class App {
       const lean = this.renderer.kind === 'engine' && (this.renderer as EngineRenderer).lean10, gl = this.renderer.kind !== 'classic';
       if (document.body.classList.contains('lean') !== lean) document.body.classList.toggle('lean', lean); // v10.10: bars without live blur (it reread the picture behind them on every frame)
       const q = `${this.quality.current.name}${this.quality.scale < 1 ? ` ${Math.round(this.quality.scale * 100)}%` : ''}`;
-      $('#st-a').textContent = lean ? q : `tick ${this.engine.world.tick}`;
+      $('#st-a').textContent = (lean ? q : `tick ${this.engine.world.tick}`) + (this.governor.speed < 1 ? ` ·${Math.round(this.governor.speed * 100)}%` : '');
       $('#st-b').textContent = gl && !lean ? `${this.fps.toFixed(0)} fps · ${q}` : `${this.fps.toFixed(0)} fps`;
     }
     requestAnimationFrame(this.frame);
