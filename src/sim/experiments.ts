@@ -6,6 +6,7 @@ import { REL11, rulesOf } from './rel11';
 import { createFluid, FULL, HEAD, LIQUID, type Fluid } from './fluid';
 import { PLANT_SCENES } from './scenes12';
 import { WEATHER_SCENES } from './scenes13';
+import { LIFE_SCENES } from './scenes14';
 
 const Y = (f: number) => Math.round(GRID_H * f);
 /** Key coordinates, exported so tests and docs can target structures. */
@@ -23,6 +24,8 @@ export interface Experiment {
   green?: number;
   /** v13: a scene with weather, and the release it belongs to. */
   sky?: number;
+  /** v14: a scene with structure, threads, genes or own rules, and the release it belongs to. */
+  life?: number;
   id: string;
   name: string;
   blurb: string;
@@ -381,7 +384,7 @@ const WET: Experiment[] = [
 export const WET_SCENES = WET.filter((e) => (e.wet ?? 0) <= REL11);
 /** Every scene by id: the six originals, the wet ones, the ones with plants, then the ones with weather. */
 export function getExperiment(id: string): Experiment {
-  const e = EXPERIMENTS.find((x) => x.id === id) ?? WET_SCENES.find((x) => x.id === id) ?? PLANT_SCENES.find((x) => x.id === id) ?? WEATHER_SCENES.find((x) => x.id === id);
+  const e = EXPERIMENTS.find((x) => x.id === id) ?? WET_SCENES.find((x) => x.id === id) ?? PLANT_SCENES.find((x) => x.id === id) ?? WEATHER_SCENES.find((x) => x.id === id) ?? LIFE_SCENES.find((x) => x.id === id);
   if (!e) throw new Error(`Unknown experiment: ${id}`);
   return e;
 }

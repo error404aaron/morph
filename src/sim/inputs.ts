@@ -4,6 +4,8 @@ import type { Params, World } from './world';
 import { eraseLiquid, pourCell, type Pour } from './fluid';
 import { cutPlants, sow } from './plants';
 import { eraseSnow, pourSnow, setEnv, type EnvKey } from './env';
+import { dropFrame, LV, makeFrame, setLife, type LifeKey } from './life';
+import { setRules, type Rule } from './custom';
 
 export type Tool = 'draw' | 'erase' | 'cut' | 'heat' | 'cool' | 'push';
 
@@ -50,8 +52,20 @@ export interface EnvInput {
   key: EnvKey;
   value: number;
 }
-export type Input = BrushInput | ParamInput | PourInput | SowInput | EnvInput;
-export type InputDraft = Omit<BrushInput, 't'> | Omit<ParamInput, 't'> | Omit<PourInput, 't'> | Omit<SowInput, 't'> | Omit<EnvInput, 't'>;
+/** v14: changes one of the layer's switches, or puts in a person's own rules. Does nothing in a world without the layer. */
+export interface LifeInput {
+  k: 'life';
+  t: number;
+  key: LifeKey;
+  value: number;
+}
+export interface RulesInput {
+  k: 'rules';
+  t: number;
+  rules: Rule[];
+}
+export type Input = BrushInput | ParamInput | PourInput | SowInput | EnvInput | LifeInput | RulesInput;
+export type InputDraft = Omit<BrushInput, 't'> | Omit<ParamInput, 't'> | Omit<PourInput, 't'> | Omit<SowInput, 't'> | Omit<EnvInput, 't'> | Omit<LifeInput, 't'> | Omit<RulesInput, 't'>;
 
 export function applyInput(w: World, inp: Input): void {
   if (inp.k === 'param') {
@@ -64,6 +78,14 @@ export function applyInput(w: World, inp: Input): void {
   }
   if (inp.k === 'env') {
     if (w.ext?.env) setEnv(w, w.ext.env, inp.key, inp.value);
+    return;
+  }
+  if (inp.k === 'life') {
+    if (w.ext?.life) setLife(w.ext.life, inp.key, inp.value);
+    return;
+  }
+  if (inp.k === 'rules') {
+    if (w.ext?.life) setRules(w.ext.life, inp.rules);
     return;
   }
   if (inp.k === 'pour' && !w.ext?.fluid) return;
@@ -84,6 +106,7 @@ export function applyInput(w: World, inp: Input): void {
       }
       else {
         brushCell(w, inp, i);
+        if (w.ext?.life) shapeCell(w, inp, i, x, y);
         if (inp.tool === 'erase' && w.ext?.fluid) eraseLiquid(w.ext.fluid, i);
         if (inp.tool === 'erase' && w.ext?.env) eraseSnow(w.ext.fluid!, w.ext.env, i);
       }
@@ -112,6 +135,13 @@ export function placeCell(w: World, i: number, mat: number, gene = 0): void {
   w.age[i] = 0;
   w.energy[i] = mat === M.MESH ? 60 : mat === M.REPLICATOR ? 40 : 0;
   w.blue[i] = mat === M.MESH ? M.MESH : 0;
+}
+
+/** v14: a wall drawn where structure lives is structure; cutting it leaves the memory of it, erasing takes that too. */
+function shapeCell(w: World, inp: BrushInput, i: number, x: number, y: number): void {
+  const l = w.ext!.life!;
+  if ((l.rules & (LV.stress | LV.heal | LV.adapt)) === 0 || x < 1 || y < 1 || x > w.w - 2 || y > w.h - 2) return;
+  if (inp.tool === 'draw' && w.type[i] === M.WALL) { if (l.frame[i] === 0) makeFrame(l, i); } else if (inp.tool === 'cut' && l.frame[i] === 1) { dropFrame(l, i); clearCell(w, i); } else if (inp.tool === 'erase' || (inp.tool === 'draw' && w.type[i] !== M.WALL && w.type[i] !== M.EMPTY)) l.plan[i] = 0;
 }
 
 function brushCell(w: World, inp: BrushInput, i: number): void {

@@ -10,6 +10,7 @@
  * layer, plants, seeds and the air; nutrients only between the ground, litter, plants and seeds. Both totals are exact.
  * Sugar is made from light and is used up.
  */
+import { LV } from './life';
 import { M } from './materials';
 import { chance, nextInt, nextU32, seedState } from './rng';
 import type { World } from './world';
@@ -348,6 +349,8 @@ function live(w: World, f: Fluid, p: Plants): void {
   }
   const e = w.ext!.env;
   const niche = (rules & PR.niche) !== 0;
+  // v14: with selection off every plant counts as the plain one of its kind; with families on, each fits its own place more closely
+  const life = w.ext!.life, plain = life !== undefined && (life.rules & LV.select) === 0, sharp = life !== undefined && !plain && (life.rules & LV.vary) !== 0;
   // v13: night, dry air, wind and the cold season
   const sun = e && e.rules & EV.day ? sunOf(e) : 100;
   const night = sun < 12;
@@ -370,7 +373,7 @@ function live(w: World, f: Fluid, p: Plants): void {
     let hurt = 0;
     if (j < 0) { p.ill[i] = 255; continue; }
     const t = (w.temp[j] * 1000) | 0;
-    const warm = gen(p, k, G.WARM); // what it likes: 0.11 to 0.30
+    const warm = plain ? SPECIES[p.kin[k]].genes[G.WARM] : gen(p, k, G.WARM); // what it likes: 0.11 to 0.30
     const like = 110 + ((warm * 3) >> 2);
     const kill = 20 + (warm >> 2) - ((p.hard[k] * 2) / 3 | 0); // colder than this hurts
     if (t < kill) hurt += 3 + ((kill - t) >> 4);
@@ -378,6 +381,7 @@ function live(w: World, f: Fluid, p: Plants): void {
     if (p.old[k] > (lifeOf(gen(p, k, G.WOOD)) * (176 + p.rnd[p.col[k]]) * (niche ? 384 - gen(p, k, G.PALE) : 256)) / 65536) hurt += 3; // its time is up: 0.7 to 1.7 of its kind's, so a field does not die in one go
     const off = t > like ? t - like : (like - t) * 2;
     let ease = off < 40 ? 256 : off > 296 ? 0 : 296 - off; // 0 to 256
+    if (sharp) ease = off < 16 ? 256 : off > 120 ? 32 : 292 - ((off * 9) >> 2);
     if (niche) ease = (ease * p.suit[k]) >> 8;
     const rest = resting(e, p, k);
     if (p.kind[i] === NK.ROOT || (gen(p, k, G.FLOAT) > 128 && f.liq[j] > FULL >> 1)) {
@@ -456,6 +460,7 @@ const likesWet = (thirst: number): number => Math.max(20, Math.min(256, (thirst 
  */
 function crowdAndSuit(w: World, f: Fluid, p: Plants): void {
   const { crowd, suit, n } = p;
+  const life = w.ext!.life, plain = life !== undefined && (life.rules & LV.select) === 0; // v14
   crowd.fill(0);
   suit.fill(0);
   for (let i = 0; i < n; i++) {
@@ -475,7 +480,7 @@ function crowdAndSuit(w: World, f: Fluid, p: Plants): void {
       seen++;
     }
     if (seen > 0) wet = (wet / seen) | 0;
-    const off = Math.abs(wet - likesWet(gen(p, k, G.THIRST)));
+    const off = Math.abs(wet - likesWet(plain ? SPECIES[p.kin[k]].genes[G.THIRST] : gen(p, k, G.THIRST)));
     const own = crowd[row + b] * 2 + (b > 0 ? crowd[row + b - 1] : 0) + crowd[row + b + 1];
     const press = Math.max(0, own - suit[k] * 2); // less its own leaves: a plant alone loses nothing
     suit[k] = Math.max(48, 256 - Math.max(0, off - 40) - Math.min(140, press >> 2));
@@ -931,12 +936,13 @@ function flower(w: World, p: Plants, i: number): void {
   if (p.age[i] < 90 + (p.rnd[i] >> 2) || (p.age[i] < 420 && p.sug[i] < food * most)) return;
   let left = Math.min(most, Math.floor(p.sug[i] / food));
   if (p.rules & PR.niche) left = Math.min(left, placesLeft(p, p.kin[k]));
+  const apart = w.ext!.life !== undefined && (w.ext!.life.rules & LV.vary) !== 0;
   // pollen from the nearest open flower of its kind, if one is near enough
   let mate = -1, far = (52 * U) * (52 * U);
   for (let m = 0; m < p.n; m++) {
     if (p.kind[m] !== NK.FLOWER || p.len[m] < 128 || p.who[m] === k || p.kin[p.who[m]] !== p.kin[k]) continue;
     const dx = p.x[m] - p.x[i], dy = p.y[m] - p.y[i], d = dx * dx + dy * dy;
-    if (d < far) { far = d; mate = p.who[m]; }
+    if (d < far && (!apart || kindred(p, k, p.who[m]))) { far = d; mate = p.who[m]; }
   }
   for (let s = 0; s < MAX_PLANTS && left > 0; s++) {
     if (p.st[s] !== PS.NONE) continue;
@@ -961,6 +967,14 @@ function flower(w: World, p: Plants, i: number): void {
   p.sug[p.col[k]] += p.sug[i];
   p.sug[i] = 0;
   p.ill[i] = 255; // spent
+}
+
+/** v14: families that have grown too far apart no longer cross. */
+export const TOO_FAR = 360;
+function kindred(p: Plants, a: number, b: number): boolean {
+  let t = 0;
+  for (let g = 0; g < GENES; g++) t += Math.abs(gen(p, a, g) - gen(p, b, g));
+  return t < TOO_FAR;
 }
 
 /** v13: while other kinds live, one kind holds at most this many of the places for plants and seeds, so nobody is shut out. */
@@ -1173,7 +1187,8 @@ export function sow(w: World, p: Plants, kin: number, x: number, y: number, gene
   if (s === MAX_PLANTS) return false;
   p.st[s] = PS.SEED;
   p.kin[s] = kin; p.gen[s] = 0; p.hard[s] = 0; p.made[s] = 0; p.kids[s] = 0; p.wait[s] = 0; p.old[s] = 0;
-  for (let b = 0; b < GENES; b++) p.gene[s * GENES + b] = genes[b];
+  const life = w.ext!.life, vary = life && life.rules & LV.vary;
+  for (let b = 0; b < GENES; b++) p.gene[s * GENES + b] = vary ? Math.max(0, Math.min(255, genes[b] + nextInt(life.rng, 41) - 20)) : genes[b]; // v14: no two seeds alike
   p.sx[s] = x * U + 32; p.sy[s] = y * U + 32;
   p.sw[s] = SEED_WATER; p.ss[s] = SEED_FOOD; p.sn[s] = SEED_NUT;
   w.ext!.fluid!.added += SEED_WATER;

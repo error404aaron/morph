@@ -5,13 +5,15 @@ import { createFluid, FLUID_ARRAYS, FR_KNOWN, type Tap } from './fluid';
 import { createPlants, GROUND_ARRAYS, mapRoots, MAX_NODES, NODE_ARRAYS, PLANT_ARRAYS, PR_KNOWN } from './plants';
 import { copyTip, type Tip } from './topple';
 import { CLIMATE_KEYS, createEnv, DROP_ARRAYS, ENV_NUMBERS, EV_KNOWN, MAX_DROPS, type Climate } from './env';
+import { createLife, LIFE_ARRAYS, LIFE_NUMBERS, LV_KNOWN, MAX_RULES } from './life';
+import { cleanRule, type Rule } from './custom';
 
 export const SAVE_FORMAT = 'morph-save';
 /** Newest version this build reads. A world without a liquid layer is still written as version 1, byte for byte, so every
  *  earlier build can open it; version 2 (v11) adds the layer, and earlier builds refuse it by its number. Version 3
  *  (v12) adds plants; water without plants is still written as version 2. Version 4 (v13) adds
- *  weather; plants without weather are still written as version 3. */
-export const SAVE_VERSION = 4;
+ *  weather; plants without weather are still written as version 3. Version 5 (v14) adds structure, threads, genes and own rules. */
+export const SAVE_VERSION = 5;
 
 interface SnapshotV1 {
   w: number;
@@ -48,6 +50,13 @@ interface SnapshotV2 extends SnapshotV1 {
   fluid?: FluidSnap;
   plants?: PlantSnap;
   env?: EnvSnap;
+  life?: LifeSnap;
+}
+interface LifeSnap {
+  v: Record<string, number>;
+  rng: string;
+  custom: Rule[];
+  a: Record<string, string>;
 }
 interface EnvSnap {
   v: Record<string, number>;
@@ -69,7 +78,7 @@ interface PlantSnap {
 
 export interface SaveFile {
   format: typeof SAVE_FORMAT;
-  version: 1 | 2 | 3 | 4;
+  version: 1 | 2 | 3 | 4 | 5;
   name: string;
   createdAt: string;
   experimentId: string;
@@ -142,6 +151,8 @@ export function snapshot(w: World): SnapshotV2 {
   }
   const e = w.ext?.env;
   if (e) s.env = { v: Object.fromEntries(ENV_NUMBERS.map((k) => [k, e[k]])), climate: { ...e.climate }, rng: toB64(e.rng), snow: toB64(e.snow), a: Object.fromEntries(DROP_ARRAYS.map((k) => [k, toB64(e[k].subarray(0, e.n))])) };
+  const l = w.ext?.life;
+  if (l) s.life = { v: Object.fromEntries(LIFE_NUMBERS.map((k) => [k, l[k]])), rng: toB64(l.rng), custom: l.custom.map((r) => ({ ...r })), a: Object.fromEntries(LIFE_ARRAYS.map((k) => [k, toB64(l[k])])) };
   return s;
 }
 
@@ -195,6 +206,18 @@ export function restore(s: SnapshotV2): World {
       e.anySnow = true;
       w.ext.env = e;
     }
+    const u = s.life;
+    if (u) {
+      if (LIFE_NUMBERS.some((k) => !Number.isFinite(u.v[k])) || !Array.isArray(u.custom) || u.custom.length > MAX_RULES) throw new Error('Save is corrupt: bad structure');
+      if (u.v.rules & ~LV_KNOWN) throw new Error('This save was made by a newer MORPH; update to open it');
+      const l = createLife(w.n, 0);
+      for (const k of LIFE_NUMBERS) l[k] = u.v[k];
+      fill(l.rng, u.rng, 'structure rng');
+      for (const k of LIFE_ARRAYS) fill(l[k], u.a[k], k);
+      for (const r of u.custom) { const c = cleanRule(r); if (!c) throw new Error('Save is corrupt: bad rule'); l.custom.push(c); }
+      for (let i = 0; i < w.n; i++) { const x = i % w.w; if (l.frame[i] && (x === 0 || x === w.w - 1 || i < w.w || i >= w.n - w.w)) throw new Error('Save is corrupt: bad structure'); }
+      w.ext.life = l;
+    }
   }
   return w;
 }
@@ -209,7 +232,7 @@ export function makeSave(
 ): SaveFile {
   return {
     format: SAVE_FORMAT,
-    version: current.ext?.env || base.ext?.env ? 4 : current.ext?.plants || base.ext?.plants ? 3 : current.ext || base.ext ? 2 : 1,
+    version: current.ext?.life || base.ext?.life ? 5 : current.ext?.env || base.ext?.env ? 4 : current.ext?.plants || base.ext?.plants ? 3 : current.ext || base.ext ? 2 : 1,
     name,
     createdAt: new Date().toISOString(),
     experimentId,
@@ -225,7 +248,7 @@ export function parseSave(raw: unknown): LoadedSave {
   if (!raw || typeof raw !== 'object') throw new Error('Not a MORPH save');
   const obj = raw as { format?: string; version?: number };
   if (obj.format !== SAVE_FORMAT) throw new Error('Not a MORPH save');
-  if (obj.version !== 1 && obj.version !== 2 && obj.version !== 3 && obj.version !== 4) {
+  if (obj.version !== 1 && obj.version !== 2 && obj.version !== 3 && obj.version !== 4 && obj.version !== 5) {
     throw new Error(`Unsupported save version ${String(obj.version)} (this build reads versions 1 to ${SAVE_VERSION})`);
   }
   const s = obj as SaveFile;

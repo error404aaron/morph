@@ -4,6 +4,7 @@ import type { World } from './world';
 import { diffuseWet, holdLoose, iceBlocks, stepFluid, tradePlaces } from './fluid';
 import { carrySoil, holdRoots, stepPlants } from './plants';
 import { EV, spreadHeat, stepEnv } from './env';
+import { LV, stepLife } from './life';
 
 const DIFFUSE = 0.2;
 const RELAX = 0.0015;
@@ -18,6 +19,7 @@ export function step(w: World): void {
   decayForces(w);
   if (w.ext?.fluid) stepFluid(w, w.ext.fluid); // v11: only worlds with a liquid layer
   if (w.ext?.env) stepEnv(w, w.ext.fluid!, w.ext.env); // v13: only worlds with weather
+  if (w.ext?.life) stepLife(w, w.ext.life); // v14: only worlds with the layer
   if (w.ext?.plants) stepPlants(w, w.ext.plants); // v12: only worlds with a plant layer
   w.tick++;
 }
@@ -92,6 +94,7 @@ function updateCells(w: World): void {
           updateMesh(w, x, y, i, mark);
           break;
         case M.REPLICATOR:
+          if (w.ext?.life && w.ext.life.rules & LV.breed) break; // v14: these live by their own genes
           updateReplicator(w, x, y, i, mark);
           break;
         default:
@@ -101,7 +104,7 @@ function updateCells(w: World): void {
   }
 }
 
-function moveCell(w: World, from: number, to: number, mark: number): void {
+export function moveCell(w: World, from: number, to: number, mark: number): void {
   w.type[to] = w.type[from];
   w.energy[to] = w.energy[from];
   w.gene[to] = w.gene[from];

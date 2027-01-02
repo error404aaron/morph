@@ -67,7 +67,7 @@ describe('save / restore', () => {
     const e = new Engine('avalanche', 1);
     drive(e, 10);
     const save = makeSave('s', e.experimentId, e.seed, e.world, e.base, e.log);
-    expect(() => parseSave({ ...save, version: 5 })).toThrow(/Unsupported save version 5/);
+    expect(() => parseSave({ ...save, version: 6 })).toThrow(/Unsupported save version 6/);
     expect(() => parseSave({ hello: 1 })).toThrow(/Not a MORPH save/);
     expect(() => parseSave({ ...save, hash: 'deadbeef' })).toThrow(/hash mismatch/);
     expect(() => parseSave({ ...save, current: { ...save.current, type: 'AAAA' } })).toThrow(/wrong size/);
