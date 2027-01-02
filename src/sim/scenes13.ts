@@ -31,7 +31,7 @@ export const WEATHER_SCENES: Experiment[] = [
     id: 'hillside',
     name: 'Hillside',
     blurb: 'Clouds gather, rain runs off the slope and a pond fills below.',
-    hint: 'Open Weather in the menu and make it pour.',
+    hint: 'Tap the weather line at the top and make it pour.',
     sky: 3,
     build(seed) {
       const w = world(seed, { gx: 0, gy: 1, ambient: 0.2 });

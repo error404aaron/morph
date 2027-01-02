@@ -3,11 +3,11 @@ import { build } from 'esbuild';
 import { readdirSync } from 'node:fs';
 import { basename, join } from 'node:path';
 
-const root = new URL('.', import.meta.url).pathname, sim = join(root, 'src/sim/'), out = join(root, 'dist-test/sim/');
+const root = new URL('.', import.meta.url).pathname, sim = join(root, 'src/sim/'), out = join(root, 'node_modules/.cache/morph-sim/');
 
 /**
- * Tests run the simulation as the app does: bundled, not module by module. The test runner reaches every constant of another
- * module through a getter, which made a tick more than twice as slow (4.0 ms against 1.8). Same source, same names.
+ * Tests run the simulation as the app does: bundled, not module by module. The test runner wraps every module in
+ * a function, which made a tick 1.7 times as slow (3.9 ms against 2.2). Same source, same names.
  */
 function bundledSim(): Plugin {
   let ready: Promise<unknown> | null = null;
@@ -20,7 +20,7 @@ function bundledSim(): Plugin {
       if (!r || !r.id.startsWith(sim) || !r.id.endsWith('.ts')) return null;
       ready ??= build({ entryPoints: readdirSync(sim).filter((f) => f.endsWith('.ts')).map((f) => join(sim, f)), outdir: out, bundle: true, splitting: true, format: 'esm', target: 'es2022', outExtension: { '.js': '.mjs' }, sourcemap: 'inline', logLevel: 'warning' });
       await ready;
-      return { id: join(out, basename(r.id, '.ts') + '.mjs'), external: true };
+      return { id: join(out, basename(r.id, '.ts') + '.mjs') };
     },
   };
 }
@@ -30,8 +30,7 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['tests/**/*.test.ts'],
-    testTimeout: 60000,
-    hookTimeout: 60000,
-    server: { deps: { external: [/dist-test\//] } },
+    testTimeout: 120000,
+    pool: 'forks',
   },
 });

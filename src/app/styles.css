@@ -166,6 +166,8 @@ body.lean .pill, body.lean .icon-btn, body.lean .row, body.lean .stats { backgro
 
 /* v13: time and weather, under the scene's name */
 .sky-btn { position: absolute; z-index: 5; left: calc(env(safe-area-inset-left) + 10px); top: calc(env(safe-area-inset-top) + 54px); font: 500 12px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-variant-numeric: tabular-nums; color: var(--text, #e8ecf6); background: rgba(14, 18, 30, 0.72); border: 1px solid var(--line); border-radius: 999px; padding: 7px 12px; min-height: 32px; display: inline-flex; gap: 6px; align-items: center; }
+body.has-sky .toast { margin-top: 36px; }
+#sky-sheet .row-between { min-height: 48px; }
 .sky-btn[hidden] { display: none; }
 .sky-btn .caret { font-size: 8px; opacity: 0.7; }
 body.immersive .sky-btn { display: none; }

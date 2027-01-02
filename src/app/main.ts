@@ -634,7 +634,7 @@ class App {
   /** v13: the line under the scene's name, and the open sheet. */
   syncSky(): void {
     const e = (this.replay ? this.replay.world : this.engine.world).ext?.env, btn = $('#sky-btn');
-    if (btn.hidden === !!e) { btn.hidden = !e; this.onResize(); }
+    if (btn.hidden === !!e) { btn.hidden = !e; document.body.classList.toggle('has-sky', !!e); this.onResize(); }
     if (!e) return;
     const min = Math.floor(((e.clock % DAY) * 1440) / DAY), hh = `${Math.floor(min / 60)}:${String(Math.floor((min % 60) / 10) * 10).padStart(2, '0')}`;
     const deg = Math.round((airWarmth(e) - 100) * 0.192), falls = e.n > 12 ? (e.dk[0] ? 'snow' : 'rain') : sunOf(e) === 0 ? 'night' : e.sky > 50 * FULL ? 'cloudy' : 'clear';

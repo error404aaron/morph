@@ -77,6 +77,7 @@ export interface Env {
   anySnow: boolean;
   /** Leaves over each column, and whether that is up to date: it is a function of the plants alone, worked out when a drop asks. */
   over: Uint16Array;
+  down: Float64Array;
   known: boolean;
 }
 export const ENV_NUMBERS = ['rules', 'clock', 'mode', 'hold', 'warm', 'wind', 'gust', 'hum', 'sky', 'falls', 'n'] as const;
@@ -89,7 +90,7 @@ export function createEnv(cells: number, width: number, seed: number, climate: C
     wind: climate.windy >> 1, gust: climate.windy, hum: 0, sky: 0, falls: 0, n: 0,
     dx: new Int16Array(MAX_DROPS), dy: new Int16Array(MAX_DROPS), dm: new Int32Array(MAX_DROPS), dk: new Uint8Array(MAX_DROPS),
     snow: new Int32Array(cells), rng: seedState((seed ^ 0x71c4e5b9) >>> 0),
-    top: new Int16Array(width), shel: new Uint16Array(cells), anySnow: false, over: new Uint16Array(width), known: false,
+    top: new Int16Array(width), shel: new Uint16Array(cells), anySnow: false, over: new Uint16Array(width), down: new Float64Array(width), known: false,
   };
 }
 export function copyEnv(dst: Env, src: Env): void {
@@ -466,24 +467,30 @@ const LETS_SNOW = 0.006;
  */
 export function spreadHeat(w: World, e: Env): void {
   const { w: W, h: H, temp, tempB, type } = w;
-  const { snow } = e;
+  const { snow, down } = e;
   const amb = w.params.ambient, deep = Math.fround((e.climate.base + e.warm) / 1000);
-  const at = (i: number): number => (snow[i] > SNOW >> 2 ? LETS_SNOW : LETS[type[i]]);
-  const any = e.anySnow;
-  for (let y = 0; y < H; y++) {
-    const row = y * W;
-    for (let x = 0; x < W; x++) {
-      const i = row + x, ty = type[i];
-      if (ty === M.HEATER) { tempB[i] = 1; continue; }
-      const t = temp[i];
-      const k = any ? at(i) : LETS[ty];
-      let q = 0;
-      if (x > 0) { const o = any ? at(i - 1) : LETS[type[i - 1]]; q += (o < k ? o : k) * (temp[i - 1] - t); }
-      if (x < W - 1) { const o = any ? at(i + 1) : LETS[type[i + 1]]; q += (o < k ? o : k) * (temp[i + 1] - t); }
-      if (y > 0) { const o = any ? at(i - W) : LETS[type[i - W]]; q += (o < k ? o : k) * (temp[i - W] - t); }
-      if (y < H - 1) { const o = any ? at(i + W) : LETS[type[i + W]]; q += (o < k ? o : k) * (temp[i + W] - t); }
-      const nt = t + q + (ty === M.EMPTY ? AIR_PULL * (amb - t) : GROUND_PULL * (deep - t));
+  const thick = e.anySnow ? SNOW >> 2 : 0x7fffffff;
+  down.fill(0);
+  // each border between two cells is crossed once: `left` is what came in from the left, `down` what came in from above
+  for (let y = 0, i = 0; y < H; y++) {
+    let left = 0, t = temp[i], k = snow[i] > thick ? LETS_SNOW : LETS[type[i]];
+    const last = y === H - 1;
+    for (let x = 0; x < W; x++, i++) {
+      let q = left + down[x], t2 = 0, k2 = 0;
+      if (x < W - 1) {
+        t2 = temp[i + 1]; k2 = snow[i + 1] > thick ? LETS_SNOW : LETS[type[i + 1]];
+        left = (k2 < k ? k2 : k) * (t - t2);
+        q -= left;
+      }
+      if (!last) {
+        const j = i + W, kd = snow[j] > thick ? LETS_SNOW : LETS[type[j]], d = (kd < k ? kd : k) * (t - temp[j]);
+        down[x] = d;
+        q -= d;
+      }
+      const ty = type[i];
+      const nt = ty === M.HEATER ? 1 : t + q + (ty === M.EMPTY ? AIR_PULL * (amb - t) : GROUND_PULL * (deep - t));
       tempB[i] = nt < 0 ? 0 : nt > 1 ? 1 : nt;
+      t = t2; k = k2;
     }
   }
 }
