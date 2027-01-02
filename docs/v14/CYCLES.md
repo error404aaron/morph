@@ -48,8 +48,8 @@ new worlds, off in every older save:
 
 | Meadow at 100,000 ticks | v13, from the review | v14 |
 |---|---|---|
-| kinds gone for good, seeds 1 to 8 | fern, fern, fern, fern and grass, fern, fern and flower, fern and tree, none | KINDS58 |
-| time with all four kinds growing, seeds 1 to 4 | not measured | 95, 99, 80 and 89% |
+| kinds gone for good, seeds 1 to 8 | fern, fern, fern, fern and grass, fern, fern and flower, fern and tree, none | **none, in all eight** |
+| time with all four kinds growing, seeds 1 to 4 then 5 to 8 | not measured | 95, 99, 80 and 89%; seeds 5 to 8: 5, 59, 61 and 69% (three kinds nearly all the rest) |
 
 Measured with `scripts/v14-kinds.ts`. Water and nutrients exact throughout.
 
@@ -65,7 +65,7 @@ Measured with `scripts/v14-kinds.ts`. Water and nutrients exact throughout.
 
 ## Checks
 Vitest 310 of 310 (two that ran out of time while eight programs shared four cores passed when run again alone). App check in Chromium: all parts (water, plants, weather with the open sky, matter). Older saves, replay, offline and both benchmarks included.
-Eleven scenes equal in three engines. Type check clean. Whole-app touch checks: see the end of this file once they have run on the packed build.
+Eleven scenes equal in three engines. Type check clean. Whole-app touch checks on the packed v14.10.0-exp.3: Chromium 31 of 31, WebKit 15 of 15.
 
 ## Open
 - Arches gain less than real ones (no bending).
