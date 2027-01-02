@@ -37,11 +37,11 @@ export const NF = {
 export const PS = { NONE: 0, SEED: 1, GROWING: 2 } as const;
 
 /** Rules, one switch each, stored with the scene. */
-export const PR = { grow: 1, root: 2, carry: 4, adapt: 8, seed: 16, compete: 32, cycle: 64, niche: 128 } as const;
+export const PR = { grow: 1, root: 2, carry: 4, adapt: 8, seed: 16, compete: 32, cycle: 64, niche: 128, rare: 256 } as const;
 /** Every rule v12 had. Saves keep the rules they were made with. */
 export const PR_V12 = 127;
-export const PR_ALL = 255;
-export const PR_KNOWN = 255;
+export const PR_ALL = 511;
+export const PR_KNOWN = 511;
 
 // ---- genome: 16 bytes ----
 export const GENES = 16;
@@ -147,6 +147,8 @@ export interface Plants {
   /** v13 niches: living parts of each kind in each stretch of 8 columns, and how well each plant's spot suits it (256 = fully). */
   crowd: Uint16Array;
   suit: Uint16Array;
+  /** v14: living plants of each kind, then plants and seeds together. Counted anew every step. */
+  kinds: Uint16Array;
   /** Leaf area on and above a node once its buds have opened. */
   buds: Int32Array;
 }
@@ -175,7 +177,7 @@ export function createPlants(cells: number, seed: number, rules = PR_ALL): Plant
     area: new Int32Array(N), near: new Uint8Array(N), green: new Int32Array(N), aim: new Uint16Array(N),
     rU: new Int32Array(N), rV: new Int32Array(N), rS: new Int32Array(N), rW: new Int32Array(N), rN: new Int32Array(N), cU: new Float64Array(N), cV: new Float64Array(N), cS: new Float64Array(N), cW: new Float64Array(N), cN: new Float64Array(N),
     aS: new Int32Array(N), own: new Int32Array(N), aW: new Int32Array(N), aN: new Int32Array(N), dead: new Uint8Array(N), map: new Int16Array(N), col: new Int16Array(P), share: new Uint8Array(P), needy: new Uint8Array(P), many: new Uint16Array(P), under: new Uint16Array(P), tips: new Uint16Array(P), dips: new Uint16Array(P),
-    crowd: new Uint16Array(CROWD_W * 8), suit: new Uint16Array(P), buds: new Int32Array(N),
+    crowd: new Uint16Array(CROWD_W * 8), suit: new Uint16Array(P), kinds: new Uint16Array(512), buds: new Int32Array(N),
   };
 }
 
@@ -270,6 +272,10 @@ export function stepPlants(w: World, p: Plants): void {
   let any = false;
   for (let k = 0; k < MAX_PLANTS; k++) if (p.st[k] !== PS.NONE) { any = true; break; }
   if (any) {
+    if (p.rules & PR.rare) {
+      p.kinds.fill(0);
+      for (let k = 0; k < MAX_PLANTS; k++) if (p.st[k] !== PS.NONE) { p.kinds[256 + p.kin[k]]++; if (p.st[k] === PS.GROWING) p.kinds[p.kin[k]]++; }
+    }
     shine(w, f, p);
     for (let k = 0; k < MAX_PLANTS; k++) if (p.st[k] === PS.SEED) moveSeed(w, f, p, k);
     if (p.rules & PR.grow) {
@@ -484,6 +490,7 @@ function crowdAndSuit(w: World, f: Fluid, p: Plants): void {
     const own = crowd[row + b] * 2 + (b > 0 ? crowd[row + b - 1] : 0) + crowd[row + b + 1];
     const press = Math.max(0, own - suit[k] * 2); // less its own leaves: a plant alone loses nothing
     suit[k] = Math.max(48, 256 - Math.max(0, off - 40) - Math.min(140, press >> 2));
+    if (p.rules & PR.rare && p.kinds[p.kin[k]] <= FEW) suit[k] += suit[k] >> 1; // v14: what eats a kind has died out with it
   }
 }
 
@@ -992,6 +999,11 @@ const SPROUT = 24;
 const SEED_LIFE = 700;
 /** v13 niches: seeds in the ground wait much longer, and sprout when there is light enough for their kind. So a gap is filled by whoever lies there. */
 const SEED_BANK = 9000;
+/**
+ * v14: a kind that has become rare is not lost by bad luck. Its last few seeds keep for as long as they have to, they make do with less
+ * light, and while few of it grow they thrive, since the pests and moulds that live on a kind go when it goes.
+ */
+const FEW = 2, LAST_SEEDS = 5;
 
 /** A seed falls, glides or floats until it lies on ground, then waits for damp, warmth and room. */
 function moveSeed(w: World, f: Fluid, p: Plants, k: number): void {
@@ -1025,7 +1037,8 @@ function moveSeed(w: World, f: Fluid, p: Plants, k: number): void {
   if (dy !== 0 && free(cellOf(w, x, y + dy))) y += dy;
   p.sx[k] = x; p.sy[k] = y;
   if (w.type[i] !== M.EMPTY && w.type[i] !== M.FEED) { rot(w, f, p, k); return; }
-  if (p.wait[k] > (p.rules & PR.niche ? SEED_BANK : SEED_LIFE)) { rot(w, f, p, k); return; }
+  const rare = (p.rules & PR.rare) !== 0 && p.kinds[p.kin[k]] <= FEW;
+  if (p.wait[k] > (p.rules & PR.niche ? SEED_BANK : SEED_LIFE) && !(p.rules & PR.rare && p.kinds[256 + p.kin[k]] <= LAST_SEEDS)) { rot(w, f, p, k); return; }
   const j = cellOf(w, x, y), b = cellOf(w, x + gx * U, y + gy * U);
   const lies = b >= 0 && (w.type[b] === M.FEED || w.type[j] === M.FEED);
   const drowned = f.liq[j] > FULL >> 1, soaked = drowned || (w.type[j] === M.FEED && f.liq[j] >= PORE);
@@ -1043,7 +1056,8 @@ function moveSeed(w: World, f: Fluid, p: Plants, k: number): void {
     let kin = 0;
     for (let m = 0; m < p.n; m++) if (p.par[m] < 0 && p.kin[p.who[m]] === p.kin[k] && Math.abs(p.x[m] - x) < 9 * U) kin++;
     const a = w.type[j] === M.EMPTY ? j : j - gy * W - gx;
-    if (kin > 2 || (a >= 0 && a < w.n && p.light[a] >> 8 < 50 + ((gen(p, k, G.PALE) * 3) >> 2))) { p.old[k] = 0; return; }
+    const need = (50 + ((gen(p, k, G.PALE) * 3) >> 2)) >> (rare ? 1 : 0);
+    if (kin > 2 || (a >= 0 && a < w.n && p.light[a] >> 8 < need)) { p.old[k] = 0; return; }
   }
   if (close > 0 || p.n > MAX_NODES - 64) { p.old[k] = 0; return; }
   sprout(p, k, upOf(w));
