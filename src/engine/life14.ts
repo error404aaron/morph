@@ -126,6 +126,10 @@ export class LifeLayer {
   private web: WebGLTexture | null = null;
   private d: Uint8Array;
   private t: Uint8Array;
+  private up: Uint8Array;
+  private mean: Int32Array;
+  private across: Int32Array;
+  private cell: Int32Array;
   private rows: [number, number] = [0, -1];
   private threads: [number, number] = [0, -1];
   drawn = { built: 0, broken: 0, threads: 0 };
@@ -133,6 +137,10 @@ export class LifeLayer {
   constructor(private gl: GL, readonly gw: number, readonly gh: number, private tonemap: string) {
     this.d = new Uint8Array(gw * gh * 4);
     this.t = new Uint8Array(gw * gh);
+    this.up = new Uint8Array(gw * gh);
+    this.mean = new Int32Array(gw * gh);
+    this.across = new Int32Array(gw);
+    this.cell = new Int32Array(gw * gh);
   }
   private texture(format: number): WebGLTexture {
     const gl = this.gl, t = gl.createTexture()!;
@@ -167,9 +175,17 @@ export class LifeLayer {
       for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) { const v = Math.max(l.toRich[i], l.toNeed[i]); t[i] = v >> 4; if (v > 200) { if (y < y0) y0 = y; y1 = y; this.drawn.threads++; } }
       this.threads = y1 < 0 ? [0, -1] : [Math.max(0, y0 - 2), Math.min(H - 1, y1 + 2)];
       if (y1 >= 0) {
+        // what stands out from its surroundings is a way; ground that is trodden everywhere, as at the start, stays ground
+        // (sums of a window of 13 by 13; how many of its cells are soil is counted in the upper half of the same number)
+        const R = 6, m = this.mean, a = this.across, c = this.cell, { type } = w;
+        a.fill(0);
+        for (let i = 0; i < c.length; i++) c[i] = type[i] === M.FEED ? t[i] + 65536 : 0;
+        for (let y = 0; y < H; y++) { let q = 0; const o = y * W; for (let x = 0; x < R; x++) q += c[o + x]; for (let x = 0; x < W; x++) { q += (x + R < W ? c[o + x + R] : 0) - (x > R ? c[o + x - R - 1] : 0); m[o + x] = q; } }
+        for (let y = 0; y < R; y++) for (let x = 0; x < W; x++) a[x] += m[y * W + x];
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { a[x] += (y + R < H ? m[(y + R) * W + x] : 0) - (y > R ? m[(y - R - 1) * W + x] : 0); const i = y * W + x, v = ((t[i] - ((a[x] & 65535) * 0.82) / Math.max(1, a[x] >> 16)) * 1.75) | 0; this.up[i] = v < 0 ? 0 : v > 255 ? 255 : v; }
         this.web ??= this.texture(gl.R8);
         gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.web);
-        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, W, H, gl.RED, gl.UNSIGNED_BYTE, t);
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, W, H, gl.RED, gl.UNSIGNED_BYTE, this.up);
       }
     } else this.threads = [0, -1];
     return this.rows[1] >= 0 || this.threads[1] >= 0;

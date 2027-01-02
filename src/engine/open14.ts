@@ -196,8 +196,13 @@ export class OpenSky {
   private fresh: World | null = null;
   rain = 0;
   snow = 0;
-  /** How much of the blue the falling weather takes. */
-  get pour(): number { return Math.min(1, Math.max(this.rain * 1.1, this.snow * 0.9)); }
+  /** Lightning brings its own dark cloud, rain or none; and how bright a flash is now. */
+  stormy = false;
+  brew = 0;
+  flash = 0;
+  get seconds(): number { return this.clock; }
+  /** How much of the blue the weather takes. */
+  get pour(): number { return Math.min(1, Math.max(this.rain * 1.1, this.snow * 0.9, this.brew)); }
   get white(): number { return this.snow / (this.snow + this.rain + 1e-3); }
   /** What was drawn last, for the checks. */
   drawn = { rain: 0, snow: 0, bursts: 0, caps: 0 };
@@ -228,6 +233,7 @@ export class OpenSky {
     this.last = e.clock;
     const runs = now - this.moved < 300, dt = runs ? Math.min(sec, 0.1) : 0;
     this.clock = (this.clock + dt) % 900;
+    this.brew += ((this.stormy ? 0.62 : 0) - this.brew) * (this.fresh === w ? 1 - Math.exp(-dt * 0.9) : 1);
     let r = 0, s = 0;
     for (let k = 0; k < e.n; k++) if (e.dk[k]) s++; else r++;
     // a cloudburst fills the sky; the numbers are what each scene's own storms reach
@@ -279,7 +285,7 @@ export class OpenSky {
       gl.useProgram(p.prog);
       gl.uniform4fv(u.u_led, this.led);
       gl.uniform4f(u.u_view, s.cssW, s.cssH, this.clock, lean);
-      const c = this.caught(e, snow ? 1.9 : 1.25);
+      const c = this.caught(e, (snow ? 1.9 : 1.25) * (1 + 1.6 * this.flash));
       gl.uniform3f(u.u_c, ...c);
       for (const front of [0, 1]) {
         const n = Math.round((snow ? [220, 46] : [300, 34])[front] * amount * this.share);

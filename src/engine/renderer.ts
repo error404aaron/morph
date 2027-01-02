@@ -35,6 +35,7 @@ import { WaterLayer } from './water11';
 import { PlantLayer } from './plants12';
 import { hourTint, WeatherLayer } from './weather13';
 import { OpenSky } from './open14';
+import { Storm } from './storm14';
 import { LifeLayer } from './life14';
 import { TONEMAP } from './shaders/common';
 
@@ -452,6 +453,11 @@ export class EngineRenderer implements WorldRenderer {
   /** v14: whether a world's weather goes on to the edges of the display, and what draws it. */
   open14 = true;
   openSky: OpenSky | null = null;
+  /** v14 lightning, its own setting: 0 off, 1 now and then, 2 often. */
+  storm14 = 0;
+  /** The phone asks for less motion. */
+  calm14 = false;
+  storm: Storm | null = null;
   /** Whether it was drawn in the last frame. */
   openNow = false;
   /** v13 weather, made when a world with it is first drawn. */
@@ -638,6 +644,7 @@ export class EngineRenderer implements WorldRenderer {
     this.plants12 = null; // v12: likewise
     this.weather13 = null; // v13: likewise
     this.openSky = null;
+    this.storm = null;
     this.life14 = null;
     const fl = gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float');
     this.hdr = !!fl;
@@ -1414,8 +1421,13 @@ export class EngineRenderer implements WorldRenderer {
     const living14 = !!w.ext?.life && !this.skip.has('life14') && this.life14!.prepare(w);
     const windy13 = !!sky13 && !this.skip.has('weather13') && this.weather13!.prepare(w);
     const open14 = this.openNow = windy13 && this.sky13 && this.open14 && !this.skip.has('open14');
-    if (open14) { this.openSky ??= new OpenSky(gl, this.gw, this.gh); this.openSky.share = this.ebrOn || lvl.detail === 0 ? 0.5 : 1; this.openSky.prepare(w, sky13!, sec); }
-    if (windy13) { this.weather13!.pour = open14 ? this.openSky!.pour : 0; this.weather13!.white = open14 ? this.openSky!.white : 0; }
+    const stormy = windy13 && this.sky13 && !this.skip.has('storm14') && (this.storm14 > 0 || (this.storm !== null && this.storm.flash > 0));
+    if (open14 || stormy) { this.openSky ??= new OpenSky(gl, this.gw, this.gh); this.openSky.stormy = stormy && this.storm14 > 0; this.openSky.still = this.calm14; this.openSky.share = this.ebrOn || lvl.detail === 0 ? 0.5 : 1; this.openSky.prepare(w, sky13!, sec); }
+    if (windy13) { this.weather13!.pour = open14 ? this.openSky!.pour : stormy ? this.openSky!.brew : 0; this.weather13!.white = open14 ? this.openSky!.white : 0; }
+    if (stormy) { this.storm ??= new Storm(gl, this.gw, this.gh); this.storm.often = this.storm14; this.storm.calm = this.calm14; this.storm.step(this.openSky!.seconds); }
+    const flash = stormy ? this.storm!.flash : 0;
+    if (this.openSky) this.openSky.flash = flash;
+    if (windy13) { const q = this.weather13!.bolt; q[0] = this.storm?.x ?? 0; q[1] = this.storm?.y ?? 0; q[2] = flash; }
     const nShard = this.shards.pack(false);
     const nSpark = this.sparks.pack(true);
     this.uploadMs = performance.now() - t0;
@@ -1727,6 +1739,7 @@ export class EngineRenderer implements WorldRenderer {
     if (!v7) tp = this.mark('micro', tp);
     else tp = this.mark('shell', tp);
     if (windy13 && this.sky13 && !this.skip.has('air13')) { draws += this.weather13!.drawAir(sky13!, { viewProj: v.viewProj, direct: this.direct, quad: this.quad }); tp = this.mark('air', tp); }
+    if (flash > 0) draws += this.storm!.drawBolt({ viewProj: v.viewProj, inv: v.inv, eye: v.eye, open: open14 });
     if (windy13 && !this.skip.has('rock13')) draws += this.weather13!.drawRock({ viewProj: v.viewProj, eye: v.eye, lightDir: light12, lightCol: this.style.light.color, direct: this.direct, quad: this.quad });
     if (living14) {
       this.weather13 ??= new WeatherLayer(gl, this.gw, this.gh, TONEMAP);
@@ -1810,7 +1823,10 @@ export class EngineRenderer implements WorldRenderer {
     } else this.wx9Count = 0;
     if (windy13) {
       draws += this.weather13!.drawDrops({ viewProj: v.viewProj, eye: v.eye, lightCol: this.style.light.color, height: sh, direct: this.direct });
-      if (!this.skip.has('hour')) draws += this.weather13!.drawTint(sky13!, this.quad);
+      if (flash > 0) { // where the light stands on the screen
+        const m = v.viewProj, x = 1 + this.storm!.x * (this.gw - 2), y = -(1 + (1 - this.storm!.y) * (this.gh - 2)), z = 0.55, k = m[3] * x + m[7] * y + m[11] * z + m[15];
+        draws += this.storm!.drawLit(sky13!, this.quad, [0.5 + (0.5 * (m[0] * x + m[4] * y + m[8] * z + m[12])) / k, 0.5 + (0.5 * (m[1] * x + m[5] * y + m[9] * z + m[13])) / k], v.cssW / v.cssH);
+      } else if (!this.skip.has('hour')) draws += this.weather13!.drawTint(sky13!, this.quad);
       if (open14) draws += this.openSky!.drawFall(sky13!, { cssW: v.cssW, cssH: v.cssH, height: sh, quad: this.quad, direct: this.direct });
       tp = this.mark('weather', tp);
     }

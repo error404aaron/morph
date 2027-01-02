@@ -187,3 +187,5 @@ body.open-sky .sky-btn { background: rgba(var(--glass), 0.68); }
 body.open-sky .sheet { background: rgba(var(--glass), 0.97); }
 body.open-sky.lean .pill, body.open-sky.lean .icon-btn, body.open-sky.lean .row, body.open-sky.lean .stats { background: rgba(var(--glass), 0.8); }
 body.open-sky .pill, body.open-sky .icon-btn, body.open-sky .row, body.open-sky .stats, body.open-sky .sky-btn { transition: background-color 0.6s linear; }
+/* v14 lightning: for the moment of a flash the glass of the controls is lit from above */
+.pill, .icon-btn, .row, .stats, .sky-btn { background-image: linear-gradient(rgba(205, 218, 255, calc(var(--flash, 0) * 0.42)), rgba(205, 218, 255, calc(var(--flash, 0) * 0.10))) !important; }

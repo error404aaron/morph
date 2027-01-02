@@ -10,7 +10,7 @@ const srv = createServer((q, s) => { let f = join(DIR, decodeURIComponent(new UR
 await new Promise((r) => srv.listen(0, 'localhost', r));
 for (const j of JSON.parse(process.argv[4])) {
   const b = await chromium.launch({ executablePath: await sc.executablePath(), args: sc.args });
-  const [width, height] = j.size ?? [390, 844], ctx = await b.newContext({ viewport: { width, height }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: 'block' }), p = await ctx.newPage(); p.setDefaultTimeout(150000);
+  const [width, height] = j.size ?? [390, 844], ctx = await b.newContext({ viewport: { width, height }, deviceScaleFactor: j.dpr ?? 2, isMobile: true, hasTouch: true, serviceWorkers: 'block' }), p = await ctx.newPage(); p.setDefaultTimeout(150000);
   p.on('pageerror', (e) => console.log('ERR', String(e))); p.on('console', (m) => m.type() === 'error' && console.log('ERR', m.text()));
   await p.goto(`http://localhost:${srv.address().port}/morph/v14/`); await p.waitForFunction(() => window.__morph && window.__morph.debug().tick > 0);
   const info = await p.evaluate(async (j) => {
@@ -24,6 +24,8 @@ for (const j of JSON.parse(process.argv[4])) {
     return { drawn: r.openSky?.drawn, rain: r.openSky?.rain, snow: r.openSky?.snow, body: document.body.className, glass: document.body.style.getPropertyValue('--glass') };
   }, j);
   for (let i = 0; i < (j.film ?? 0); i++) { await p.evaluate(async () => { const m = window.__morph; m.engine.tick(); m.engine.tick(); m.engine.tick(); if (m.renderer.openSky) m.renderer.openSky.clock += 0.0; await new Promise((q) => requestAnimationFrame(() => requestAnimationFrame(q))); }); await p.screenshot({ path: join(OUT, `${j.name}-${String(i).padStart(2, '0')}.png`), scale: 'css' }); }
+  // one strike, moment by moment: "flash": [seconds after it began]
+  for (const [i, t] of (j.flash ?? []).entries()) { await p.evaluate(async ([t, i, j]) => { const m = window.__morph, r = m.renderer; if (i === 0) { r.storm14 = 2; for (let k = 0; k < 3; k++) { m.engine.tick(); await new Promise((q) => requestAnimationFrame(q)); } const s = r.storm; r.openSky.brew = 0.62; s.seed = j.seed ?? 5; do s.strike(0); while (!s.bolt); if (j.x) { s.x = j.x; s.n = 0; s.grow(); } s.step = function () { const one = (s) => (s < 0 ? 0 : s < 0.05 ? s / 0.05 : Math.exp(-(s - 0.05) / 0.13)); this.flash = this.t < 0 ? 0 : Math.max(one(this.t), 0.55 * one(this.t - 0.42)); }; } r.storm.t = t; for (let k = 0; k < 2; k++) { m.engine.tick(); await new Promise((q) => requestAnimationFrame(() => requestAnimationFrame(q))); } }, [t, i, j]); await p.waitForTimeout(60); await p.screenshot({ path: join(OUT, `${j.name}-${i}.png`) }); }
   if (j.sheet) { await p.locator(j.sheet).tap(); await p.waitForTimeout(700); await p.evaluate(async () => { for (let i = 0; i < 3; i++) { window.__morph.engine.tick(); await new Promise((q) => requestAnimationFrame(q)); } }); }
   await p.waitForTimeout(500); await p.screenshot({ path: join(OUT, j.name + '.png') }); console.log(j.name, JSON.stringify(info)); await b.close().catch(() => 0);
 } process.exit(0);

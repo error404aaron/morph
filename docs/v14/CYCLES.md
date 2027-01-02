@@ -3,11 +3,11 @@
 Labels: EMU emulation (this cloud machine, Node and software-drawn browsers) · MODEL calculated · THEORY reasoned · DEVICE / OWNER phone.
 **Nothing here was measured on a phone.** Not published. Production v8 and every preview page are as they were.
 
-Version 14.10.0-exp.1, Jan 2 2027. Base: v13.10.0-exp.1 (7c05cb2).
+Version 14.10.0-exp.2, Jan 2 2027 (exp.1 was packed but never handed over: soil under a young thread web was drawn too pale). Base: v13.10.0-exp.1 (7c05cb2).
 
 ## What was built
 One optional layer, `world.ext.life`, nine parts, each with its own switch, stored with the world and changeable while it runs. Eight new scenes under
-Emergence; no older scene gets it. No model, service or network decides anything: every result comes from local rules in each cell. Plus the open sky (OPEN-SKY.md).
+Emergence; no older scene gets it. No model, service or network decides anything: every result comes from local rules in each cell. Plus two things for the eye only: the open sky (OPEN-SKY.md) and lightning with its own setting (LIGHTNING.md).
 
 | Release | What it adds | Code |
 |---|---|---|

@@ -187,6 +187,7 @@ uniform vec3 u_cloud;
 uniform vec4 u_sun; // place, how bright, moon instead of sun
 uniform vec4 u_k; // cloud cover, drift, stars, width over height
 uniform float u_pour;
+uniform vec3 u_bolt; // v14 lightning: where it lights the cloud, and how bright
 uniform int u_direct;
 out vec4 o;
 ${tonemap}
@@ -215,6 +216,12 @@ vec3 skyAt(vec2 at) {
     float m = smoothstep(0.34, 0.66, a) * smoothstep(0.34, 0.80, at.y + 0.20 * (a - 0.5));
     float e = texture(u_n, q * 0.55 - w * 1.5 + vec2(u_k.y * 2.6, 0.83)).a;
     c = mix(c, c * (0.38 + 0.52 * a + 0.22 * e) + u_cloud * (0.10 + 0.34 * smoothstep(0.45, 0.85, e) * a + 3.4 * clamp(a - b, 0.0, 0.16)), m * 0.95 * u_pour);
+  }
+  if (u_bolt.z > 0.0) { // the cloud round a strike, lit from inside: bright where it is thin, its heaps standing out dark
+    vec2 d = (at - u_bolt.xy) * vec2(u_k.w, 1.25);
+    float r = length(d), n = texture(u_n, at * vec2(u_k.w, 1.4) * 0.47 + vec2(u_k.y * 2.0, 0.37)).a * 0.65 + texture(u_n, at * vec2(u_k.w, 1.4) * 1.3 + vec2(u_k.y * 3.0, 0.71)).a * 0.35;
+    float lit = exp(-r * 3.4) * (0.35 + 1.5 * smoothstep(0.30, 0.78, n)) + 0.16 * exp(-r * 1.1) * (0.5 + n);
+    c = c * (1.0 + 0.3 * u_bolt.z) + vec3(0.60, 0.69, 1.0) * lit * u_bolt.z * 0.92;
   }
   return c;
 }`;
@@ -259,7 +266,7 @@ export function skyPicture(e: Env, pour = 0, white = 0): { top: V3; low: V3; clo
   const x = 0.06 + 0.88 * k, y = 0.42 + 0.5 * Math.sin(Math.PI * Math.max(0, Math.min(1, k)));
   if (pour > 0) { // v14: under rain the blue goes and the sun with it, as far as it pours
     const full = cover + (1 - cover) * pour, slate = mix([0.100, 0.122, 0.165], [0.245, 0.275, 0.325], white), dim: V3 = [0.030, 0.038, 0.062];
-    return { top: mix(mix(top, slate, 0.88 * pour * (1 - night)), dim, 0.5 * pour * night), low: mix(mix(low, mix([0.20, 0.235, 0.285], [0.40, 0.44, 0.50], white), 0.85 * pour * (1 - night)), [0.050, 0.066, 0.105], 0.5 * pour * night), cloud: mix(mix([0.62, 0.66, 0.72], mix([0.25, 0.28, 0.335], [0.46, 0.50, 0.56], white), pour), [0.105, 0.120, 0.160], night), sun: [x, y, (1 - 0.85 * cover) * (moon ? 0.9 : 1) * Math.max(0, 1 - 1.25 * pour), moon ? 1 : 0], cover: full * 0.98, stars: night * (1 - 0.8 * cover) * (1 - pour) };
+    return { top: mix(mix(top, slate, 0.88 * pour * (1 - night)), dim, 0.5 * pour * night), low: mix(mix(low, mix([0.20, 0.235, 0.285], [0.40, 0.44, 0.50], white), 0.85 * pour * (1 - night)), [0.050, 0.066, 0.105], 0.5 * pour * night), cloud: mix(mix([0.62, 0.66, 0.72], mix([0.25, 0.28, 0.335], [0.46, 0.50, 0.56], white), pour), [0.105, 0.120, 0.160], night), sun: [x, y, (1 - 0.85 * cover) * (moon ? 0.9 : 1) * Math.max(0, 1 - 1.6 * pour), moon ? 1 : 0], cover: full * 0.98, stars: night * (1 - 0.8 * cover) * Math.max(0, 1 - 1.6 * pour) };
   }
   return { top: mix(top, grey, cover * 0.6 * (1 - night)), low: mix(low, grey, cover * 0.55 * (1 - night)), cloud: mix([0.62, 0.66, 0.72], [0.10, 0.12, 0.17], Math.max(night, cover * 0.55)), sun: [x, y, (1 - 0.85 * cover) * (moon ? 0.9 : 1), moon ? 1 : 0], cover, stars: night * (1 - 0.8 * cover) };
 }
@@ -271,6 +278,8 @@ export class WeatherLayer {
   private drift = 0;
   /** v14 open sky: how hard it pours, 0 to 1. 0 keeps v13's picture. */
   pour = 0;
+  /** v14 lightning: across, up, how bright. */
+  bolt: [number, number, number] = [0, 0, 0];
   /** And how much of that is snow. */
   white = 0;
   private lastClock = -1;
@@ -457,6 +466,7 @@ export class WeatherLayer {
     gl.uniform4f(u.u_sun, ...a.sun);
     gl.uniform4f(u.u_k, a.cover, this.drift, a.stars, this.gw / this.gh);
     gl.uniform1f(u.u_pour, this.pour);
+    gl.uniform3f(u.u_bolt, this.bolt[0], this.bolt[1], this.bolt[2]);
     gl.uniform1i(u.u_direct, direct ? 1 : 0);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.noise); gl.uniform1i(u.u_n, 0);
   }
