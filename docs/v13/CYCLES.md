@@ -70,6 +70,8 @@ differ by 1 of 255 in 2 and 4 of 5.3 million values.
 ## Checks
 Vitest 212 of 212 after the last rule change. App check in Chromium 20 of 20: picker, weather sheet, snow brush, replay, saves, older
 saves copied, Classic, offline, both benchmarks. Type check clean. Three engines equal. 100,000 ticks exact.
+Whole-app touch checks on the packed build: Chromium 31 of 31, WebKit 15 of 15. (WebKit's first run failed one offline check because a server left over from another run
+still answered on the same port; clean on the second run with that server stopped.)
 
 ## Open
 - Meadow can drop to one or two kinds for a while. v14 gives plants genes that fit them to their place.
