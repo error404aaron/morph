@@ -3,6 +3,7 @@ import { chance } from './rng';
 import type { Params, World } from './world';
 import { eraseLiquid, pourCell, type Pour } from './fluid';
 import { cutPlants, sow } from './plants';
+import { setBolts } from './strike';
 import { eraseSnow, pourSnow, setEnv, type EnvKey } from './env';
 import { dropFrame, LV, makeFrame, setLife, type LifeKey } from './life';
 import { setRules, type Rule } from './custom';
@@ -77,7 +78,7 @@ export function applyInput(w: World, inp: Input): void {
     return;
   }
   if (inp.k === 'env') {
-    if (w.ext?.env) setEnv(w, w.ext.env, inp.key, inp.value);
+    if (inp.key === 'bolts') setBolts(w, inp.value); else if (w.ext?.env) setEnv(w, w.ext.env, inp.key, inp.value);
     return;
   }
   if (inp.k === 'life') {

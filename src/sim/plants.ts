@@ -1226,6 +1226,21 @@ export function cutPlants(w: World, p: Plants, cx: number, cy: number, r: number
   if (w.ext!.env) w.ext!.env.known = false;
 }
 
+/** v14: takes away every part above ground that stands in a burnt cell, with what it carried; water and nutrients stay where it stood. */
+export function burnPlants(w: World, p: Plants, burnt: (cell: number) => boolean): void {
+  p.dead.fill(0, 0, p.n);
+  let any = false;
+  for (let i = 0; i < p.n; i++) {
+    if (p.kind[i] === NK.ROOT) continue;
+    const c = cellOf(w, p.x[i], p.y[i]);
+    if (c >= 0 && burnt(c)) { p.dead[i] = 1; any = true; }
+  }
+  if (!any) return;
+  clear(w, w.ext!.fluid!, p, false);
+  mapRoots(w, p);
+  if (w.ext!.env) w.ext!.env.known = false;
+}
+
 /** Puts nutrients into every grain of a stretch of ground. */
 export function feedSoil(w: World, p: Plants, x0: number, y0: number, x1: number, y1: number, each: number): void {
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {

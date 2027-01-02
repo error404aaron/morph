@@ -520,7 +520,7 @@ function wash(w: World, f: Fluid, e: Env): void {
 }
 
 // ---------- tools ----------
-export type EnvKey = 'rule' | 'mode' | 'wind' | 'warm' | 'hour' | 'season';
+export type EnvKey = 'rule' | 'mode' | 'wind' | 'warm' | 'hour' | 'season' | 'bolts';
 /** A change of weather. `rule` takes the bit, negative to switch it off. */
 export function setEnv(w: World, e: Env, key: EnvKey, value: number): void {
   const v = Math.round(value);

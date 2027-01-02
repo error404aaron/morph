@@ -176,8 +176,10 @@ export class ClassicRenderer implements WorldRenderer {
       px[i] = c;
     }
     if (w.ext?.life && !heatView) drawLife(px, w, w.ext.life);
+    if (w.ext?.strikes && !heatView) { const g = w.ext.strikes.glass; for (let i = 0; i < w.n; i++) if (g[i]) px[i] = w.temp[i] > 0.6 ? rgba(255, 170, 70) : rgba(178, 202, 176); }
     if (w.ext?.plants && !heatView) drawPlants(px, W, w.h, w.ext.plants);
     if (w.ext?.env && !heatView) drawWeather(px, W, w.h, w.ext.env);
+    if (w.ext?.strikes && !heatView && w.ext.strikes.burning !== 0) { const f = w.ext.strikes.fire; for (let i = W; i < w.n; i++) if (f[i]) { px[i] = rgba(255, 196, 84); px[i - W] = rgba(244, 112, 30); } }
     this.offCtx.putImageData(this.img, 0, 0);
     const ctx = this.ctx;
     const d = this.dpr;

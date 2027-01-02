@@ -4,6 +4,7 @@ import { hashWorld } from './hash';
 import { createFluid, FLUID_ARRAYS, FR_KNOWN, type Tap } from './fluid';
 import { createPlants, GROUND_ARRAYS, mapRoots, MAX_NODES, NODE_ARRAYS, PLANT_ARRAYS, PR_KNOWN } from './plants';
 import { copyTip, type Tip } from './topple';
+import { createStrikes } from './strike';
 import { CLIMATE_KEYS, createEnv, DROP_ARRAYS, ENV_NUMBERS, EV_KNOWN, MAX_DROPS, type Climate } from './env';
 import { createLife, LIFE_ARRAYS, LIFE_NUMBERS, LV_KNOWN, MAX_RULES } from './life';
 import { cleanRule, type Rule } from './custom';
@@ -50,6 +51,8 @@ interface SnapshotV2 extends SnapshotV1 {
   fluid?: FluidSnap;
   plants?: PlantSnap;
   env?: EnvSnap;
+  /** v14 strikes. */
+  strikes?: { v: Record<string, number>; rng: string; fire: string; glass: string };
   life?: LifeSnap;
 }
 interface LifeSnap {
@@ -151,6 +154,8 @@ export function snapshot(w: World): SnapshotV2 {
   }
   const e = w.ext?.env;
   if (e) s.env = { v: Object.fromEntries(ENV_NUMBERS.map((k) => [k, e[k]])), climate: { ...e.climate }, rng: toB64(e.rng), snow: toB64(e.snow), a: Object.fromEntries(DROP_ARRAYS.map((k) => [k, toB64(e[k].subarray(0, e.n))])) };
+  const k = w.ext?.strikes;
+  if (k) s.strikes = { v: { bolts: k.bolts, next: k.next }, rng: toB64(k.rng), fire: toB64(k.fire), glass: toB64(k.glass) };
   const l = w.ext?.life;
   if (l) s.life = { v: Object.fromEntries(LIFE_NUMBERS.map((k) => [k, l[k]])), rng: toB64(l.rng), custom: l.custom.map((r) => ({ ...r })), a: Object.fromEntries(LIFE_ARRAYS.map((k) => [k, toB64(l[k])])) };
   return s;
@@ -206,6 +211,15 @@ export function restore(s: SnapshotV2): World {
       e.anySnow = true;
       w.ext.env = e;
     }
+    const z = s.strikes;
+    if (z && v) {
+      if (!(z.v.bolts >= 0 && z.v.bolts <= 2) || !(z.v.next >= 0 && z.v.next <= 1e4)) throw new Error('Save is corrupt: bad strikes');
+      const k = createStrikes(w.n, 0);
+      k.bolts = z.v.bolts; k.next = z.v.next;
+      fill(k.rng, z.rng, 'strike rng'); fill(k.fire, z.fire, 'fire'); fill(k.glass, z.glass, 'glass');
+      if (k.glass.some((g) => g > 1)) throw new Error('Save is corrupt: bad strikes');
+      w.ext.strikes = k;
+    }
     const u = s.life;
     if (u) {
       if (LIFE_NUMBERS.some((k) => !Number.isFinite(u.v[k])) || !Array.isArray(u.custom) || u.custom.length > MAX_RULES) throw new Error('Save is corrupt: bad structure');
@@ -232,7 +246,7 @@ export function makeSave(
 ): SaveFile {
   return {
     format: SAVE_FORMAT,
-    version: current.ext?.life || base.ext?.life ? 5 : current.ext?.env || base.ext?.env ? 4 : current.ext?.plants || base.ext?.plants ? 3 : current.ext || base.ext ? 2 : 1,
+    version: current.ext?.life || base.ext?.life || current.ext?.strikes || base.ext?.strikes ? 5 : current.ext?.env || base.ext?.env ? 4 : current.ext?.plants || base.ext?.plants ? 3 : current.ext || base.ext ? 2 : 1,
     name,
     createdAt: new Date().toISOString(),
     experimentId,

@@ -45,6 +45,7 @@ export class VisualState {
    * matter instead of popping. Visual only.
    */
   readonly dyn: Float32Array;
+  private looks: Uint8Array | null = null;
   private wv: Float32Array;
   private waveAcc = 0;
   /** Wave strength (0 disables the ripple, e.g. for the v4 styles). */
@@ -72,7 +73,13 @@ export class VisualState {
   /** Advance visual state toward the world. dt in ms. Returns true when presence was snapped (reset/jump). */
   update(world: World, dt: number): boolean {
     const n = this.n;
-    const type = world.type;
+    let type = world.type;
+    const melted = world.ext?.strikes?.glass;
+    if (melted) { // v14: glass lies in the sand it was made from; strike14.ts draws it over the sand
+      this.looks ??= new Uint8Array(n);
+      type = this.looks;
+      for (let i = 0; i < n; i++) type[i] = melted[i] ? M.FEED : world.type[i];
+    }
     const pres = this.presence;
     const vis = this.visMat;
     const prev = this.prevType;

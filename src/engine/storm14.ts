@@ -2,7 +2,8 @@
  * v14 lightning: a light of its own, apart from rain. Now and then a bolt stands in the sky and, for a moment, everything is seen by it:
  * the cloud round it from inside, the land, matter, water and plants, what is falling, and the controls.
  *
- * For the eye only, like the open sky: it is in no save, hash or replay, and nothing in the world feels it.
+ * For the eye only, like the open sky: it is in no save, hash or replay, and nothing in the world feels it. In a world whose strikes act
+ * (sim/strike.ts) the order is turned round: the world strikes, and this shows that bolt and no other, ending where it came down.
  *
  * Flashing light can harm. The published limit (WCAG 2.3.1) is three flashes in any second, whatever their size. Real lightning flickers
  * many times more often than that, so it is not copied: a strike here is one flash and at most one weaker one after it, and the next
@@ -84,6 +85,9 @@ export class Storm {
   x = 0.5;
   y = 0.9;
   strikes = 0;
+  /** The world decides when and where (sim/strike.ts); this only shows it. */
+  acts = false;
+  private foot = 0; // how far down the bolt ends; 0 for the ground
   private bolt = false;
   private twice = false;
   private start = -1e9;
@@ -104,8 +108,9 @@ export class Storm {
     if (this.often === 0 && this.flash === 0) { this.next = -1; return; }
     const [a, b] = GAPS[this.often] ?? GAPS[0];
     if (this.next > clock + 60 || clock < this.start) { this.next = -1; this.start = -1e9; } // the clock began again
-    if (this.often > 0 && this.next < 0) this.next = clock + Math.max(1.2, Math.min(a * 0.5, LEAST_GAP) * (0.4 + this.rnd()), this.start + LEAST_GAP - clock);
-    if (this.often > 0 && clock >= this.next) { this.strike(clock); this.next = clock + Math.max(LEAST_GAP, a + (b - a) * this.rnd()); }
+    if (this.acts) this.next = -1;
+    else if (this.often > 0 && this.next < 0) this.next = clock + Math.max(1.2, Math.min(a * 0.5, LEAST_GAP) * (0.4 + this.rnd()), this.start + LEAST_GAP - clock);
+    if (!this.acts && this.often > 0 && clock >= this.next) { this.strike(clock); this.next = clock + Math.max(LEAST_GAP, a + (b - a) * this.rnd()); }
     this.flash = flashAt(clock - this.start, this.twice, this.calm);
   }
   /** One strike, now. */
@@ -116,8 +121,23 @@ export class Storm {
     this.twice = this.rnd() < 0.6;
     this.x = 0.12 + 0.76 * this.rnd();
     this.y = this.bolt ? 0.86 : 0.62 + 0.3 * this.rnd();
+    this.foot = 0;
     this.n = 0;
     if (this.bolt) this.grow();
+  }
+  /** A strike of the world, at a cell. Too soon after the last one it is not shown, however fast the world runs: the limit on flashes stands. */
+  land(clock: number, x: number, y: number): boolean {
+    if (this.often === 0 || (clock >= this.start && clock - this.start < LEAST_GAP)) return false;
+    this.start = clock;
+    this.strikes++;
+    this.bolt = true;
+    this.twice = this.rnd() < 0.6;
+    this.x = Math.max(0, Math.min(1, (x - 0.5) / (this.gw - 2)));
+    this.y = 0.86;
+    this.foot = y + 0.8;
+    this.n = 0;
+    this.grow();
+    return true;
   }
 
   /** A bolt: a broken line from cloud to ground, each half thrown to one side of the last, and a few branches that do not arrive. */
@@ -133,7 +153,8 @@ export class Storm {
       for (let f = 0; f < forks; f++) { const i = Math.floor(m * (0.15 + 0.6 * this.rnd())), a = p[i], side = this.rnd() < 0.5 ? -1 : 1, far = 16 + 26 * this.rnd(); line(a[0], a[1], a[0] + side * far * (0.5 + 0.5 * this.rnd()), a[1] + far * (0.7 + 0.6 * this.rnd()), 5, wide * 0.55, lit * 0.5, 0); }
     };
     const W = this.gw - 2, H = this.gh - 2, x = 1 + this.x * W;
-    line(x, 1 - 0.22 * H, x + (this.rnd() - 0.5) * 46, 1 + 0.975 * H, 17, 3.1, 1, 3);
+    if (this.foot > 0) line(x + (this.rnd() - 0.5) * 30, 1 - 0.22 * H, x, this.foot, 15, 3.1, 1, 3);
+    else line(x, 1 - 0.22 * H, x + (this.rnd() - 0.5) * 46, 1 + 0.975 * H, 17, 3.1, 1, 3);
     this.dirty = true;
   }
 

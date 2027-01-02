@@ -71,5 +71,6 @@ export function hashWorld(w: World): string {
   if (w.ext?.plants) h = hashPlants(h, w);
   if (w.ext?.env) h = hashEnv(h, w);
   if (w.ext?.life) h = hashLife(h, w);
+  if (w.ext?.strikes) { const s = w.ext.strikes; h = fnv(fnv(fnv(h, bytesOf(s.fire)), bytesOf(s.glass)), bytesOf(s.rng)); h = fnv(h, bytesOf(new Float64Array([s.bolts, s.next]))); }
   return h.toString(16).padStart(8, '0');
 }
