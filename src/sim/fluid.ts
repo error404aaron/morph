@@ -243,7 +243,7 @@ export function stepFluid(w: World, f: Fluid): void {
 }
 
 /** Finds the wet stretch of every row, one cell wider on each side and taking in the rows above and below. */
-function spans(w: World, f: Fluid): boolean {
+export function spans(w: World, f: Fluid): boolean {
   return f.hold !== 0 ? loose(w, f) : extent(w, f, f.liq);
 }
 /** v12: where plants grow nearly all ground is damp, and damp ground is at rest: only what is free to move counts as wet. */
@@ -431,11 +431,8 @@ function cohesion(w: World, f: Fluid): void {
 const GATHER = 48;
 const EDGE = 128;
 
-/**
- * One step: what crosses the edge to the right of and below every cell, worked out from the amounts before the step, so the
- * order of the cells does not matter. Then all of it at once.
- */
-function flow(w: World, f: Fluid, weight: boolean): void {
+/** What every cell wants to hand on to the right and below, from the amounts as they are. True where a cell would give more than it holds. */
+export function wishes(w: World, f: Fluid, weight: boolean): boolean {
   const { liq, cls, ice, p, qr, qd, out, s, x0, x1, fr, fd } = f;
   const W = w.w, H = w.h;
   const { gx, gy } = w.params;
@@ -461,7 +458,18 @@ function flow(w: World, f: Fluid, weight: boolean): void {
 
   // v15: the edges to the right and the edges below, one kind at a time. What an edge carries depends on nothing but the
   // amounts before the step, so the order changes no result, and each pass asks fewer questions per cell.
-  const over = (edges(w, f, 0, 1, gx, fx, qr, fr, weight) ? 1 : 0) | (edges(w, f, 1, W, gy, fy, qd, fd, weight) ? 1 : 0);
+  const a = edges(w, f, 0, 1, gx, fx, qr, fr, weight), b = edges(w, f, 1, W, gy, fy, qd, fd, weight);
+  return a || b;
+}
+
+/**
+ * One step: what crosses the edge to the right of and below every cell, worked out from the amounts before the step, so the
+ * order of the cells does not matter. Then all of it at once.
+ */
+function flow(w: World, f: Fluid, weight: boolean): void {
+  const { liq, qr, qd, out, x0, x1 } = f;
+  const W = w.w, H = w.h;
+  const over = wishes(w, f, weight);
 
   // a cell never gives more than it holds
   if (over) for (let y = 0; y < H; y++) {

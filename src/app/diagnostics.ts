@@ -8,6 +8,7 @@ import { MODULES } from './modules';
 import { mb, worldBytes } from './memory';
 import { getSave, listSaves } from './storage';
 import { whole } from './recovery';
+import { chipLine } from './gpuwater';
 
 export interface Line { name: string; ok: boolean | null; text: string }
 const pause = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
@@ -56,6 +57,8 @@ export async function* run(f: Facts): AsyncGenerator<Line> {
   const b = worldBytes(f.world), sum = Object.values(b).reduce((x, y) => x + y, 0);
   yield { name: 'Memory', ok: true, text: `World ${mb(sum)}. Record ${f.log} entries, about ${mb(f.logBytes)}. ${f.gpu ? `Pictures ${mb(f.gpu.bytes)} in ${f.gpu.count}.` : 'Classic keeps no pictures on the chip.'}` };
   yield { name: 'Graphics', ok: f.lost === 0, text: `${f.chip}${f.lost ? `. The phone has taken the picture away ${f.lost} times since the start` : ''}` };
+  await pause();
+  yield chipLine(f.world.ext?.fluid && (f.world.params.gx || f.world.params.gy) ? f.world : getExperiment('pond').build(1));
   yield { name: 'Heat', ok: f.warm ? null : true, text: f.warm ? `A tick costs ${Math.round((f.strain - 1) * 100)}% more than in this scene's first minute: the phone has slowed itself down.` : 'No sign that the phone has slowed itself down.' };
   yield await saves();
   yield await offline();
