@@ -9,9 +9,9 @@ export interface SaveRecord {
 }
 export type SaveMeta = Omit<SaveRecord, 'bytes'> & { size: number };
 
-// v13 keeps its saves in a list of its own: it reads what every older MORPH saved, but its weather scenes would not open there.
-const DB = 'morph-v13';
-const OLD_DBS = ['morph', 'morph-v11', 'morph-v12'];
+// v14 keeps its saves in a list of its own: it reads what every older MORPH saved, but its own scenes would not open there.
+const DB = 'morph-v14';
+const OLD_DBS = ['morph', 'morph-v11', 'morph-v12', 'morph-v13'];
 const STORE = 'saves';
 
 function open(): Promise<IDBDatabase> {
@@ -50,7 +50,7 @@ export async function listSaves(): Promise<SaveMeta[]> {
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
-/** Copies the saves of the older versions into v13's list (never the other way, and nothing there is changed). */
+/** Copies the saves of the older versions into v14's list (never the other way, and nothing there is changed). */
 export async function copyOlderSaves(): Promise<number> {
   let n = 0;
   for (const name of OLD_DBS) n += await copyFrom(name);
@@ -75,9 +75,9 @@ async function copyFrom(OLD_DB: string): Promise<number> {
     let n = 0;
     for (const r of all) {
       const auto = r.id === 'autosave', wet = OLD_DB !== 'morph';
-      const id = auto ? (wet ? 'v11-autosave' : 'older-autosave') : r.id;
+      const id = auto ? (wet ? OLD_DB.slice(6) + '-autosave' : 'older-autosave') : r.id;
       if (have.has(id)) continue;
-      await putSave({ ...r, id, name: auto ? (wet ? 'v11 autosave' : 'Older autosave') : r.name });
+      await putSave({ ...r, id, name: auto ? (wet ? OLD_DB.slice(6) + ' autosave' : 'Older autosave') : r.name });
       n++;
     }
     return n;

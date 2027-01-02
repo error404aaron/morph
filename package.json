@@ -1,6 +1,6 @@
 {
   "name": "morph",
-  "version": "13.10.0-exp.1",
+  "version": "14.10.0-exp.1",
   "description": "MORPH v13: programmable-matter simulation PWA with the MORPH Engine 3D renderer, water, living plants, weather and seasons",
   "scripts": {
     "dev": "vite",

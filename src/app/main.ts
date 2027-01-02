@@ -6,6 +6,10 @@ import { FULL, type Pour } from '../sim/fluid';
 import { MAX_PLANTS, nutrientTotal, plantStats, PS, SPECIES, waterTotal } from '../sim/plants';
 import { PLANT_SCENES } from '../sim/scenes12';
 import { WEATHER_SCENES } from '../sim/scenes13';
+import { LIFE_SCENES } from '../sim/scenes14';
+import { LV, LV_NAMES, MAX_RULES, webNutrients, boundTotal, type Life } from '../sim/life';
+import { BESIDE, cleanRule, ODDS, PRESETS, TURNS, WHENS, type Rule } from '../sim/custom';
+import { cellStats, likes } from '../sim/cells';
 import { airWarmth, DAY, drynessOf, EV, EV_NAMES, FREE_WIND, seasonOf, SEASONS, SKY, sunOf, type EnvKey } from '../sim/env';
 import { M, MATERIAL_NAMES } from '../sim/materials';
 import { step } from '../sim/step';
@@ -45,7 +49,8 @@ const PREF_NS = typeof location !== 'undefined' && /^\/morph\/(index\.html)?$/.t
   : typeof location !== 'undefined' && /^\/morph\/v10\//.test(location.pathname) ? 'morph.v10p.' // v10: likewise
   : typeof location !== 'undefined' && /^\/morph\/v11\//.test(location.pathname) ? 'morph.v11p.'
   : typeof location !== 'undefined' && /^\/morph\/v12\//.test(location.pathname) ? 'morph.v12p.' // v12: likewise
-  : typeof location !== 'undefined' && /^\/morph\/v13\//.test(location.pathname) ? 'morph.v13p.' : 'morph.'; // v13: likewise
+  : typeof location !== 'undefined' && /^\/morph\/v13\//.test(location.pathname) ? 'morph.v13p.'
+  : typeof location !== 'undefined' && /^\/morph\/v14\//.test(location.pathname) ? 'morph.v14p.' : 'morph.'; // v13, v14: likewise
 // v8.2.15: where the sustained run keeps its progress (one run, overwritten by the next)
 const SUSTAIN_KEY = PREF_NS + 'v8.sustain';
 // v8.2.15-rc.1: the last touch test
@@ -120,6 +125,7 @@ const MAX_REBUILDS = 2;
 const PREF_RENDERER = 'morph.v7.renderer';
 const PREF_QUALITY = 'morph.quality';
 const PREF_DYNAMICS = 'morph.v7.dynamics';
+const PREF_LOAD14 = PREF_NS + 'v14.load'; // '1' shows the load in built walls
 const PREF_SKY13 = PREF_NS + 'v13.sky'; // '0' hides the painted sky in worlds with weather
 // v8 rendering effects: each can be switched off (all off = the v7 image) and has a strength slider
 const PREF_FX8 = PREF_NS + 'v8.fx';
@@ -333,6 +339,7 @@ class App {
         const g = new EngineRenderer(canvas, w, gh, this.quality, 'materials');
         g.dynamics = readPref(PREF_DYNAMICS) !== '0';
         g.sky13 = readPref(PREF_SKY13) !== '0';
+        g.load14 = readPref(PREF_LOAD14) === '1';
         const f8 = readFx8();
         g.fx8 = f8.fx;
         g.s8.set(f8.s);
@@ -482,8 +489,9 @@ class App {
     dock.append(mats, tools, transport);
     root.append(dock);
     root.append(h('<div class="scrim" id="scrim"></div>'));
-    root.append(h('<button class="sky-btn" id="sky-btn" aria-haspopup="dialog" aria-label="Weather" hidden><span id="sky-line"></span><span class="caret">▼</span></button>'));
-    root.append(this.buildExperimentSheet(), this.buildMenuSheet(), this.buildBenchSheet(), this.buildSkySheet());
+    root.append(h('<div class="pills"><button class="sky-btn" id="sky-btn" aria-haspopup="dialog" aria-label="Weather" hidden><span id="sky-line"></span><span class="caret">▼</span></button><button class="sky-btn" id="life-btn" aria-haspopup="dialog" aria-label="Matter and rules" hidden><span id="life-line"></span><span class="caret">▼</span></button></div>'));
+    root.append(this.buildExperimentSheet(), this.buildMenuSheet(), this.buildBenchSheet(), this.buildSkySheet(), this.buildLifeSheet());
+    $('#life-btn').addEventListener('click', () => { this.openSheet('life-sheet'); this.ruleText = ''; this.syncLife(); });
     $('#sky-btn').addEventListener('click', () => { this.openSheet('sky-sheet'); this.syncSky(); });
 
     $('#exp-btn').addEventListener('click', () => this.openSheet('exp-sheet'));
@@ -591,7 +599,103 @@ class App {
       sky.append(b);
     }
     sheet.append(sky);
+    sheet.append(h('<h3>Emergence</h3>'));
+    const life = h('<div class="cards" id="life-cards"></div>');
+    for (const ex of LIFE_SCENES) {
+      const b = h(`<button class="card" data-exp="${ex.id}"><span class="t">${ex.name}</span><span class="d">${ex.blurb}</span></button>`);
+      b.addEventListener('click', () => {
+        this.pour = null;
+        this.seed = ex.id === 'threads' ? 2 : null;
+        this.mat = ex.id === 'climates' || ex.id === 'givers' ? M.REPLICATOR : ex.id === 'mending' || ex.id === 'city' ? M.WALL : M.FEED;
+        this.tool = ex.id === 'mending' ? 'cut' : 'draw';
+        this.loadExperiment(ex.id, 1);
+        this.closeSheets();
+      });
+      life.append(b);
+    }
+    sheet.append(life);
     return sheet;
+  }
+
+  /** v14: what matter does by itself, a switch for each part, and a person's own rules. Every change is an input, so a replay makes it too. */
+  private buildLifeSheet(): HTMLElement {
+    const sheet = h(`<div class="sheet" id="life-sheet" role="dialog" aria-label="Matter and rules"><div class="grab"></div>
+      <h2>Matter</h2>
+      <p class="muted small" id="life-now"></p>
+      <div class="row-between" id="life-load-row"><span>Show the load</span><button class="switch" id="life-load" role="switch" aria-checked="false" aria-label="Show the load"></button></div>
+      <h3>My rules</h3>
+      <div id="rule-list"></div>
+      <div class="btn-row"><button class="btn" id="rule-add">Add a rule</button>${PRESETS.map((p, i) => `<button class="btn" data-preset="${i}">${p.name}</button>`).join('')}<button class="btn" id="rule-clear">Clear</button></div>
+      <p class="muted small">Up to ${MAX_RULES}, tried from the top. They are kept in saves and repeat exactly in a replay.</p>
+      <h3>Parts</h3>
+      ${LV_NAMES.map(([k, n]) => `<div class="row-between"><span>${n}</span><button class="switch" data-part="${LV[k]}" role="switch" aria-checked="true" aria-label="${n}"></button></div>`).join('')}
+      <p class="muted small">Switching a part off stops it in this world. Everything else goes on.</p>
+    </div>`);
+    const put = (list: Rule[]): void => {
+      const l = this.engine.world.ext?.life;
+      if (!l || this.replay) return;
+      this.engine.queue({ k: 'rules', rules: list.slice(0, MAX_RULES) });
+      if (list.length > 0 && !(l.rules & LV.custom)) this.engine.queue({ k: 'life', key: 'rule', value: LV.custom });
+      if (!this.playing) this.engine.flush();
+      this.dirty = true;
+      requestAnimationFrame(() => requestAnimationFrame(() => this.syncLife()));
+    };
+    const now = (): Rule[] => (this.engine.world.ext?.life?.custom ?? []).map((r) => ({ ...r }));
+    $('#rule-add', sheet).addEventListener('click', () => put([...now(), { a: M.FEED, b: M.HEATER, when: 0, odds: 1, to: M.CRYSTAL, bto: 7 }]));
+    $('#rule-clear', sheet).addEventListener('click', () => put([]));
+    sheet.querySelectorAll<HTMLElement>('[data-preset]').forEach((b) => b.addEventListener('click', () => put(PRESETS[Number(b.dataset.preset)].rules.map((r) => ({ ...r })))));
+    $('#rule-list', sheet).addEventListener('change', (e) => {
+      const s = e.target as HTMLSelectElement, row = s.closest('[data-rule]') as HTMLElement | null;
+      if (!row) return;
+      const list = now(), i = Number(row.dataset.rule), r = cleanRule({ ...list[i], [s.name]: Number(s.value) });
+      if (r) { list[i] = r; put(list); }
+    });
+    $('#rule-list', sheet).addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest('[data-del]') as HTMLElement | null; if (b) put(now().filter((_, i) => i !== Number(b.dataset.del))); });
+    $('#life-load', sheet).addEventListener('click', () => { const r = this.renderer.kind === 'engine' ? (this.renderer as EngineRenderer) : null; if (!r) return; r.load14 = !r.load14; writePref(PREF_LOAD14, r.load14 ? '1' : '0'); this.syncLife(); });
+    sheet.querySelectorAll<HTMLElement>('[data-part]').forEach((b) => b.addEventListener('click', () => {
+      const v = Number(b.dataset.part), l = this.engine.world.ext?.life;
+      if (!l || this.replay) return;
+      this.engine.queue({ k: 'life', key: 'rule', value: l.rules & v ? -v : v });
+      if (!this.playing) this.engine.flush();
+      this.dirty = true;
+      requestAnimationFrame(() => requestAnimationFrame(() => this.syncLife()));
+    }));
+    return sheet;
+  }
+
+  private ruleText = '';
+  private lifeText = '';
+  /** One line on what matter is doing. */
+  private lifeLine(w: World, l: Life): string {
+    const out: string[] = [];
+    let built = 0, broken = 0, most = 0;
+    if (l.rules & (LV.stress | LV.heal | LV.adapt)) for (let i = 0; i < w.n; i++) if (l.frame[i]) { built++; if (l.brk[i]) broken++; if (l.use[i] > most) most = l.use[i]; }
+    if (built) out.push(`load ${Math.min(999, Math.round(most * 100))}%`, broken ? `${broken} cracks` : 'sound');
+    if (l.rules & LV.breed) {
+      const c = (t: number) => `${Math.round((likes(t) * 1000 - 100) * 0.192)}°`, a = cellStats(w, l, 0, w.w >> 2), b = cellStats(w, l, w.w - (w.w >> 2)), all = cellStats(w, l);
+      if (l.rules & LV.share) out.push(`${all.n} living`, `giving ${Math.round(all.mean[2] / 2.55)}%`);
+      else out.push(a.n && b.n ? `left likes ${c(a.mean[0])}, right ${c(b.mean[0])}` : `${all.n} living`);
+    }
+    if (l.rules & LV.web && w.ext!.plants) { let n = 0; for (let i = 0; i < l.carriers; i++) if (l.cn[i] > 0) n++; out.push(`${n} loads under way`); }
+    if (l.rules & LV.custom) out.push(l.custom.length === 1 ? '1 rule' : `${l.custom.length} rules`);
+    return out.slice(0, 2).join(' · ') || 'at rest';
+  }
+  syncLife(): void {
+    const w = this.replay ? this.replay.world : this.engine.world, l = w.ext?.life, btn = $('#life-btn');
+    if (btn.hidden === !!l) { btn.hidden = !l; document.body.classList.toggle('has-life', !!l); this.onResize(); }
+    if (!l) return;
+    const text = this.lifeLine(w, l);
+    if (text !== this.lifeText) { this.lifeText = text; $('#life-line').textContent = text; }
+    if (!$('#life-sheet').classList.contains('open')) return;
+    $('#life-now').textContent = text[0].toUpperCase() + text.slice(1) + '.';
+    document.querySelectorAll<HTMLElement>('#life-sheet [data-part]').forEach((b) => b.setAttribute('aria-checked', String((l.rules & Number(b.dataset.part)) !== 0)));
+    const load = $('#life-load') as HTMLButtonElement, eng = this.renderer.kind === 'engine' ? (this.renderer as EngineRenderer) : null;
+    load.disabled = !eng; load.setAttribute('aria-checked', String(!!eng && eng.load14));
+    const rules = JSON.stringify(l.custom);
+    if (rules === this.ruleText) return;
+    this.ruleText = rules;
+    const pick = (name: string, list: string[], v: number, from = 0): string => `<select name="${name}" aria-label="${name}">${list.map((n, i) => (i < from ? '' : `<option value="${i}"${i === v ? ' selected' : ''}>${n}</option>`)).join('')}</select>`;
+    $('#rule-list').innerHTML = l.custom.map((r, i) => `<div class="rule" data-rule="${i}"><div>${pick('a', BESIDE.slice(0, 7), r.a, 1)}<span>beside</span>${pick('b', BESIDE, r.b)}</div><div>${pick('when', WHENS, r.when)}${pick('odds', ODDS, r.odds)}</div><div><span>turn into</span>${pick('to', TURNS, r.to)}<span>and</span>${pick('bto', TURNS, r.bto)}<button class="del" data-del="${i}" aria-label="Remove rule ${i + 1}">✕</button></div></div>`).join('') || '<p class="muted small">None yet. Add one, or start from an example.</p>';
   }
 
   /** v13: what the sky does, the time, and a switch for each part of the weather. Every change is an input, so a replay makes it too. */
@@ -922,6 +1026,7 @@ class App {
     $('#exp-name').textContent = ex.name;
     if (this.pour === 'snow' && !this.sky) this.pour = null;
     this.syncSky();
+    this.syncLife();
     document.querySelectorAll<HTMLElement>('[data-exp]').forEach((c) => c.setAttribute('aria-current', String(c.dataset.exp === ex.id)));
   }
 
@@ -1657,6 +1762,7 @@ class App {
     this.fps = this.fps * 0.95 + (1000 / Math.max(dt, 1)) * 0.05;
     if ((this.engine.world.tick & 15) === 0 || !this.playing) {
       if (this.sky) this.syncSky();
+      if (this.engine.world.ext?.life) this.syncLife();
       // v10.10: with v10 parts on, the box shows the quality and the rate and never changes size; the tick is in the menu
       const lean = this.renderer.kind === 'engine' && (this.renderer as EngineRenderer).lean10, gl = this.renderer.kind !== 'classic';
       if (document.body.classList.contains('lean') !== lean) document.body.classList.toggle('lean', lean); // v10.10: bars without live blur (it reread the picture behind them on every frame)
@@ -2037,7 +2143,8 @@ class App {
       render: this.renderer.stats(),
       replaying: !!this.replay,
       water: w.ext?.fluid ? { total: waterTotal(w) / FULL, exact: waterTotal(w) === w.ext.fluid.added, pour: this.pour } : null,
-      plants: w.ext?.plants ? { ...plantStats(w.ext.plants), exact: nutrientTotal(w.ext.plants) === w.ext.plants.given, seed: this.seed } : null,
+      plants: w.ext?.plants ? { ...plantStats(w.ext.plants), exact: nutrientTotal(w.ext.plants) + (w.ext.life ? webNutrients(w.ext.life) : 0) === w.ext.plants.given, seed: this.seed } : null,
+      life: w.ext?.life ? { line: this.lifeText, exact: boundTotal(w.ext.life) === w.ext.life.bound, rules: w.ext.life.rules, custom: w.ext.life.custom.length, built: w.ext.life.frame.reduce((t, v) => t + v, 0) } : null,
       swControlled: !!navigator.serviceWorker?.controller,
     };
   }

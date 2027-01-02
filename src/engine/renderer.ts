@@ -34,6 +34,7 @@ import { air10FS } from './shaders/air10';
 import { WaterLayer } from './water11';
 import { PlantLayer } from './plants12';
 import { hourTint, WeatherLayer } from './weather13';
+import { LifeLayer } from './life14';
 import { TONEMAP } from './shaders/common';
 
 export interface EngineLevel {
@@ -449,6 +450,9 @@ export class EngineRenderer implements WorldRenderer {
   plants12: PlantLayer | null = null;
   /** v13 weather, made when a world with it is first drawn. */
   weather13: WeatherLayer | null = null;
+  /** v14 structure and threads, made when a world with them is first drawn; and whether the load is shown in colour. */
+  life14: LifeLayer | null = null;
+  load14 = false;
   /** v13: whether a world with weather shows its sky on the plate. */
   sky13 = true;
   private sun13: [number, number, number] = [0, 0, 1];
@@ -627,6 +631,7 @@ export class EngineRenderer implements WorldRenderer {
     this.water11 = null; // v11: likewise, made again when needed
     this.plants12 = null; // v12: likewise
     this.weather13 = null; // v13: likewise
+    this.life14 = null;
     const fl = gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float');
     this.hdr = !!fl;
     this.direct = !this.hdr;
@@ -1398,6 +1403,8 @@ export class EngineRenderer implements WorldRenderer {
     const light12 = sky13 ? this.sunlight13(hourTint(sky13).slant) : this.style.light.dir;
     const grown = !!w.ext?.plants && !this.skip.has('plants') && this.plants12!.prepare(w, light12, { shadow: shade12 });
     if (sky13 && !this.weather13) this.weather13 = new WeatherLayer(gl, this.gw, this.gh, TONEMAP);
+    if (w.ext?.life && !this.life14) this.life14 = new LifeLayer(gl, this.gw, this.gh, TONEMAP);
+    const living14 = !!w.ext?.life && !this.skip.has('life14') && this.life14!.prepare(w);
     const windy13 = !!sky13 && !this.skip.has('weather13') && this.weather13!.prepare(w);
     const nShard = this.shards.pack(false);
     const nSpark = this.sparks.pack(true);
@@ -1709,6 +1716,11 @@ export class EngineRenderer implements WorldRenderer {
     else tp = this.mark('shell', tp);
     if (windy13 && this.sky13 && !this.skip.has('air13')) { draws += this.weather13!.drawAir(sky13!, { viewProj: v.viewProj, direct: this.direct, quad: this.quad }); tp = this.mark('air', tp); }
     if (windy13 && !this.skip.has('rock13')) draws += this.weather13!.drawRock({ viewProj: v.viewProj, eye: v.eye, lightDir: light12, lightCol: this.style.light.color, direct: this.direct, quad: this.quad });
+    if (living14) {
+      this.weather13 ??= new WeatherLayer(gl, this.gw, this.gh, TONEMAP);
+      if (!this.weather13.noise) this.weather13.makeNoise();
+      draws += this.life14!.draw({ viewProj: v.viewProj, lightDir: light12, lightCol: this.style.light.color, direct: this.direct, quad: this.quad, noise: this.weather13!.noise!, load: this.load14 });
+    }
     if (grown && shade12) draws += this.plants12!.drawGround({ viewProj: v.viewProj, lightDir: light12, quad: this.quad });
     // v11 water, ice and steam: one translucent sheet over the finished scene (see water11.ts)
     if (wet && !this.skip.has('water')) {

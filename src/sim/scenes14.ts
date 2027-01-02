@@ -63,7 +63,7 @@ export const LIFE_SCENES: Experiment[] = [
       built(w, l, 30, 92, 97, 95);
       arch(w, l, 47, 118, 15, 3); arch(w, l, 80, 118, 15, 3);
       built(w, l, 62, 96, 65, 149);
-      for (let x = 34; x <= 94; x += 6) if (Math.abs(x - 47) > 6 && Math.abs(x - 80) > 6) for (let y = 96; y < 118; y++) { const i = y * w.w + x; if (w.type[i] === M.EMPTY) { built(w, l, x, y, x, y); } }
+      for (let x = 34; x <= 94; x += 6) if (Math.abs(x - 47) > 6 && Math.abs(x - 80) > 6) for (let y = 96; y < 118 && w.type[y * w.w + x] === M.EMPTY; y++) built(w, l, x, y, x, y);
       return w;
     },
   },
@@ -149,10 +149,9 @@ export const LIFE_SCENES: Experiment[] = [
       const w = world(seed, { gx: 0, gy: 0, ambient: 0.3, mutation: 0 });
       wet(w, seed);
       const l = alive(w, seed, LV.breed | LV.select | LV.share);
-      broth(w, l, 14, 48, 113, 128, 70, (k) => dnaOf(k & 1 ? 30 : 200, 124, k & 1 ? 200 : 4, 120));
+      broth(w, l, 14, 48, 113, 128, 70, (k) => dnaOf(k & 1 ? 80 : 142, 124, k & 1 ? 200 : 4, 120));
       for (let i = 0; i < w.n; i++) w.temp[i] = 0.3;
-      // both sorts like the same warmth here; the colour tells them apart
-      for (let i = 0; i < w.n; i++) if (w.type[i] === M.REPLICATOR) { const d = l.dna[i]; l.dna[i] = ((d & ~255) | 111) >>> 0; }
+      // both sorts are equally far from the warmth they like, so only the giving tells them apart; and the colour
       return w;
     },
   },

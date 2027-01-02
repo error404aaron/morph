@@ -248,7 +248,7 @@ export function skyPicture(e: Env): { top: V3; low: V3; cloud: V3; sun: [number,
 export class WeatherLayer {
   private d: Uint8Array;
   private tex: WebGLTexture | null = null;
-  private noise: WebGLTexture | null = null;
+  noise: WebGLTexture | null = null;
   private drift = 0;
   private lastClock = -1;
   private buf: WebGLBuffer | null = null;
@@ -297,8 +297,9 @@ export class WeatherLayer {
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, from, W, to - from + 1, gl.RED, gl.UNSIGNED_BYTE, d, from * W);
     }
     // stone: taken again only when a cell of it has come or gone
+    const built = w.ext!.life?.frame; // v14: built walls have a look of their own
     let rows0 = H, rows1 = -1, sum = 0;
-    for (let y = 1; y < H - 1; y++) for (let i = y * W + 1, k = i + W - 2; i < k; i++) if (type[i] === M.WALL) { sum = (Math.imul(sum, 31) + i) | 0; if (y < rows0) rows0 = y; rows1 = y; }
+    for (let y = 1; y < H - 1; y++) for (let i = y * W + 1, k = i + W - 2; i < k; i++) if (type[i] === M.WALL && !(built && built[i])) { sum = (Math.imul(sum, 31) + i) | 0; if (y < rows0) rows0 = y; rows1 = y; }
     if (sum !== this.rockSum || (rows1 >= 0 && !this.rockTex)) {
       this.rockSum = sum;
       this.rock = [Math.max(0, rows0 - 1), Math.min(H - 1, rows1 + 1)];
@@ -306,7 +307,7 @@ export class WeatherLayer {
       else {
         const b = new Uint8Array(W * H);
         // a cell's rock goes on under the frame, so the sheet has no edge there
-        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (type[Math.max(1, Math.min(H - 2, y)) * W + Math.max(1, Math.min(W - 2, x))] === M.WALL) b[y * W + x] = 255;
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const j = Math.max(1, Math.min(H - 2, y)) * W + Math.max(1, Math.min(W - 2, x)); if (type[j] === M.WALL && !(built && built[j])) b[y * W + x] = 255; }
         gl.activeTexture(gl.TEXTURE0);
         if (!this.rockTex) {
           this.rockTex = gl.createTexture();
@@ -396,7 +397,7 @@ export class WeatherLayer {
   }
 
   /** Repeating noise: three rough channels for the stars, one smooth one for cloud. */
-  private makeNoise(): void {
+  makeNoise(): void {
     const gl = this.gl, n = 128, d = new Uint8Array(n * n * 4), h = new Float32Array(n * n);
     let s = 90210;
     const rnd = () => { s = (Math.imul(s, 1103515245) + 12345) >>> 0; return (s >>> 8) / 0x1000000; };
