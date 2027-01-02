@@ -1422,8 +1422,8 @@ export class EngineRenderer implements WorldRenderer {
     const grown = !!w.ext?.plants && !this.skip.has('plants') && this.plants12!.prepare(w, light12, { shadow: shade12 });
     if (sky13 && !this.weather13) this.weather13 = new WeatherLayer(gl, this.gw, this.gh, TONEMAP);
     if (w.ext?.life && !this.life14) this.life14 = new LifeLayer(gl, this.gw, this.gh, TONEMAP);
-    const living14 = !!w.ext?.life && !this.skip.has('life14') && this.life14!.prepare(w);
-    const windy13 = !!sky13 && !this.skip.has('weather13') && this.weather13!.prepare(w);
+    const living14 = !!w.ext?.life && !this.heatView && !this.skip.has('life14') && this.life14!.prepare(w);
+    const windy13 = !!sky13 && !this.heatView && !this.skip.has('weather13') && this.weather13!.prepare(w);
     const open14 = this.openNow = windy13 && this.sky13 && this.open14 && !this.skip.has('open14');
     const struck = w.ext?.strikes;
     if (struck) { this.strike14 ??= new StrikeLayer(gl, this.gw, this.gh, TONEMAP); this.strike14.prepare(w, struck, sec); }
@@ -1753,7 +1753,7 @@ export class EngineRenderer implements WorldRenderer {
       if (!this.weather13.noise) this.weather13.makeNoise();
       draws += this.life14!.draw({ viewProj: v.viewProj, lightDir: light12, lightCol: this.style.light.color, direct: this.direct, quad: this.quad, noise: this.weather13!.noise!, load: this.load14 });
     }
-    if (struck) draws += this.strike14!.drawGlass({ viewProj: v.viewProj, eye: v.eye, lightDir: light12, lightCol: this.style.light.color, direct: this.direct, quad: this.quad });
+    if (struck && !this.heatView) draws += this.strike14!.drawGlass({ viewProj: v.viewProj, eye: v.eye, lightDir: light12, lightCol: this.style.light.color, direct: this.direct, quad: this.quad });
     if (grown && shade12) draws += this.plants12!.drawGround({ viewProj: v.viewProj, lightDir: light12, quad: this.quad });
     // v11 water, ice and steam: one translucent sheet over the finished scene (see water11.ts)
     if (wet && !this.skip.has('water')) {

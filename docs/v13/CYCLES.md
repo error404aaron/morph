@@ -3,7 +3,7 @@
 Labels: EMU emulation (this cloud machine, Node and software-drawn browsers) · MODEL calculated · THEORY reasoned · DEVICE / OWNER phone.
 **Nothing here was measured on a phone.** Not published. Production v8 and every preview page are as they were.
 
-Version 13.10.0-exp.1, Jan 2 2027. Base: v12.9.0-exp.3 (3f54ccb).
+Version 13.10.0-exp.2, Jan 2 2027: exp.1 (7c05cb2) with the faults of its separate review put right, see the end. Base: v12.9.0-exp.3 (3f54ccb).
 
 ## What was built
 One optional layer, `world.ext.env` (`src/sim/env.ts`), over v11's water and v12's plants. Eight parts, each with its own switch, stored with the
@@ -35,12 +35,13 @@ each kind uses light and damp differently, suffers most from its own kind nearby
 | Meadow, seeds 1 to 4 | 1 kind, none, none, not run | 3, 4, 1, 2 kinds growing; all 4 kinds still have seeds in the ground |
 | Terrarium, seeds 1 to 4 | 1, 1, not run, not run | 4, 4, 4, 4 kinds |
 
-Numbers of each kind go up and down; what one seed shows at one tick is a moment, not an end.
+Numbers of each kind go up and down. **Corrected after the review:** for ferns it is an end. At 100,000 ticks they were gone for good (no plant, no seed)
+in 7 of 8 meadows, and another kind with them in 3. The remedy of v13 slows the loss and does not stop it; v14 takes it on.
 
 ## Predictions against results
 | | Result | Label |
 |---|---|---|
-| P13.1 pins of all 20 older scenes; no parts, no change | **held**. Plant scenes with v12's rules; new plant worlds start with niches, so they grow differently on purpose | EMU |
+| P13.1 pins of all 20 older scenes; no parts, no change | **missed in one rare case in exp.1** (review F3: water under high pressure, 1 of 40 runs), **held** since exp.2. Plant scenes with v12's rules; new plant worlds start with niches, so they grow differently on purpose | EMU |
 | P13.2 dune moves 5 cells or more in 6,000 ticks; damp sand under a tenth | **half held**: 9.9 cells right, 8.8 left. Damp sand moved 3.0: it holds for 2,500 ticks, then a dry wind dries it and it goes | EMU |
 | P13.3 water exact over 100,000 ticks with storms; rain every day in Living Valley | **held** on water. Rain or snow on 23 of 24 days over three seeds: one winter day was dry | EMU |
 | P13.4 snow lies, is gone within a day above 5 C, and keeps the ground warmer | **held**: 0.86 cells on average after half a day; gone in a quarter day; ground 1.0 C warmer than swept ground | EMU |
@@ -48,8 +49,8 @@ Numbers of each kind go up and down; what one seed shows at one tick is a moment
 | P13.6 the planted half loses under half of the bare half | **held while the plants stand**: 12 against 34 and 10 against 45 grains. When they die of age their roots go and so does the bank | EMU |
 | P13.7 plants live through ten nights | **held** (Four Seasons, 16 nights) | EMU |
 | P13.8 bare in winter, in leaf in spring, second year with 3 kinds | **held**: leaves 604, 36, 30, 608; second year began with 3 kinds and ended with 3 | EMU |
-| P13.9 at least 3 kinds in 3 of 4 seeds after 50,000 ticks | **half held**: Terrarium 4 of 4, Meadow 2 of 4 at that tick, 3 of 4 at tick 40,000 | EMU |
-| P13.10 at most 0.40 ms a tick; drawing at most +10% | **held**: weather code 0.30 to 0.44 ms, of which about 0.22 replaces v1's own heat pass, so 0.1 to 0.2 ms more; drawing 0 to 4% | EMU |
+| P13.9 at least 3 kinds in 3 of 4 seeds after 50,000 ticks | **half held** at 50,000 ticks: Terrarium 4 of 4, Meadow 2 of 4. **Not held beyond**: see the fern above | EMU |
+| P13.10 at most 0.40 ms a tick; drawing at most +10% | **missed at the top end**: weather code 0.30 to 0.44 ms. About 0.22 of it replaces v1's own heat pass, so a world with weather pays 0.1 to 0.2 ms more. Drawing held: 0 to 4%. The plan's budget for each part was not measured part by part; the review found wind 0.02 to 0.05 (budget 0.08) and snow up to 0.02 (budget 0.06) | EMU |
 
 Same states in Node, Chromium and WebKit: ten scenes, 600 ticks each, with tools and weather controls. Older scenes' pictures: two of four equal to v12's, the other two
 differ by 1 of 255 in 2 and 4 of 5.3 million values.
@@ -77,3 +78,24 @@ still answered on the same port; clean on the second run with that server stoppe
 - Meadow can drop to one or two kinds for a while. v14 gives plants genes that fit them to their place.
 - Whole ticks in the fullest worlds are 2.2 to 3.4 ms here, mostly ground water (v12 already). v15 is where that is worked on.
 - Cost on the phone unknown until the session after v15.
+
+## After the separate review (exp.2)
+The review (`MORPH/v13/REVIEW.md`, scripts on branch `review/v13`) gave a conditional pass. Each finding was repeated here before it was changed.
+
+| Finding | What it was | Now |
+|---|---|---|
+| F1 Snowfield never replays | the layer said "no snow" until it first looked; copies said "look" | it starts by looking. Every weather scene replays from tick 1, tested |
+| F2 wind off, then saved: goes on differently | drying read the shelter from wind that was no longer worked out | with the part off there is no wind for drying or thirst. Tested with each part off in each scene, against the world itself and not a copy of it |
+| F3 older water under high pressure parts from v12 | "no limit" was written as one full cell | no limit is no limit |
+| F5 switches | snow fell with Snow off; Rain off stopped snow too; drying and thirst still felt a wind that was off | each part stops itself and nothing else |
+| F6 tests blind to F1 to F3, and to eight effects | copies hid the same left-overs as saves | 26 new tests. Each of the eight effects was taken out in turn and its own test failed each time |
+| F7 heat view under sky and snow | | the weather is left out of heat view |
+| F9 drying ran backwards above 0.78 warmth | a 32-bit shift | whole-number division |
+| F10 winter rest with Air temperature off | | needs both Seasons and Air temperature; the Climate slider is greyed out |
+| F4 kinds of plant die out | | record corrected above; the work is in v14 |
+
+**Lesson.** F1 and F2 are the third and fourth of one kind: a value worked out in one step and read in another, which a save does not hold. A test that
+compares two copies cannot see it. Compare with the world that was never copied.
+
+**Also found here:** a storm seldom breaks a stem. It tears the leaf first, and without the leaf the stem is safe. Left as it is.
+**Checks:** 238 of 238 unit tests (212 and 26 new).

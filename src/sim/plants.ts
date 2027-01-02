@@ -14,7 +14,7 @@ import { LV } from './life';
 import { M } from './materials';
 import { chance, nextInt, nextU32, seedState } from './rng';
 import type { World } from './world';
-import { drynessOf, envWater, EV, seasonWarmth, slantOf, SNOW, sunOf, type Env } from './env';
+import { drynessOf, envWater, EV, seasonWarmth, slantOf, SNOW, sunOf, windOf, winters, type Env } from './env';
 import { DAMP_GROUND, fluidTotal, FULL, LIQUID, PORE, type Fluid } from './fluid';
 
 export const MAX_NODES = 4096;
@@ -360,7 +360,7 @@ function live(w: World, f: Fluid, p: Plants): void {
   // v13: night, dry air, wind and the cold season
   const sun = e && e.rules & EV.day ? sunOf(e) : 100;
   const night = sun < 12;
-  const thirstOf = e && e.rules & EV.eco ? 128 + drynessOf(e) + (Math.abs(e.wind) >> 1) : 256;
+  const thirstOf = e && e.rules & EV.eco ? 128 + drynessOf(e) + (Math.abs(windOf(e)) >> 1) : 256;
   const gale = e && (e.rules & (EV.eco | EV.wind)) === (EV.eco | EV.wind) && Math.abs(e.wind) > 110 ? Math.abs(e.wind) : 0;
   if (niche) crowdAndSuit(w, f, p);
   for (let k = 0; k < MAX_PLANTS; k++) {
@@ -446,7 +446,7 @@ function live(w: World, f: Fluid, p: Plants): void {
 
 /** v13: warm-blooded kinds stop for the cold part of the year; what likes it cool rests later. A function of the clock alone. */
 function resting(e: Env | undefined, p: Plants, k: number): boolean {
-  return e !== undefined && (e.rules & EV.year) !== 0 && seasonWarmth(e) < 112 + (gen(p, k, G.WARM) >> 2);
+  return winters(e) && seasonWarmth(e) < 112 + (gen(p, k, G.WARM) >> 2);
 }
 /**
  * v13 niches: how a kind uses light. Dark leaves (shade plants) reach their most in little light, pale ones gain on and on.
@@ -775,7 +775,7 @@ function grow(w: World, f: Fluid, p: Plants): void {
   const { rules, rng, dead } = p;
   const n0 = p.n;
   const N = (rules & PR.carry) !== 0;
-  const e = w.ext!.env, seasons = e !== undefined && (e.rules & EV.year) !== 0;
+  const e = w.ext!.env, seasons = winters(e);
   dead.fill(0, 0, n0);
   let lost = false;
   for (let i = 0; i < n0; i++) {
@@ -902,8 +902,18 @@ function clear(w: World, f: Fluid, p: Plants, gone: boolean): void {
     if (q >= 0 && dead[q]) dead[i] = 1;
     if (dead[i]) {
       map[i] = -1;
+      if (q < 0) {
+        const k = p.who[i];
+        p.st[k] = PS.NONE; p.sw[k] = p.ss[k] = p.sn[k] = 0;
+        if (!gone && p.rules & PR.rare && lastOf(p, k)) { // v14: the last of its kind leaves a seed where it stood, out of what it held
+          const wt = Math.min(SEED_WATER, Math.max(0, p.wat[i])), nt = Math.min(SEED_NUT, Math.max(0, p.nut[i]));
+          p.wat[i] -= wt; p.nut[i] -= nt;
+          p.st[k] = PS.SEED; p.sw[k] = wt; p.sn[k] = nt; p.ss[k] = seedFood(p, k);
+          p.sx[k] = p.x[i]; p.sy[k] = p.y[i];
+          p.hard[k] = 0; p.made[k] = 0; p.kids[k] = 0; p.wait[k] = 0; p.old[k] = 0;
+        }
+      }
       give(w, f, p, cellOf(w, p.x[i], p.y[i]), p.wat[i], p.nut[i], gone);
-      if (q < 0) { p.st[p.who[i]] = PS.NONE; p.sw[p.who[i]] = p.ss[p.who[i]] = p.sn[p.who[i]] = 0; }
       continue;
     }
     map[i] = m;
@@ -916,6 +926,12 @@ function clear(w: World, f: Fluid, p: Plants, gone: boolean): void {
     m++;
   }
   p.n = m;
+}
+
+/** Whether no other plant or seed of this one's kind is left. */
+function lastOf(p: Plants, k: number): boolean {
+  for (let m = 0; m < MAX_PLANTS; m++) if (m !== k && p.st[m] !== PS.NONE && p.kin[m] === p.kin[k]) return false;
+  return true;
 }
 
 /** Water and nutrients that leave a plant at a cell. */
@@ -1013,7 +1029,7 @@ function moveSeed(w: World, f: Fluid, p: Plants, k: number): void {
   const i = cellOf(w, x, y);
   if (i < 0) { rot(w, f, p, k); return; }
   const e = w.ext!.env;
-  const winter = e !== undefined && (e.rules & EV.year) !== 0 && seasonWarmth(e) < 122 + (gen(p, k, G.WARM) >> 2);
+  const winter = winters(e) && seasonWarmth(e) < 122 + (gen(p, k, G.WARM) >> 2);
   if (!winter || (w.tick & 28) === 0) p.wait[k] = Math.min(65535, p.wait[k] + 1); // v13: a seed in cold ground keeps
   const gx = w.params.gx, gy = w.params.gy;
   const free = (j: number): boolean => j >= 0 && w.type[j] === M.EMPTY && f.ice[j] <= FULL >> 1;

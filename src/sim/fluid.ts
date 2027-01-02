@@ -132,6 +132,9 @@ const OPEN = 2;
 const ICED = 3;
 const CLS_OF = new Uint8Array([OPEN, SOLID, PORES, SOLID, SOLID, PORES, SOLID, SOLID]);
 
+/** More than can ever move at once: under pressure that can be more than a full cell. */
+const NO_LIMIT = 0x7fffffff;
+
 export function createFluid(n: number, h: number, seed: number, rules = FR_ALL): Fluid {
   return {
     rules,
@@ -162,7 +165,7 @@ export function createFluid(n: number, h: number, seed: number, rules = FR_ALL):
     anyIce: false,
     anyVap: false,
     hold: 0,
-    tight: FULL,
+    tight: NO_LIMIT,
     x0: new Int16Array(h),
     x1: new Int16Array(h),
   };
@@ -198,7 +201,7 @@ export function stepFluid(w: World, f: Fluid): void {
   const grown = w.ext!.plants;
   f.hold = grown && grown.given > 0 ? DAMP_GROUND : 0; // an empty layer changes nothing
   if (w.ext!.env && w.ext!.env.rules & 2) f.hold = DAMP_GROUND; // v13 (EV.rain): rained-on ground is at rest once it holds its share
-  f.tight = w.ext!.env && w.ext!.env.rules & 16 ? PORE >> 7 : FULL;
+  f.tight = w.ext!.env && w.ext!.env.rules & 16 ? PORE >> 7 : NO_LIMIT;
   if (R & FR.phase) changeState(w, f);
   survey(f);
   classify(w, f);
