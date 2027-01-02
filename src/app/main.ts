@@ -628,7 +628,9 @@ class App {
       <div class="row-between" id="life-load-row"><span>Show the load</span><button class="switch" id="life-load" role="switch" aria-checked="false" aria-label="Show the load"></button></div>
       <h3>My rules</h3>
       <div id="rule-list"></div>
-      <div class="btn-row"><button class="btn" id="rule-add">Add a rule</button>${PRESETS.map((p, i) => `<button class="btn" data-preset="${i}">${p.name}</button>`).join('')}<button class="btn" id="rule-clear">Clear</button></div>
+      <div class="btn-row"><button class="btn" id="rule-add">Add a rule</button><button class="btn" id="rule-clear">Clear</button></div>
+      <p class="muted small">Or start from an example:</p>
+      <div class="btn-row">${PRESETS.map((p, i) => `<button class="btn" data-preset="${i}">${p.name}</button>`).join('')}</div>
       <p class="muted small">Up to ${MAX_RULES}, tried from the top. They are kept in saves and repeat exactly in a replay.</p>
       <h3>Parts</h3>
       ${LV_NAMES.map(([k, n]) => `<div class="row-between"><span>${n}</span><button class="switch" data-part="${LV[k]}" role="switch" aria-checked="true" aria-label="${n}"></button></div>`).join('')}
@@ -777,7 +779,7 @@ class App {
     if (on) {
       const list: number[] = [], dock = $('#dock'), sheet = document.querySelector('.sheet.open'), add = (b: DOMRect, low = b.bottom) => { if (b.width > 0 && list.length < 32) list.push(b.left, b.right, b.top, low); };
       if (!this.immersive) {
-        for (const el of document.querySelectorAll<HTMLElement>('.hud-top > *, .pills > *')) if (!el.hidden) add(el.getBoundingClientRect());
+        for (const el of document.querySelectorAll<HTMLElement>('.hud-top > *, .pills > *')) if (!el.hidden && getComputedStyle(el).visibility !== 'hidden') add(el.getBoundingClientRect());
         if (!sheet) { const rows = [...dock.querySelectorAll<HTMLElement>('.row')].filter((x) => x.offsetHeight > 0); if (rows.length) { const a = rows[0].getBoundingClientRect(); add(a, rows[rows.length - 1].getBoundingClientRect().bottom); } }
       }
       if (sheet) { const b = sheet.getBoundingClientRect(); add(b, window.innerHeight + 99); }

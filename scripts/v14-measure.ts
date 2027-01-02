@@ -96,10 +96,15 @@ if (what === 'give') for (const stir of [0, 1]) {
     if (stir) for (let q = 0; q < 400; q++) { const a = (1 + nextInt(w.rng, 174)) * 128 + 1 + nextInt(w.rng, 126), b = (1 + nextInt(w.rng, 174)) * 128 + 1 + nextInt(w.rng, 126); for (const arr of [w.type, w.energy, w.gene, w.age, l.dna] as Uint8Array[]) { const v = arr[a]; arr[a] = arr[b]; arr[b] = v; } } }
   console.log(`seed ${seed} ${stir ? 'stirred' : 'at rest'}: mean giving of 255, every 2,000 ticks${s}`);
 }
-if (what === 'cost') for (const e of LIFE_SCENES) {
-  const w = getExperiment(e.id).build(1); while (w.tick < 1500) step(w);
-  const on = w.ext!.life!.rules, time = () => { const t = performance.now(); for (let i = 0; i < 300; i++) step(w); return (performance.now() - t) / 300; };
-  const a: number[] = [], b: number[] = []; for (let k = 0; k < 5; k++) { w.ext!.life!.rules = on; a.push(time()); w.ext!.life!.rules = on & LV.select; b.push(time()); }
-  const mid = (v: number[]) => v.sort((x, y) => x - y)[2];
-  console.log(`${e.id}: ${mid(a).toFixed(3)} ms a tick, ${(mid(a) - mid(b)).toFixed(3)} of it these parts; counted ${boundTotal(w.ext!.life!) === w.ext!.life!.bound}`);
+// by sampling: switching a part off changes what the world does next, so a difference would blame the part for that
+if (what === 'cost') {
+  const { Session } = await import('node:inspector/promises');
+  const s = new Session(); s.connect(); await s.post('Profiler.enable'); await s.post('Profiler.setSamplingInterval', { interval: 150 });
+  for (const e of LIFE_SCENES) {
+    const w = getExperiment(e.id).build(1); while (w.tick < 1500) step(w);
+    await s.post('Profiler.start'); const t = performance.now(); for (let i = 0; i < 900; i++) step(w); const ms = (performance.now() - t) / 900; const { profile } = await s.post('Profiler.stop');
+    const by = new Map(profile.nodes.map((q) => [q.id, q])), c: Record<string, number> = {}; for (const q of profile.samples!) { const k = by.get(q)!.callFrame.url.split('/').pop()!.replace('.ts', ''); c[k] = (c[k] ?? 0) + 1; }
+    const at = (k: string) => ((c[k] ?? 0) / profile.samples!.length) * ms, parts = ['life', 'frame', 'web', 'cells', 'custom'];
+    console.log(`${e.id}: ${ms.toFixed(2)} ms a tick, v14's parts ${parts.reduce((t, k) => t + at(k), 0).toFixed(3)} (${parts.filter((k) => at(k) > 0.002).map((k) => `${k} ${at(k).toFixed(3)}`).join(', ')}); counted ${boundTotal(w.ext!.life!) === w.ext!.life!.bound}`);
+  }
 }

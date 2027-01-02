@@ -28,7 +28,7 @@ export const WHENS = ['always', 'where it is warm', 'where it freezes', 'where i
 export const ODDS = ['hardly ever', 'now and then', 'often', 'at once'];
 const CHANCE = [40, 700, 6500, 65536];
 export const BESIDE = ['empty space', 'wall', 'grains', 'crystal', 'mesh', 'replicators', 'a heater', 'water', 'anything'];
-export const TURNS = ['nothing', 'wall', 'grains', 'crystal', 'mesh', 'a replicator', 'a heater', 'what it was'];
+export const TURNS = ['nothing', 'wall', 'grains', 'crystal', 'mesh', 'a replicator', 'a heater', 'stays'];
 export const STAYS = 7;
 
 export const PRESETS: { name: string; rules: Rule[] }[] = [

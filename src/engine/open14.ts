@@ -177,8 +177,9 @@ flat in float v_r;
 out vec4 o;
 void main() {
   float r = v_r, e = min(v_q.x, v_q.z - v_q.x), side = max(0.0, r - e), dip = r - sqrt(max(0.0, r * r - side * side)); // the bar's rounded end
-  float n = texture(u_n, vec2(v_q.x * 0.0061 + v_i * 0.31, 0.2)).a * 0.65 + texture(u_n, vec2(v_q.x * 0.031, v_i * 0.13)).a * 0.35;
-  float thick = v_h * (0.5 + 0.9 * n) * smoothstep(0.22 * r, 1.15 * r, e), top = thick - dip, y = v_q.y;
+  float n = texture(u_n, vec2(v_q.x * 0.0105 + v_i * 0.31, 0.2 + v_i * 0.17)).a * 0.7 + texture(u_n, vec2(v_q.x * 0.043, v_i * 0.13)).a * 0.3;
+  // it lies only where the bar is flat enough to hold it, and rounds off there
+  float k = clamp((e - 0.46 * r) / (0.54 * r), 0.0, 1.0), thick = v_h * (0.12 + 1.75 * n * n) * k * (2.0 - k), top = thick - dip, y = v_q.y;
   float a = smoothstep(top + 0.5, top - 0.5, y) * smoothstep(-dip - 0.8, -dip + 0.2, y) * smoothstep(0.2, 0.9, thick);
   float s = clamp((top - y) / max(1.5, thick), 0.0, 1.0);
   o = vec4(u_c * mix(1.06, 0.66, s * s), 1.0) * a * 0.97;
@@ -188,7 +189,7 @@ export class OpenSky {
   private progs = new Map<string, Program>();
   private clock = 0;
   private last = -1;
-  private since = 9;
+  private moved = -1e9;
   private settled = new Float32Array(LEDGES);
   private led = new Float32Array(LEDGES * 4);
   private edges = 0;
@@ -222,9 +223,10 @@ export class OpenSky {
 
   /** The weather as the eye will see it: eased, and standing still while the world does. */
   prepare(w: World, e: Env, sec: number): void {
-    if (e.clock !== this.last) this.since = 0; else this.since += sec;
+    const now = performance.now();
+    if (e.clock !== this.last) this.moved = now;
     this.last = e.clock;
-    const runs = this.since < 0.3, dt = runs ? Math.min(sec, 0.1) : 0;
+    const runs = now - this.moved < 300, dt = runs ? Math.min(sec, 0.1) : 0;
     this.clock = (this.clock + dt) % 900;
     let r = 0, s = 0;
     for (let k = 0; k < e.n; k++) if (e.dk[k]) s++; else r++;
@@ -304,7 +306,7 @@ export class OpenSky {
         }
       }
       if (this.settled[0] > 0.3) {
-        const p = this.prog('cap', CAP_VS, CAP_FS), u = p.u, a = this.caught(e, 1), m = Math.max(...a, 0.001), lit = 0.22 + 0.62 * Math.min(1, sunOf(e) / 150);
+        const p = this.prog('cap', CAP_VS, CAP_FS), u = p.u, a = this.caught(e, 1), m = Math.max(...a, 0.001), lit = 0.26 + 0.70 * Math.sqrt(Math.min(1, sunOf(e) / 120));
         gl.useProgram(p.prog);
         gl.uniform4fv(u.u_led, this.led);
         gl.uniform1fv(u.u_deep, this.settled);
