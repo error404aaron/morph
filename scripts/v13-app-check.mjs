@@ -20,8 +20,9 @@ const check = async (name, fn) => { if (only && part !== only) return; const t =
 const must = (c, m) => { if (!c) throw new Error(m); };
 const dbg = () => page.evaluate(() => window.__morph.debug());
 const ready = () => page.waitForFunction(() => window.__morph && window.__morph.debug().tick > 0);
-const low = () => page.evaluate(() => { window.__morph.setQuality(0); });
-const settle = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+// drawing in software is the slow part: one frame in eight is drawn, which changes nothing the checks look at
+const low = () => page.evaluate(() => { const m = window.__morph, r = m.renderer; m.setQuality(0); if (r.thin || r.kind !== 'engine') return; r.thin = true; const d = r.draw.bind(r); let k = 0; r.draw = (...a) => { if (k++ % 8 === 0) d(...a); }; });
+const settle = () => page.evaluate(() => new Promise((ok) => { let n = 9; const f = () => (n-- ? requestAnimationFrame(f) : ok()); f(); }));
 let cdp;
 const drag = async (pts) => { await settle(); await page.waitForTimeout(150); await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: pts[0][0], y: pts[0][1] }] }); for (const [x, y] of pts.slice(1)) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y }] }); await page.waitForTimeout(16); } await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await settle(); };
 const css = (r, x, y) => [r.x + (x + 0.5) * r.scale, r.y + (y + 0.5) * r.scale];

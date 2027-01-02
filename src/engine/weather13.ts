@@ -197,7 +197,7 @@ void main() {
   vec3 c = mix(u_low, u_top, h);
   vec2 d = (v_q - u_sun.xy) * vec2(u_k.w, 1.0);
   float r = length(d);
-  c += (u_sun.w > 0.5 ? vec3(0.55, 0.62, 0.78) : vec3(1.3, 1.0, 0.62)) * u_sun.z * (smoothstep(0.030, 0.024, r) + 0.16 * exp(-r * 9.0));
+  c += (u_sun.w > 0.5 ? vec3(1.15, 1.08, 0.95) : vec3(1.3, 1.0, 0.62)) * u_sun.z * (smoothstep(0.030, 0.024, r) + 0.16 * exp(-r * 9.0));
   if (u_k.z > 0.0) {
     vec2 g = v_q * vec2(u_k.w, 1.0) * 34.0, i = floor(g);
     vec3 n = texture(u_n, (i + 0.5) / 128.0).rgb;
