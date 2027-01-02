@@ -180,35 +180,50 @@ void main() {
   vec2 g = vec2(1.0) + q * (u_size - 2.0);
   gl_Position = u_viewProj * vec4(g.x, -g.y, 0.55, 1.0);
 }`;
-const airFs = (tonemap: string): string => `#version 300 es
-precision highp float;
-uniform sampler2D u_n;
+const AIR_GLSL = (tonemap: string): string => `uniform sampler2D u_n;
 uniform vec3 u_top;
 uniform vec3 u_low;
 uniform vec3 u_cloud;
 uniform vec4 u_sun; // place, how bright, moon instead of sun
 uniform vec4 u_k; // cloud cover, drift, stars, width over height
+uniform float u_pour;
 uniform int u_direct;
-in vec2 v_q;
 out vec4 o;
 ${tonemap}
-void main() {
-  float h = smoothstep(0.15, 1.0, v_q.y);
+vec3 skyAt(vec2 at) {
+  float h = smoothstep(0.15, 1.0, at.y);
   vec3 c = mix(u_low, u_top, h);
-  vec2 d = (v_q - u_sun.xy) * vec2(u_k.w, 1.0);
+  vec2 d = (at - u_sun.xy) * vec2(u_k.w, 1.0);
   float r = length(d);
   c += (u_sun.w > 0.5 ? vec3(1.15, 1.08, 0.95) : vec3(1.3, 1.0, 0.62)) * u_sun.z * (smoothstep(0.030, 0.024, r) + 0.16 * exp(-r * 9.0));
   if (u_k.z > 0.0) {
-    vec2 g = v_q * vec2(u_k.w, 1.0) * 34.0, i = floor(g);
+    vec2 g = at * vec2(u_k.w, 1.0) * 34.0, i = floor(g);
     vec3 n = texture(u_n, (i + 0.5) / 128.0).rgb;
-    c += u_k.z * step(0.74, n.b) * smoothstep(0.10, 0.03, length(fract(g) - 0.25 - 0.5 * n.rg)) * (0.4 + n.r) * smoothstep(0.1, 0.5, v_q.y);
+    c += u_k.z * step(0.74, n.b) * smoothstep(0.10, 0.03, length(fract(g) - 0.25 - 0.5 * n.rg)) * (0.4 + n.r) * smoothstep(0.1, 0.5, at.y);
   }
   if (u_k.x > 0.01) {
-    vec2 q = v_q * vec2(u_k.w, 1.9);
+    vec2 q = at * vec2(u_k.w, 1.9);
     float n = texture(u_n, q * 0.10 + vec2(u_k.y, 0.0)).a * 0.58 + texture(u_n, q * 0.27 + vec2(u_k.y * 1.7, 0.31)).a * 0.28 + texture(u_n, q * 0.71 + vec2(u_k.y * 2.3, 0.77)).a * 0.14;
-    float a = smoothstep(0.78 - 0.5 * u_k.x, 1.02 - 0.5 * u_k.x, n + 0.16 * (v_q.y - 0.5)) * smoothstep(0.16, 0.5, v_q.y + 0.35 * u_k.x);
+    float a = smoothstep(0.78 - 0.5 * u_k.x, 1.02 - 0.5 * u_k.x, n + 0.16 * (at.y - 0.5)) * smoothstep(0.16, 0.5, at.y + 0.35 * u_k.x);
     c = mix(c, u_cloud * (0.62 + 0.75 * n), a * (0.5 + 0.42 * u_k.x));
   }
+  if (u_pour > 0.0) { // rain cloud in heaps, lit from above and dark beneath, breaking up toward the ground
+    vec2 q = at * vec2(u_k.w, 1.55);
+    vec2 w = vec2(texture(u_n, q * 0.21 + vec2(u_k.y * 1.3, 0.4)).a, texture(u_n, q * 0.19 + vec2(0.6, u_k.y)).a) * 0.22;
+    float a = texture(u_n, q * 0.33 + w + vec2(u_k.y * 2.0, 0.13)).a * 0.62 + texture(u_n, q * 0.93 + w * 2.0 + vec2(u_k.y * 3.1, 0.51)).a * 0.27 + texture(u_n, q * 2.3 + vec2(u_k.y * 4.0, 0.2)).a * 0.11;
+    float b = texture(u_n, q * 0.33 + w + vec2(u_k.y * 2.0, 0.13) + vec2(0.0, 0.035)).a * 0.7 + 0.3 * a;
+    float m = smoothstep(0.34, 0.66, a) * smoothstep(0.34, 0.80, at.y + 0.20 * (a - 0.5));
+    float e = texture(u_n, q * 0.55 - w * 1.5 + vec2(u_k.y * 2.6, 0.83)).a;
+    c = mix(c, c * (0.38 + 0.52 * a + 0.22 * e) + u_cloud * (0.10 + 0.34 * smoothstep(0.45, 0.85, e) * a + 3.4 * clamp(a - b, 0.0, 0.16)), m * 0.95 * u_pour);
+  }
+  return c;
+}`;
+const airFs = (tonemap: string): string => `#version 300 es
+precision highp float;
+in vec2 v_q;
+${AIR_GLSL(tonemap)}
+void main() {
+  vec3 c = skyAt(v_q);
   if (u_direct == 1) c = DISPLAY(c);
   o = vec4(c, 1.0);
 }`;
@@ -232,7 +247,7 @@ export function hourTint(e: Env): { low: [number, number, number]; high: [number
 
 type V3 = [number, number, number];
 /** What the sky behind the scene looks like, before the hour's tint goes over all of it. */
-export function skyPicture(e: Env): { top: V3; low: V3; cloud: V3; sun: [number, number, number, number]; cover: number; stars: number } {
+export function skyPicture(e: Env, pour = 0, white = 0): { top: V3; low: V3; cloud: V3; sun: [number, number, number, number]; cover: number; stars: number } {
   const t = e.rules & EV.day ? (e.clock % DAY) / DAY : 0.4, cover = cloudOf(e) / 256, sun = Math.min(1, sunOf(e) / 190);
   const edge = e.rules & EV.day ? Math.max(0, 1 - Math.abs(Math.abs(t - 0.5) - 0.25) / 0.1) : 0, night = sun === 0 ? 1 - edge * 0.5 : 0;
   const mix = (a: V3, b: V3, k: number): V3 => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
@@ -242,6 +257,10 @@ export function skyPicture(e: Env): { top: V3; low: V3; cloud: V3; sun: [number,
   // the sun and the moon cross from left to right, half a day each
   const k = sun > 0 || Math.abs(t - 0.5) < 0.27 ? (t - 0.23) / 0.54 : ((t + 0.27) % 1) / 0.54, moon = !(sun > 0 || Math.abs(t - 0.5) < 0.27);
   const x = 0.06 + 0.88 * k, y = 0.42 + 0.5 * Math.sin(Math.PI * Math.max(0, Math.min(1, k)));
+  if (pour > 0) { // v14: under rain the blue goes and the sun with it, as far as it pours
+    const full = cover + (1 - cover) * pour, slate = mix([0.100, 0.122, 0.165], [0.245, 0.275, 0.325], white), dim: V3 = [0.030, 0.038, 0.062];
+    return { top: mix(mix(top, slate, 0.88 * pour * (1 - night)), dim, 0.5 * pour * night), low: mix(mix(low, mix([0.20, 0.235, 0.285], [0.40, 0.44, 0.50], white), 0.85 * pour * (1 - night)), [0.050, 0.066, 0.105], 0.5 * pour * night), cloud: mix(mix([0.62, 0.66, 0.72], mix([0.25, 0.28, 0.335], [0.46, 0.50, 0.56], white), pour), [0.105, 0.120, 0.160], night), sun: [x, y, (1 - 0.85 * cover) * (moon ? 0.9 : 1) * Math.max(0, 1 - 1.25 * pour), moon ? 1 : 0], cover: full * 0.98, stars: night * (1 - 0.8 * cover) * (1 - pour) };
+  }
   return { top: mix(top, grey, cover * 0.6 * (1 - night)), low: mix(low, grey, cover * 0.55 * (1 - night)), cloud: mix([0.62, 0.66, 0.72], [0.10, 0.12, 0.17], Math.max(night, cover * 0.55)), sun: [x, y, (1 - 0.85 * cover) * (moon ? 0.9 : 1), moon ? 1 : 0], cover, stars: night * (1 - 0.8 * cover) };
 }
 
@@ -250,6 +269,10 @@ export class WeatherLayer {
   private tex: WebGLTexture | null = null;
   noise: WebGLTexture | null = null;
   private drift = 0;
+  /** v14 open sky: how hard it pours, 0 to 1. 0 keeps v13's picture. */
+  pour = 0;
+  /** And how much of that is snow. */
+  white = 0;
   private lastClock = -1;
   private buf: WebGLBuffer | null = null;
   private vao: WebGLVertexArrayObject | null = null;
@@ -419,23 +442,31 @@ export class WeatherLayer {
     for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.REPEAT);
   }
 
-  drawAir(e: Env, s: { viewProj: Float32Array; direct: boolean; quad: WebGLVertexArrayObject }): number {
-    const gl = this.gl, p = this.prog('air', AIR_VS, airFs(this.tonemap)), u = p.u;
+  /** v14: the same sky for whoever draws it, inside the glass or out to the edges of the display. */
+  get skyGlsl(): string { return AIR_GLSL(this.tonemap); }
+  setSky(u: Program['u'], e: Env, direct: boolean): void {
+    const gl = this.gl;
     if (!this.noise) this.makeNoise();
     // cloud goes with the wind, by the world's clock, so a paused world has a still sky
     if (this.lastClock >= 0 && e.clock > this.lastClock && e.clock - this.lastClock < 600) this.drift = (this.drift - (e.clock - this.lastClock) * (e.rules & EV.wind ? e.wind : 20) * 2.2e-7) % 1;
     this.lastClock = e.clock;
-    const a = skyPicture(e);
-    gl.useProgram(p.prog);
-    gl.uniformMatrix4fv(u.u_viewProj, false, s.viewProj);
-    gl.uniform2f(u.u_size, this.gw, this.gh);
+    const a = skyPicture(e, this.pour, this.white);
     gl.uniform3f(u.u_top, ...a.top);
     gl.uniform3f(u.u_low, ...a.low);
     gl.uniform3f(u.u_cloud, ...a.cloud);
     gl.uniform4f(u.u_sun, ...a.sun);
     gl.uniform4f(u.u_k, a.cover, this.drift, a.stars, this.gw / this.gh);
-    gl.uniform1i(u.u_direct, s.direct ? 1 : 0);
+    gl.uniform1f(u.u_pour, this.pour);
+    gl.uniform1i(u.u_direct, direct ? 1 : 0);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.noise); gl.uniform1i(u.u_n, 0);
+  }
+
+  drawAir(e: Env, s: { viewProj: Float32Array; direct: boolean; quad: WebGLVertexArrayObject }): number {
+    const gl = this.gl, p = this.prog('air', AIR_VS, airFs(this.tonemap)), u = p.u;
+    gl.useProgram(p.prog);
+    gl.uniformMatrix4fv(u.u_viewProj, false, s.viewProj);
+    gl.uniform2f(u.u_size, this.gw, this.gh);
+    this.setSky(u, e, s.direct);
     gl.bindVertexArray(s.quad);
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(false); gl.disable(gl.BLEND);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);

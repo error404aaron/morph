@@ -6,6 +6,7 @@ import { FULL, type Pour } from '../sim/fluid';
 import { MAX_PLANTS, nutrientTotal, plantStats, PS, SPECIES, waterTotal } from '../sim/plants';
 import { PLANT_SCENES } from '../sim/scenes12';
 import { WEATHER_SCENES } from '../sim/scenes13';
+import { glassTint } from '../engine/open14';
 import { LIFE_SCENES } from '../sim/scenes14';
 import { LV, LV_NAMES, MAX_RULES, webNutrients, boundTotal, type Life } from '../sim/life';
 import { BESIDE, cleanRule, ODDS, PRESETS, TURNS, WHENS, type Rule } from '../sim/custom';
@@ -126,6 +127,7 @@ const PREF_RENDERER = 'morph.v7.renderer';
 const PREF_QUALITY = 'morph.quality';
 const PREF_DYNAMICS = 'morph.v7.dynamics';
 const PREF_LOAD14 = PREF_NS + 'v14.load'; // '1' shows the load in built walls
+const PREF_OPEN14 = PREF_NS + 'v14.open'; // '0' keeps the weather inside the glass
 const PREF_SKY13 = PREF_NS + 'v13.sky'; // '0' hides the painted sky in worlds with weather
 // v8 rendering effects: each can be switched off (all off = the v7 image) and has a strength slider
 const PREF_FX8 = PREF_NS + 'v8.fx';
@@ -340,6 +342,7 @@ class App {
         g.dynamics = readPref(PREF_DYNAMICS) !== '0';
         g.sky13 = readPref(PREF_SKY13) !== '0';
         g.load14 = readPref(PREF_LOAD14) === '1';
+        g.open14 = readPref(PREF_OPEN14) !== '0';
         const f8 = readFx8();
         g.fx8 = f8.fx;
         g.s8.set(f8.s);
@@ -714,6 +717,7 @@ class App {
       <h3>Climate <span class="muted small" id="sky-warm-v"></span></h3>
       <input class="range" id="sky-warm" type="range" min="-15" max="15" step="1" aria-label="Warmer or colder than usual" />
       <div class="row-between"><span>Show the sky</span><button class="switch" id="sky-air" role="switch" aria-checked="true" aria-label="Show the sky"></button></div>
+      <div class="row-between"><span>Fill the screen</span><button class="switch" id="sky-open" role="switch" aria-checked="true" aria-label="Fill the screen with the weather"></button></div>
       <h3>Parts</h3>
       ${EV_NAMES.map(([k, n]) => `<div class="row-between"><span>${n}</span><button class="switch" data-part="${EV[k]}" role="switch" aria-checked="true" aria-label="${n}"></button></div>`).join('')}
       <p class="muted small">Switching a part off stops it in this world. Everything else goes on.</p>
@@ -727,6 +731,7 @@ class App {
     };
     for (const [id, key] of [['sky-mode', 'mode'], ['sky-wind', 'wind'], ['sky-season', 'season']] as [string, EnvKey][])
       $(`#${id}`, sheet).addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest('[data-v]') as HTMLElement | null; if (b) set(key, Number(b.dataset.v)); });
+    $('#sky-open', sheet).addEventListener('click', () => { const r = this.renderer.kind === 'engine' ? (this.renderer as EngineRenderer) : null; if (!r) return; r.open14 = !r.open14; writePref(PREF_OPEN14, r.open14 ? '1' : '0'); this.syncSky(); });
     $('#sky-air', sheet).addEventListener('click', () => { const r = this.renderer.kind === 'engine' ? (this.renderer as EngineRenderer) : null; if (!r) return; r.sky13 = !r.sky13; writePref(PREF_SKY13, r.sky13 ? '1' : '0'); this.syncSky(); });
     $('#sky-hour', sheet).addEventListener('change', (e) => set('hour', Math.round((Number((e.target as HTMLInputElement).value) * DAY) / 24)));
     $('#sky-warm', sheet).addEventListener('change', (e) => set('warm', Number((e.target as HTMLInputElement).value) * 5.2));
@@ -756,6 +761,37 @@ class App {
     ($('#sky-hour') as HTMLInputElement).disabled = !(e.rules & EV.day);
     const air = $('#sky-air') as HTMLButtonElement, eng = this.renderer.kind === 'engine' ? (this.renderer as EngineRenderer) : null;
     air.disabled = !eng; air.setAttribute('aria-checked', String(!!eng && eng.sky13));
+    const open = $('#sky-open') as HTMLButtonElement;
+    open.disabled = !eng || !eng.sky13; open.setAttribute('aria-checked', String(!!eng && eng.sky13 && eng.open14));
+  }
+
+  private openText = '';
+  private openAt = 0;
+  private readonly calm = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+  /** v14 open sky, the controls' side of it: where they are, for what falls, and the colour of the sky they float over. Four times a second. */
+  private syncOpen(now: number): void {
+    if (now - this.openAt < 250 && now >= this.openAt) return;
+    this.openAt = now;
+    const r = this.renderer.kind === 'engine' ? (this.renderer as EngineRenderer) : null, e = (this.replay ? this.replay.world : this.engine.world).ext?.env, on = !!r && !!e && r.openNow && r.openSky !== null;
+    let text = '';
+    if (on) {
+      const list: number[] = [], dock = $('#dock'), sheet = document.querySelector('.sheet.open'), add = (b: DOMRect, low = b.bottom) => { if (b.width > 0 && list.length < 32) list.push(b.left, b.right, b.top, low); };
+      if (!this.immersive) {
+        for (const el of document.querySelectorAll<HTMLElement>('.hud-top > *, .pills > *')) if (!el.hidden) add(el.getBoundingClientRect());
+        if (!sheet) { const rows = [...dock.querySelectorAll<HTMLElement>('.row')].filter((x) => x.offsetHeight > 0); if (rows.length) { const a = rows[0].getBoundingClientRect(); add(a, rows[rows.length - 1].getBoundingClientRect().bottom); } }
+      }
+      if (sheet) { const b = sheet.getBoundingClientRect(); add(b, window.innerHeight + 99); }
+      r!.openSky!.setLedges(list);
+      r!.openSky!.still = !!this.calm?.matches;
+      const t = glassTint(e!, r!.openSky!.pour, r!.openSky!.white);
+      text = `${t.bar.join(', ')}|${t.sky.join(', ')}`;
+    }
+    if (text === this.openText) return;
+    const was = this.openText !== '';
+    this.openText = text;
+    const st = document.body.style, meta = document.querySelector('meta[name="theme-color"]');
+    if (on !== was) document.body.classList.toggle('open-sky', on);
+    if (on) { const [bar, sky] = text.split('|'); st.setProperty('--glass', bar); meta?.setAttribute('content', `rgb(${sky})`); } else { st.removeProperty('--glass'); meta?.setAttribute('content', '#05070d'); }
   }
 
   private buildBenchSheet(): HTMLElement {
@@ -1747,6 +1783,7 @@ class App {
     if (zr.hidden === cam.isZoomed) zr.hidden = !cam.isZoomed;
     if (this.quality.sample(dt, now)) this.syncMenu();
     this.renderer.draw(this.replay ? this.replay.world : this.engine.world, now, dt);
+    this.syncOpen(now);
     if (this.inputTs) { this.drawnInputTs = this.inputTs; this.inputTs = 0; }
     const tc = this.tt?.cur;
     if (tc) {

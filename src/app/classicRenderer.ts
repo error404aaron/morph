@@ -2,6 +2,8 @@ import { M, geneDir, geneMeta, geneTol } from '../sim/materials';
 import type { World } from '../sim/world';
 import { FULL, LIQUID } from '../sim/fluid';
 import { SNOW, type Env } from '../sim/env';
+import type { Life } from '../sim/life';
+import { threadAt } from '../sim/web';
 import { hourTint } from '../engine/weather13';
 import { COS, G, GENES, leafDir, NF, NK, PS, SIN, type Plants } from '../sim/plants';
 import { Viewport, type WorldRenderer } from '../render/types';
@@ -173,6 +175,7 @@ export class ClassicRenderer implements WorldRenderer {
       }
       px[i] = c;
     }
+    if (w.ext?.life && !heatView) drawLife(px, w, w.ext.life);
     if (w.ext?.plants && !heatView) drawPlants(px, W, w.h, w.ext.plants);
     if (w.ext?.env && !heatView) drawWeather(px, W, w.h, w.ext.env);
     this.offCtx.putImageData(this.img, 0, 0);
@@ -201,6 +204,15 @@ function drawWeather(px: Uint32Array, W: number, H: number, e: Env): void {
   for (let y = 0; y < H; y++) {
     const u = 1 - y / H, m = [0, 1, 2].map((c) => Math.round((t.low[c] + (t.high[c] - t.low[c]) * u) * 256));
     for (let i = y * W, n = i + W; i < n; i++) { const c = px[i]; px[i] = rgba(clamp(((c & 255) * m[0]) >> 8), clamp((((c >> 8) & 255) * m[1]) >> 8), clamp((((c >> 16) & 255) * m[2]) >> 8)); }
+  }
+}
+
+/** v14: threads in the ground, built walls a shade warmer than rock, and their broken joints dark. */
+function drawLife(px: Uint32Array, w: World, l: Life): void {
+  const { type } = w;
+  for (let i = 0; i < w.n; i++) {
+    if (type[i] === M.FEED) { const v = threadAt(l, i); if (v > 0.25) px[i] = rgba(110 + 125 * v, 90 + 125 * v, 62 + 115 * v); }
+    else if (l.frame[i] && type[i] === M.WALL) px[i] = l.brk[i] ? rgba(46, 40, 38) : rgba(128 + ((i * 2654435761) >>> 29) * 2, 120, 106);
   }
 }
 

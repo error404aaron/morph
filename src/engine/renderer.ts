@@ -34,6 +34,7 @@ import { air10FS } from './shaders/air10';
 import { WaterLayer } from './water11';
 import { PlantLayer } from './plants12';
 import { hourTint, WeatherLayer } from './weather13';
+import { OpenSky } from './open14';
 import { LifeLayer } from './life14';
 import { TONEMAP } from './shaders/common';
 
@@ -448,6 +449,11 @@ export class EngineRenderer implements WorldRenderer {
   water11: WaterLayer | null = null;
   /** v12: the plants; made the first time a world has a plant layer */
   plants12: PlantLayer | null = null;
+  /** v14: whether a world's weather goes on to the edges of the display, and what draws it. */
+  open14 = true;
+  openSky: OpenSky | null = null;
+  /** Whether it was drawn in the last frame. */
+  openNow = false;
   /** v13 weather, made when a world with it is first drawn. */
   weather13: WeatherLayer | null = null;
   /** v14 structure and threads, made when a world with them is first drawn; and whether the load is shown in colour. */
@@ -631,6 +637,7 @@ export class EngineRenderer implements WorldRenderer {
     this.water11 = null; // v11: likewise, made again when needed
     this.plants12 = null; // v12: likewise
     this.weather13 = null; // v13: likewise
+    this.openSky = null;
     this.life14 = null;
     const fl = gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float');
     this.hdr = !!fl;
@@ -1406,6 +1413,9 @@ export class EngineRenderer implements WorldRenderer {
     if (w.ext?.life && !this.life14) this.life14 = new LifeLayer(gl, this.gw, this.gh, TONEMAP);
     const living14 = !!w.ext?.life && !this.skip.has('life14') && this.life14!.prepare(w);
     const windy13 = !!sky13 && !this.skip.has('weather13') && this.weather13!.prepare(w);
+    const open14 = this.openNow = windy13 && this.sky13 && this.open14 && !this.skip.has('open14');
+    if (open14) { this.openSky ??= new OpenSky(gl, this.gw, this.gh); this.openSky.share = this.ebrOn || lvl.detail === 0 ? 0.5 : 1; this.openSky.prepare(w, sky13!, sec); }
+    if (windy13) { this.weather13!.pour = open14 ? this.openSky!.pour : 0; this.weather13!.white = open14 ? this.openSky!.white : 0; }
     const nShard = this.shards.pack(false);
     const nSpark = this.sparks.pack(true);
     this.uploadMs = performance.now() - t0;
@@ -1536,6 +1546,7 @@ export class EngineRenderer implements WorldRenderer {
     const dockPx = this.lean10 && this.dockTop > 0 && !this.off7.has('dock10') ? Math.max(0, Math.floor(((v.cssH - this.dockTop - 14) / v.cssH) * sh)) : 0;
     const dockLo = dockPx > 0 ? Math.max(0, Math.ceil(((v.cssH - this.dockEnd + 8) / v.cssH) * sh)) : 0;
     const drawBg = (far: boolean) => {
+      if (open14) { draws += this.openSky!.drawLand(sky13!, w, this.weather13!, { inv: v.inv, eye: v.eye, direct: this.direct, quad: this.quad }); return; }
       const bp = far ? this.P.bgFar : this.P.bg;
       gl.useProgram(bp.prog);
       gl.uniform1i(bp.u.u_style, STYLE_INDEX[this.style.id]);
@@ -1599,6 +1610,7 @@ export class EngineRenderer implements WorldRenderer {
     // fail the depth test before shading; the picture is the same (the cards are opaque and nearer than the backdrop)
     const drawVeg9 = () => {
       this.veg9Count = 0;
+      if (open14) return;
       if ((this.fx9 & FX9.veg) && (this.fx9 & FX9.terrain) && (this.fx9 & FX9.sky) && this.ground9Tex && this.s9[4] > 0 && !this.skip.has('veg')) {
         const lean = this.lean10;
         if (lean ? !this.veg10Prog : !this.veg9Prog) { if (lean) this.veg10Prog = program(gl, VEG9_VS, VEG10_FS, 'veg10'); else this.veg9Prog = program(gl, VEG9_VS, VEG9_FS, 'veg9'); }
@@ -1767,7 +1779,7 @@ export class EngineRenderer implements WorldRenderer {
     }
     if (!v7 || this.off7.has('order') || this.off7.has('veg9late')) drawVeg9(); // (v7 order: drawn before the backdrop, above)
     // v9.3 weather: instanced rain streaks or snow flakes, depth-tested against the scene, no depth writes
-    if ((this.fx9 & (FX9.rain | FX9.snow)) && this.s9[2] > 0 && !this.skip.has('weather')) {
+    if ((this.fx9 & (FX9.rain | FX9.snow)) && this.s9[2] > 0 && !this.skip.has('weather') && !open14) {
       if (!this.wx9Prog) this.wx9Prog = program(gl, WEATHER9_VS, WEATHER9_FS, 'weather9');
       const p = this.wx9Prog, u = p.u, snow = (this.fx9 & FX9.snow) !== 0;
       const shed = this.ebrOn && !this.off7.has('shed9');
@@ -1799,6 +1811,7 @@ export class EngineRenderer implements WorldRenderer {
     if (windy13) {
       draws += this.weather13!.drawDrops({ viewProj: v.viewProj, eye: v.eye, lightCol: this.style.light.color, height: sh, direct: this.direct });
       if (!this.skip.has('hour')) draws += this.weather13!.drawTint(sky13!, this.quad);
+      if (open14) draws += this.openSky!.drawFall(sky13!, { cssW: v.cssW, cssH: v.cssH, height: sh, quad: this.quad, direct: this.direct });
       tp = this.mark('weather', tp);
     }
     gl.disable(gl.DEPTH_TEST);
