@@ -5,7 +5,7 @@ import { M } from '../src/sim/materials';
 import { placeCell, applyInput } from '../src/sim/inputs';
 import { getExperiment } from '../src/sim/experiments';
 import { createFluid, DAMP_GROUND, FR_ALL, FULL, LIQUID, PORE, type Fluid } from '../src/sim/fluid';
-import { createPlants, cutPlants, feedSoil, GENES, leafArea, NF, NK, nutrientTotal, plantStats, PR, PR_ALL, PS, sow, SPECIES, waterTotal, type Plants } from '../src/sim/plants';
+import { createPlants, cutPlants, feedSoil, GENES, leafArea, NF, NK, nutrientTotal, plantStats, PR, PR_V12, PS, sow, SPECIES, waterTotal, type Plants } from '../src/sim/plants';
 
 const F = (w: World): Fluid => w.ext!.fluid!;
 const P = (w: World): Plants => w.ext!.plants!;
@@ -14,7 +14,7 @@ const KIN = { GRASS: 0, FERN: 1, FLOWER: 2, TREE: 3, VINE: 4, LILY: 5 };
 interface Plot { W?: number; H?: number; seed?: number; rules?: number; top?: number; table?: number; damp?: number | ((x: number, y: number) => number); rich?: number; ambient?: number; mutation?: number }
 /** A walled box with level ground from row `top` down. */
 function plot(o: Plot = {}): World {
-  const { W = 64, H = 120, seed = 1, rules = PR_ALL, top = 80, table = 110, damp = DAMP_GROUND, rich = 1500, ambient = 0.2, mutation = 0 } = o;
+  const { W = 64, H = 120, seed = 1, rules = PR_V12, top = 80, table = 110, damp = DAMP_GROUND, rich = 1500, ambient = 0.2, mutation = 0 } = o;
   const w = createWorld(seed, W, H, { gx: 0, gy: 1, mutation, ambient });
   const f = createFluid(w.n, H, seed, FR_ALL), p = createPlants(w.n, seed, rules);
   w.ext = { fluid: f, plants: p };
@@ -48,7 +48,7 @@ describe('v12.2: growth and branching', () => {
   it('a seed opens its first leaf within 300 ticks; in the dark, or with the rule off, it does not grow up', () => {
     const w = grown({}, [[KIN.FLOWER, 32]], 300);
     expect(leaves(w)).toBeGreaterThan(0);
-    const off = grown({ rules: PR_ALL & ~PR.grow }, [[KIN.FLOWER, 32]], 300);
+    const off = grown({ rules: PR_V12 & ~PR.grow }, [[KIN.FLOWER, 32]], 300);
     expect(leaves(off)).toBe(0);
     const lit = grown({}, [[KIN.FLOWER, 32]], 2400);
     const dark = grown({}, [[KIN.FLOWER, 32]], 2400, (v) => { for (let x = 1; x < 63; x++) placeCell(v, 20 * 64 + x, M.WALL); });
@@ -102,14 +102,14 @@ describe('v12.3: roots', () => {
     expect(Math.abs(even - 0.5)).toBeLessThan(wet - 0.5);
   }, 60000);
   it('without roots a plant dries out; with them it drinks', () => {
-    const on = grown({}, [[KIN.FLOWER, 32]], 2000), off = grown({ rules: PR_ALL & ~PR.root }, [[KIN.FLOWER, 32]], 2000);
+    const on = grown({}, [[KIN.FLOWER, 32]], 2000), off = grown({ rules: PR_V12 & ~PR.root }, [[KIN.FLOWER, 32]], 2000);
     expect(leaves(on)).toBeGreaterThan(20);
     expect(leaves(off)).toBeLessThan(leaves(on) / 5);
     exact(off);
   }, 60000);
   it('roots hold the grains of a bank that water washes', () => {
     // a slope under a spring, with and without roots in it: grains that left their place
-    const moved = (seed: number, green: boolean, rules = PR_ALL): number => {
+    const moved = (seed: number, green: boolean, rules = PR_V12): number => {
       const w = plot({ seed, W: 64, H: 90, top: 999, rich: 0, rules }), f = F(w);
       for (let x = 1; x < 63; x++) for (let y = 40 + Math.floor(x * 0.55); y < 89; y++) { const i = y * 64 + x; placeCell(w, i, M.FEED); f.liq[i] = DAMP_GROUND; f.added += DAMP_GROUND; }
       feedSoil(w, P(w), 1, 40, 62, 88, 1500);
@@ -123,7 +123,7 @@ describe('v12.3: roots', () => {
       return n;
     };
     // predicted under half (P12.8b); measured 56% over four seeds, so the prediction missed by a little
-    const bare = mean([1, 2].map((s) => moved(s, false))), held = mean([1, 2].map((s) => moved(s, true))), off = moved(1, true, PR_ALL & ~PR.cycle);
+    const bare = mean([1, 2].map((s) => moved(s, false))), held = mean([1, 2].map((s) => moved(s, true))), off = moved(1, true, PR_V12 & ~PR.cycle);
     expect(bare).toBeGreaterThan(20);
     expect(held).toBeLessThan(bare * 0.65);
     expect(off).toBeGreaterThan(bare * 0.9);
@@ -134,7 +134,7 @@ describe('v12.4: nutrients', () => {
   it('poor ground grows a smaller plant; with the rule off the ground makes no difference', () => {
     const rich = grown({ rich: 1800 }, [[KIN.FLOWER, 32]], 2400), poor = grown({ rich: 1 }, [[KIN.FLOWER, 32]], 2400);
     expect(leaves(poor)).toBeLessThan(leaves(rich) * 0.6);
-    const a = grown({ rich: 1800, rules: PR_ALL & ~PR.carry }, [[KIN.FLOWER, 32]], 1200), b = grown({ rich: 1, rules: PR_ALL & ~PR.carry }, [[KIN.FLOWER, 32]], 1200);
+    const a = grown({ rich: 1800, rules: PR_V12 & ~PR.carry }, [[KIN.FLOWER, 32]], 1200), b = grown({ rich: 1, rules: PR_V12 & ~PR.carry }, [[KIN.FLOWER, 32]], 1200);
     expect(Math.abs(leaves(a) - leaves(b))).toBeLessThan(leaves(a) * 0.5);
     exact(rich); exact(poor);
   }, 60000);
@@ -160,12 +160,12 @@ describe('v12.5: adapting', () => {
       const main = nodes(w, NK.STEM).filter((i) => P(w).ord[i] === 0 && P(w).par[i] >= 0);
       return height(w) / mean(main.map((i) => P(w).gir[i] / 64));
     }));
-    const on = slender(true, PR_ALL) / slender(false, PR_ALL), off = slender(true, PR_ALL & ~PR.adapt) / slender(false, PR_ALL & ~PR.adapt);
+    const on = slender(true, PR_V12) / slender(false, PR_V12), off = slender(true, PR_V12 & ~PR.adapt) / slender(false, PR_V12 & ~PR.adapt);
     expect(on).toBeGreaterThan(1.15);
     expect(on).toBeGreaterThan(off);
   }, 60000);
   it('cold hardens: a plant kept cool lives through a frost that kills one kept warm', () => {
-    const after = (ambient: number, rules = PR_ALL): number => {
+    const after = (ambient: number, rules = PR_V12): number => {
       const w = grown({ ambient }, [[KIN.FLOWER, 32]], 1200);
       P(w).rules = rules;
       w.params.ambient = 0.03;
@@ -183,7 +183,7 @@ describe('v12.6: seeds', () => {
     const s = plantStats(P(w));
     expect(s.oldest).toBeGreaterThan(0);
     exact(w);
-    const off = grown({ W: 96, rules: PR_ALL & ~PR.seed }, [[KIN.FLOWER, 48]], 4000);
+    const off = grown({ W: 96, rules: PR_V12 & ~PR.seed }, [[KIN.FLOWER, 48]], 4000);
     expect(plantStats(P(off)).plants).toBeLessThanOrEqual(1);
     expect(nodes(off, NK.FLOWER).length).toBe(0);
   }, 90000);
@@ -218,7 +218,7 @@ describe('v12.7: competition', () => {
       const crowd = mean([1, 2].map((seed) => leaves(grown({ seed, W: 96, rules, rich: 700 }, [[KIN.FLOWER, 42], [KIN.FLOWER, 45], [KIN.FLOWER, 48], [KIN.FLOWER, 51], [KIN.FLOWER, 54]], 2000)) / 5));
       return crowd / alone;
     };
-    const on = ratio(PR_ALL & ~PR.seed), off = ratio(PR_ALL & ~PR.seed & ~PR.compete);
+    const on = ratio(PR_V12 & ~PR.seed), off = ratio(PR_V12 & ~PR.seed & ~PR.compete);
     expect(on).toBeLessThan(0.75);
     expect(off).toBeGreaterThan(on);
   }, 90000);

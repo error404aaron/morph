@@ -453,14 +453,14 @@ export class EngineRenderer implements WorldRenderer {
   sky13 = true;
   private sun13: [number, number, number] = [0, 0, 1];
   /** v12: grains are drawn as dark earth where plants grow; brass everywhere else, as ever */
-  private soil12 = false;
-  private earth12(on: boolean): void {
+  private soil12 = 0; // 1 dark earth, 2 (v13) pale sand where the ground holds next to nothing to feed on
+  private earth12(on: number): void {
     if (on === this.soil12) return;
     this.soil12 = on;
     this.mats = materialUniforms(this.style, (this.fx10Built & FX10.pbr) !== 0);
     if (on) {
-      this.mats.A.set([0.155, 0.098, 0.058, 0], M.FEED * 4);
-      this.mats.B.set([0.82], M.FEED * 4);
+      this.mats.A.set(on === 2 ? [0.62, 0.43, 0.235, 0] : [0.155, 0.098, 0.058, 0], M.FEED * 4);
+      this.mats.B.set([on === 2 ? 0.9 : 0.82], M.FEED * 4);
     }
     this.cacheValid = false;
     this.bnc8Dirty = true;
@@ -786,7 +786,7 @@ export class EngineRenderer implements WorldRenderer {
     this.fx9Built = this.fx9 & ~FX9_WX;
     this.fx10Built = f10 & ~FX10_POST;
     this.mats = materialUniforms(this.style, (f10 & FX10.pbr) !== 0);
-    this.soil12 = false;
+    this.soil12 = 0;
     this.cacheValid = false;
     this.texValid = false;
     if (have) { this.P = have; return true; }
@@ -1281,7 +1281,7 @@ export class EngineRenderer implements WorldRenderer {
     if (!this.built || this.physOn !== this.dynBuilt || this.v7 !== this.v7Built || (this.v7 && !this.off7.has('shader')) !== this.v7Shader || this.fx8 !== this.fx8Built || (this.fx9 & ~FX9_WX) !== this.fx9Built) this.buildPrograms();
     else if ((this.fx10On & ~FX10_POST) !== this.fx10Built) this.buildPrograms(only10);
     else if (this.pend) { this.pend.p.drop(); this.pend = null; } // switched back before it was ready
-    this.earth12(!!w.ext?.plants && this.style.id === 'materials');
+    this.earth12(!w.ext?.plants || this.style.id !== 'materials' ? 0 : w.ext.env && w.ext.plants.given < 20000 ? 2 : 1);
     if ((this.fx9 & (FX9.sky | FX9.terrain)) === (FX9.sky | FX9.terrain)) this.bakeTerrain9();
     if (this.fx8 & FX8.env) this.bakeEnv8();
     if (this.fx10On & FX10.pbr) this.bakeSh10();
@@ -1708,6 +1708,7 @@ export class EngineRenderer implements WorldRenderer {
     if (!v7) tp = this.mark('micro', tp);
     else tp = this.mark('shell', tp);
     if (windy13 && this.sky13 && !this.skip.has('air13')) { draws += this.weather13!.drawAir(sky13!, { viewProj: v.viewProj, direct: this.direct, quad: this.quad }); tp = this.mark('air', tp); }
+    if (windy13 && !this.skip.has('rock13')) draws += this.weather13!.drawRock({ viewProj: v.viewProj, eye: v.eye, lightDir: light12, lightCol: this.style.light.color, direct: this.direct, quad: this.quad });
     if (grown && shade12) draws += this.plants12!.drawGround({ viewProj: v.viewProj, lightDir: light12, quad: this.quad });
     // v11 water, ice and steam: one translucent sheet over the finished scene (see water11.ts)
     if (wet && !this.skip.has('water')) {

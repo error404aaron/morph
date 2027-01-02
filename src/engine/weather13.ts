@@ -16,12 +16,13 @@ const SNOW_VS = `#version 300 es
 precision highp float;
 uniform mat4 u_viewProj;
 uniform vec4 u_rect;
+uniform float u_z;
 out vec2 v_g;
 out vec3 v_wp;
 void main() {
   vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1);
   v_g = mix(u_rect.xy, u_rect.zw, q);
-  v_wp = vec3(v_g.x, -v_g.y, 2.6);
+  v_wp = vec3(v_g.x, -v_g.y, u_z);
   gl_Position = u_viewProj * vec4(v_wp, 1.0);
 }`;
 const snowFs = (tonemap: string): string => `#version 300 es
@@ -61,6 +62,59 @@ void main() {
   col += u_lightCol * step(0.985, r) * pow(max(dot(N, H), 0.0), 12.0) * 0.9;
   if (u_direct == 1) col = DISPLAY(col);
   o = vec4(col, 1.0) * m * 0.97;
+}`;
+
+// stone walls of a landscape: weathered, layered rock over the machined panels of the laboratory
+const rockFs = (tonemap: string): string => `#version 300 es
+precision highp float;
+precision highp sampler2D;
+uniform sampler2D u_s; // rock
+uniform sampler2D u_n;
+uniform vec2 u_size;
+uniform vec3 u_eye;
+uniform vec3 u_lightDir;
+uniform vec3 u_lightCol;
+uniform int u_direct;
+in vec2 v_g;
+in vec3 v_wp;
+out vec4 o;
+${tonemap}
+float N4(vec2 g) { return texture(u_n, g).a; }
+float cover(vec2 g) {
+  vec2 p = g / u_size, e = 0.5 / u_size;
+  return 0.25 * (texture(u_s, p + e).r + texture(u_s, p - e).r + texture(u_s, p + vec2(e.x, -e.y)).r + texture(u_s, p + vec2(-e.x, e.y)).r);
+}
+// height of the face: beds of unequal thickness that bend, each broken by joints at its own places, and a rough skin
+vec2 face(vec2 g) {
+  float bend = (N4(g * vec2(0.0035, 0.006)) - 0.5) * 9.0 + (N4(g * vec2(0.013, 0.02)) - 0.5) * 2.4;
+  float y = (g.y + bend) / 6.5, row = floor(y), fy = y - row;
+  float r0 = texture(u_n, vec2((row + 0.5) / 128.0, 0.26)).r;
+  float cut = 0.5 + 0.18 * (r0 - 0.5); // a thinner bed inside each
+  float bed = min(min(fy, 1.0 - fy), abs(fy - cut) + 0.03) * 6.5;
+  float x = g.x / (9.0 + 7.0 * r0) + r0 * 17.0 + (N4(g * 0.02 + r0) - 0.5) * 0.9, col = floor(x), fx = x - col;
+  float side = step(cut, fy), r1 = texture(u_n, vec2((col + 0.5) / 128.0, fract((row * 2.0 + side + 0.5) / 128.0))).g;
+  float joint = abs(fx - 0.25 - 0.5 * r1) * (9.0 + 7.0 * r0);
+  float crack = min(bed * 0.8, joint);
+  float skin = N4(g * 0.045) * 0.5 + N4(g * 0.11) * 0.3 + N4(g * 0.27) * 0.2;
+  return vec2(0.9 * smoothstep(0.0, 0.75, crack) + 1.5 * skin + 0.35 * r1, r1 * 0.5 + 0.5 * texture(u_n, vec2((row + 0.5) / 128.0, 0.6)).b);
+}
+void main() {
+  float c = cover(v_g);
+  if (c < 0.05) discard;
+  float w = clamp(fwidth(c), 0.02, 0.3), m = smoothstep(0.3 - w, 0.3 + w, c);
+  const float e = 0.3;
+  vec2 f = face(v_g);
+  float edge = smoothstep(0.35, 1.0, c);
+  vec2 d = vec2(face(v_g + vec2(e, 0.0)).x - f.x, face(v_g + vec2(0.0, e)).x - f.x) / e;
+  d += vec2(cover(v_g + vec2(0.7, 0.0)) - cover(v_g - vec2(0.7, 0.0)), cover(v_g + vec2(0.0, 0.7)) - cover(v_g - vec2(0.0, 0.7))) * 1.3;
+  vec3 N = normalize(vec3(-d.x, d.y, 1.25));
+  float l = max(dot(N, u_lightDir), 0.0), tone = f.y;
+  vec3 a = mix(vec3(0.150, 0.142, 0.135), vec3(0.285, 0.262, 0.232), tone);
+  a = mix(a, vec3(0.21, 0.155, 0.11), 0.5 * smoothstep(0.55, 0.85, N4(v_g * 0.016 + 0.4))); // iron stain
+  a *= 0.72 + 0.5 * N4(v_g * 0.3);
+  vec3 col = a * ((0.30 + 0.25 * N.y) * vec3(0.75, 0.86, 1.0) + 1.15 * l * u_lightCol) * (0.55 + 0.45 * smoothstep(0.4, 1.5, f.x)) * (0.7 + 0.3 * edge);
+  if (u_direct == 1) col = DISPLAY(col);
+  o = vec4(col, 1.0) * m;
 }`;
 
 const DROP_VS = `#version 300 es
@@ -202,6 +256,9 @@ export class WeatherLayer {
   private f = new Float32Array(MAX * 4);
   private progs = new Map<string, Program>();
   private rows: [number, number] = [0, -1];
+  private rock: [number, number] = [0, -1];
+  private rockSum = 0;
+  private rockTex: WebGLTexture | null = null;
   private n = 0;
   private lean = 0;
   drawn = { drops: 0, snow: false };
@@ -239,6 +296,30 @@ export class WeatherLayer {
       gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, from, W, to - from + 1, gl.RED, gl.UNSIGNED_BYTE, d, from * W);
     }
+    // stone: taken again only when a cell of it has come or gone
+    let rows0 = H, rows1 = -1, sum = 0;
+    for (let y = 1; y < H - 1; y++) for (let i = y * W + 1, k = i + W - 2; i < k; i++) if (type[i] === M.WALL) { sum = (Math.imul(sum, 31) + i) | 0; if (y < rows0) rows0 = y; rows1 = y; }
+    if (sum !== this.rockSum || (rows1 >= 0 && !this.rockTex)) {
+      this.rockSum = sum;
+      this.rock = [Math.max(0, rows0 - 1), Math.min(H - 1, rows1 + 1)];
+      if (rows1 < 0) this.rock = [0, -1];
+      else {
+        const b = new Uint8Array(W * H);
+        // a cell's rock goes on under the frame, so the sheet has no edge there
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (type[Math.max(1, Math.min(H - 2, y)) * W + Math.max(1, Math.min(W - 2, x))] === M.WALL) b[y * W + x] = 255;
+        gl.activeTexture(gl.TEXTURE0);
+        if (!this.rockTex) {
+          this.rockTex = gl.createTexture();
+          gl.bindTexture(gl.TEXTURE_2D, this.rockTex);
+          gl.texStorage2D(gl.TEXTURE_2D, 1, gl.R8, W, H);
+          for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR);
+          for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+        }
+        gl.bindTexture(gl.TEXTURE_2D, this.rockTex);
+        gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, W, H, gl.RED, gl.UNSIGNED_BYTE, b);
+      }
+    }
     this.n = Math.min(MAX, e.n);
     const f = this.f;
     for (let k = 0; k < this.n; k++) {
@@ -257,17 +338,28 @@ export class WeatherLayer {
   }
 
   drawSnow(s: { viewProj: Float32Array; eye: ArrayLike<number>; lightDir: ArrayLike<number>; lightCol: ArrayLike<number>; direct: boolean; quad: WebGLVertexArrayObject }): number {
-    if (this.rows[1] < this.rows[0] || !this.tex) return 0;
-    const gl = this.gl, p = this.prog('snow', SNOW_VS, snowFs(this.tonemap)), u = p.u;
+    return this.sheet('snow', this.rows, this.tex, s);
+  }
+  drawRock(s: { viewProj: Float32Array; eye: ArrayLike<number>; lightDir: ArrayLike<number>; lightCol: ArrayLike<number>; direct: boolean; quad: WebGLVertexArrayObject }): number {
+    return this.sheet('rock', this.rock, this.rockTex, s);
+  }
+  private sheet(key: 'snow' | 'rock', rows: [number, number], tex: WebGLTexture | null, s: { viewProj: Float32Array; eye: ArrayLike<number>; lightDir: ArrayLike<number>; lightCol: ArrayLike<number>; direct: boolean; quad: WebGLVertexArrayObject }): number {
+    if (rows[1] < rows[0] || !tex) return 0;
+    const gl = this.gl, p = this.prog(key, SNOW_VS, (key === 'snow' ? snowFs : rockFs)(this.tonemap)), u = p.u;
+    if (key === 'rock') {
+      if (!this.noise) this.makeNoise();
+    }
     gl.useProgram(p.prog);
+    if (key === 'rock') { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.noise); gl.uniform1i(u.u_n, 1); }
     gl.uniformMatrix4fv(u.u_viewProj, false, s.viewProj);
-    gl.uniform4f(u.u_rect, 0, this.rows[0], this.gw, this.rows[1] + 1);
+    gl.uniform1f(u.u_z, key === 'snow' ? 2.6 : 3.75);
+    gl.uniform4f(u.u_rect, 0, rows[0], this.gw, rows[1] + 1);
     gl.uniform2f(u.u_size, this.gw, this.gh);
     gl.uniform3f(u.u_eye, s.eye[0], s.eye[1], s.eye[2]);
     gl.uniform3f(u.u_lightDir, s.lightDir[0], s.lightDir[1], s.lightDir[2]);
     gl.uniform3f(u.u_lightCol, s.lightCol[0], s.lightCol[1], s.lightCol[2]);
     gl.uniform1i(u.u_direct, s.direct ? 1 : 0);
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tex); gl.uniform1i(u.u_s, 0);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(u.u_s, 0);
     gl.bindVertexArray(s.quad);
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(false);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -370,11 +462,13 @@ export class WeatherLayer {
     const gl = this.gl;
     if (this.tex) gl.deleteTexture(this.tex);
     if (this.noise) gl.deleteTexture(this.noise);
+    if (this.rockTex) gl.deleteTexture(this.rockTex);
     if (this.buf) gl.deleteBuffer(this.buf);
     if (this.vao) gl.deleteVertexArray(this.vao);
     for (const p of this.progs.values()) gl.deleteProgram(p.prog);
     this.progs.clear();
-    this.noise = null;
+    this.noise = this.rockTex = null;
+    this.rockSum = 0;
     this.tex = this.buf = this.vao = null;
   }
 }
