@@ -1,0 +1,2 @@
+export * from '../src/sim/world'; export * from '../src/sim/step'; export * from '../src/sim/inputs'; export * from '../src/sim/hash'; export * from '../src/sim/serialize'; export * from '../src/sim/engine'; export * from '../src/sim/experiments'; export * from '../src/sim/scenes12'; export * from '../src/sim/scenes13'; export * from '../src/sim/materials'; export * from '../src/sim/rng';
+export * as fluid from '../src/sim/fluid'; export * as plants from '../src/sim/plants'; export * as env from '../src/sim/env';
