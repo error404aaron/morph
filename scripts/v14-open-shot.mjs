@@ -23,6 +23,7 @@ for (const j of JSON.parse(process.argv[4])) {
     if (r.openSky && j.settle) r.openSky.settled.fill(j.settle);
     return { drawn: r.openSky?.drawn, rain: r.openSky?.rain, snow: r.openSky?.snow, body: document.body.className, glass: document.body.style.getPropertyValue('--glass') };
   }, j);
+  for (let i = 0; i < (j.film ?? 0); i++) { await p.evaluate(async () => { const m = window.__morph; m.engine.tick(); m.engine.tick(); m.engine.tick(); if (m.renderer.openSky) m.renderer.openSky.clock += 0.0; await new Promise((q) => requestAnimationFrame(() => requestAnimationFrame(q))); }); await p.screenshot({ path: join(OUT, `${j.name}-${String(i).padStart(2, '0')}.png`), scale: 'css' }); }
   if (j.sheet) { await p.locator(j.sheet).tap(); await p.waitForTimeout(700); await p.evaluate(async () => { for (let i = 0; i < 3; i++) { window.__morph.engine.tick(); await new Promise((q) => requestAnimationFrame(q)); } }); }
   await p.waitForTimeout(500); await p.screenshot({ path: join(OUT, j.name + '.png') }); console.log(j.name, JSON.stringify(info)); await b.close().catch(() => 0);
 } process.exit(0);
