@@ -1,6 +1,6 @@
 import './styles.css';
 import { Engine, replayLog } from '../sim/engine';
-import { EXPERIMENTS, WET_SCENES, getExperiment } from '../sim/experiments';
+import { EXPERIMENTS, WET_SCENES, getExperiment, CUSTOM, hasExperiment, setCustom } from '../sim/experiments';
 import { REL11 } from '../sim/rel11';
 import { FULL, type Pour } from '../sim/fluid';
 import { MAX_PLANTS, nutrientTotal, plantStats, PS, SPECIES, waterTotal } from '../sim/plants';
@@ -28,7 +28,11 @@ import { FX10_ROWS, FX10_ALL, FX10_DEF, FX10_RAYS, FX10, S10_DEF } from '../engi
 import { nearestRank } from './stats';
 import { QualityController, LEVELS, type QualityMode, type Pace10 } from '../render/quality';
 import type { WorldRenderer } from '../render/types';
-import { putSave, getSave, listSaves, deleteSave, copyOlderSaves, requestPersistence, type SaveMeta } from './storage';
+import { putSave, putAutosave, setAside, getSave, listSaves, deleteSave, copyOlderSaves, requestPersistence, type SaveMeta } from './storage';
+import { AUTOS, bootStart, GOOD_MS, whole } from './recovery';
+import { fileName, giveFile, pickFile, readWorldFile } from './files';
+import { Editor } from './editor';
+import { buildRecipe, checkRecipe, type Recipe } from '../sim/recipe';
 import { ICON } from './icons';
 
 const TICK_MS = 1000 / 60;
@@ -52,7 +56,8 @@ const PREF_NS = typeof location !== 'undefined' && /^\/morph\/(index\.html)?$/.t
   : typeof location !== 'undefined' && /^\/morph\/v11\//.test(location.pathname) ? 'morph.v11p.'
   : typeof location !== 'undefined' && /^\/morph\/v12\//.test(location.pathname) ? 'morph.v12p.' // v12: likewise
   : typeof location !== 'undefined' && /^\/morph\/v13\//.test(location.pathname) ? 'morph.v13p.'
-  : typeof location !== 'undefined' && /^\/morph\/v14\//.test(location.pathname) ? 'morph.v14p.' : 'morph.'; // v13, v14: likewise
+  : typeof location !== 'undefined' && /^\/morph\/v14\//.test(location.pathname) ? 'morph.v14p.'
+  : typeof location !== 'undefined' && /^\/morph\/v15\//.test(location.pathname) ? 'morph.v15p.' : 'morph.'; // v13 to v15: likewise
 // v8.2.15: where the sustained run keeps its progress (one run, overwritten by the next)
 const SUSTAIN_KEY = PREF_NS + 'v8.sustain';
 // v8.2.15-rc.1: the last touch test
@@ -127,6 +132,9 @@ const MAX_REBUILDS = 2;
 const PREF_RENDERER = 'morph.v7.renderer';
 const PREF_QUALITY = 'morph.quality';
 const PREF_DYNAMICS = 'morph.v7.dynamics';
+const PREF_MENU15 = PREF_NS + 'v15.menu'; // the page of the menu that was open last
+const PREF_BOOT15 = PREF_NS + 'v15.boot'; // starts in a row that did not come far
+const MENU_PAGES: [string, string][] = [['world', 'World'], ['look', 'Look'], ['speed', 'Speed'], ['files', 'Files'], ['checks', 'Checks']];
 const PREF_LOAD14 = PREF_NS + 'v14.load'; // '1' shows the load in built walls
 const PREF_STORM14 = PREF_NS + 'v14.storm'; // lightning: 0 off (as it starts), 1 now and then, 2 often
 const PREF_OPEN14 = PREF_NS + 'v14.open'; // '0' keeps the weather inside the glass
@@ -243,7 +251,7 @@ const h = (html: string) => {
   return t.content.firstElementChild as HTMLElement;
 };
 
-class App {
+export class App {
   engine: Engine;
   renderer: WorldRenderer;
   quality = new QualityController();
@@ -303,13 +311,17 @@ class App {
   private root: HTMLElement;
   private toastTimer = 0;
 
-  constructor(root: HTMLElement) {
+  readonly editor = new Editor(this);
+  /** v15: frames drawn since the start. */
+  ran = 0;
+  constructor(root: HTMLElement, safe = false) {
     root.innerHTML = '';
     this.root = root;
     this.engine = new Engine(EXPERIMENTS[0].id, 1);
     const params = new URLSearchParams(location.search);
     const rp = params.get('renderer');
     this.rendererPref = parseRendererPref(rp) ?? parseRendererPref(readPref(PREF_RENDERER)) ?? 'engine';
+    if (safe) this.rendererPref = 'classic'; // v15: the plainest picture; the setting itself is left alone
     const qp = params.get('quality') ?? readPref(PREF_QUALITY) ?? 'auto';
     this.quality.setMode(qp === 'auto' || !/^[0-3]$/.test(qp) ? 'auto' : (Number(qp) as QualityMode));
     this.quality.pace = readPref(PREF_PACE10) === '30' ? '30' : '60';
@@ -497,10 +509,12 @@ class App {
     root.append(h('<div class="scrim" id="scrim"></div>'));
     root.append(h('<div class="pills"><button class="sky-btn" id="sky-btn" aria-haspopup="dialog" aria-label="Weather" hidden><span id="sky-line"></span><span class="caret">▼</span></button><button class="sky-btn" id="life-btn" aria-haspopup="dialog" aria-label="Matter and rules" hidden><span id="life-line"></span><span class="caret">▼</span></button></div>'));
     root.append(this.buildExperimentSheet(), this.buildMenuSheet(), this.buildBenchSheet(), this.buildSkySheet(), this.buildLifeSheet());
+    this.editor.build(root);
+    root.append(h(`<div class="sheet" id="safe-sheet" role="dialog" aria-label="Safe mode"><div class="grab"></div><h2>MORPH did not start well twice</h2><p>It has opened in its plainest form. Your saves are all still here.</p><div class="btn-row"><button class="btn accent" id="safe-go">Go on with my last world</button></div><div class="btn-row" style="margin-top:8px"><button class="btn" id="safe-full">Start normally</button><button class="btn" id="safe-new">Fresh world</button></div></div>`));
     $('#life-btn').addEventListener('click', () => { this.openSheet('life-sheet'); this.ruleText = ''; this.syncLife(); });
     $('#sky-btn').addEventListener('click', () => { this.openSheet('sky-sheet'); this.syncSky(); });
 
-    $('#exp-btn').addEventListener('click', () => this.openSheet('exp-sheet'));
+    $('#exp-btn').addEventListener('click', () => { if (this.editor.on) return; void this.editor.refresh(); this.openSheet('exp-sheet'); });
     $('#menu-btn').addEventListener('click', () => {
       void this.refreshSlots();
       this.syncMenu();
@@ -839,26 +853,22 @@ class App {
   private buildMenuSheet(): HTMLElement {
     const sheet = h(`<div class="sheet" id="menu-sheet" role="dialog" aria-label="Menu"><div class="grab"></div>
       <h2>MORPH</h2>
-      <h3>Saves</h3>
-      <div class="btn-row"><button class="btn accent" id="save-btn">Save now</button><button class="btn" id="replay-btn">Replay &amp; verify</button></div>
-      <div id="slots"></div>
-      <div class="btn-row" style="margin-top:10px"><button class="btn" id="older-btn">Copy saves from older versions</button></div>
+      <div class="seg" id="menu-tabs" role="tablist">${MENU_PAGES.map(([id, n]) => `<button role="tab" data-page="${id}">${n}</button>`).join('')}</div>
+      <section data-page="world">
+      <div class="btn-row"><button class="btn" id="reseed-btn">New random seed</button></div>
       <h3>Gravity</h3>
       <div class="seg" id="grav">
         <button data-g="0,1">Down</button><button data-g="0,-1">Up</button><button data-g="-1,0">Left</button><button data-g="1,0">Right</button><button data-g="0,0">Off</button>
       </div>
       <h3>Mutation <span id="mut-val"></span></h3>
       <input class="range" id="mut" type="range" min="0" max="200" step="5" aria-label="Mutation rate per thousand" />
+      </section>
+      <section data-page="look">
       <h3>Graphics</h3>
       <div class="seg" id="rend">
         <button data-r="engine">Engine</button><button data-r="living">v3</button><button data-r="enhanced">v2</button><button data-r="classic">Classic</button>
       </div>
-      <div class="seg" id="qual">
-        <button data-q="auto">Auto</button>${LEVELS.map((l, i) => `<button data-q="${i}">${l.name}</button>`).join('')}
-      </div>
-      <p class="muted small" id="gfx-note"></p>
-      <div class="row-between"><span>Frame pace <span class="muted small">for Auto and every level</span></span><div class="seg" id="pace10" style="min-width:150px"><button data-p="60">60</button><button data-p="30">Even 30</button></div></div>
-      <div class="row-between"><span>Matter dynamics</span><button class="switch" id="dyn-view" role="switch" aria-checked="true" aria-label="Matter dynamics"></button></div>
+      <div class="row-between"><span>Heat overlay</span><button class="switch" id="heat-view" role="switch" aria-checked="false" aria-label="Heat overlay"></button></div>
       <h3>v8 rendering</h3>
       ${FX8_ROWS.map((r) => `<div class="row-between"><span>${r.name} <span class="muted small" id="fx8v-${r.bit}"></span></span><button class="switch" id="fx8-${r.bit}" role="switch" aria-checked="true" aria-label="${r.name}"></button></div>
       <input class="range" id="fx8s-${r.bit}" type="range" min="0" max="${r.max}" step="5" aria-label="${r.name} strength" />`).join('')}
@@ -887,10 +897,29 @@ class App {
       ${FX10_ROWS.map((r) => `<div class="row-between"><span>${r.name} <span class="muted small" id="fx10v-${r.bit}">${r.note ?? ''}</span></span><button class="switch" id="fx10-${r.bit}" role="switch" aria-checked="true" aria-label="${r.name}"></button></div>
       ${r.idx !== undefined ? `<input class="range" id="fx10s-${r.bit}" type="range" min="0" max="${r.max ?? 100}" step="5" aria-label="${r.name} strength" />` : ''}`).join('')}
       <p class="muted small" id="fx10-note"></p>
+      </section>
+      <section data-page="speed">
+      <h3>Quality</h3>
+      <div class="seg" id="qual">
+        <button data-q="auto">Auto</button>${LEVELS.map((l, i) => `<button data-q="${i}">${l.name}</button>`).join('')}
+      </div>
+      <p class="muted small" id="gfx-note"></p>
+      <div class="row-between"><span>Frame pace <span class="muted small">for Auto and every level</span></span><div class="seg" id="pace10" style="min-width:150px"><button data-p="60">60</button><button data-p="30">Even 30</button></div></div>
+      <div class="row-between"><span>Matter dynamics</span><button class="switch" id="dyn-view" role="switch" aria-checked="true" aria-label="Matter dynamics"></button></div>
       <div class="row-between"><span>Surface mesh</span><div class="seg" id="mesh8" style="min-width:150px"><button data-m="fine">Fine</button><button data-m="light">Light</button></div></div>
-      <div class="row-between"><span>Heat overlay</span><button class="switch" id="heat-view" role="switch" aria-checked="false" aria-label="Heat overlay"></button></div>
-      <h3>Run</h3>
-      <div class="btn-row"><button class="btn" id="reseed-btn">New random seed</button><button class="btn" id="bench-btn">Benchmark</button></div>
+      </section>
+      <section data-page="files">
+      <h3>Saves</h3>
+      <div class="btn-row"><button class="btn accent" id="save-btn">Save now</button><button class="btn" id="replay-btn">Replay &amp; verify</button></div>
+      <div id="slots"></div>
+      <div class="btn-row" style="margin-top:10px"><button class="btn" id="older-btn">Copy saves from older versions</button></div>
+      <h3>Files</h3>
+      <div class="btn-row"><button class="btn" id="export-btn">Save to a file</button><button class="btn" id="import-btn">Open a file</button></div>
+      <p class="muted small">A file holds the whole world and its record, so it replays anywhere. Files and saves of every MORPH version open here.</p>
+      </section>
+      <section data-page="checks">
+      <h3>Benchmarks</h3>
+      <div class="btn-row"><button class="btn" id="bench-btn">Benchmark</button></div>
       <div class="btn-row"><button class="btn" id="bench8-btn">Benchmark v8 effects</button></div>
       <div class="btn-row"><button class="btn" id="bench9-btn">Benchmark v9 environment</button></div>
       <div class="btn-row"><button class="btn" id="bench10-btn">Benchmark v10 rendering</button></div>
@@ -903,7 +932,14 @@ class App {
       <div class="btn-row"><button class="btn" id="touch8-btn">Touch test</button><button class="btn" id="touch8-last">Last touch test</button></div>
       <p class="muted" id="about"></p>
       <div class="btn-row"><button class="btn" id="upd-btn">Update to latest build</button></div>
+      </section>
     </div>`);
+    const page = (id: string): void => { sheet.dataset.page = id; sheet.querySelectorAll<HTMLElement>('#menu-tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.page === id))); sheet.scrollTop = 0; };
+    const last = readPref(PREF_MENU15);
+    page(MENU_PAGES.some(([id]) => id === last) ? last! : 'world');
+    $('#menu-tabs', sheet).addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest('[data-page]') as HTMLElement | null; if (b) { page(b.dataset.page!); writePref(PREF_MENU15, b.dataset.page!); } });
+    $('#export-btn', sheet).addEventListener('click', () => void this.exportFile());
+    $('#import-btn', sheet).addEventListener('click', () => void pickFile('.morph,.gz,application/gzip,application/octet-stream').then((f) => { if (f) void this.importFile(f); }));
     $('#save-btn', sheet).addEventListener('click', () => void this.saveSlot());
     $('#older-btn', sheet).addEventListener('click', () => void copyOlderSaves().then(
       (n) => { this.toast(n ? `Copied ${n} save${n === 1 ? '' : 's'}` : 'No older saves to copy on this device', n ? 'ok' : ''); void this.refreshSlots(); },
@@ -1415,6 +1451,18 @@ class App {
     }
   }
 
+  /** v15: two starts in a row did not come far. Nothing was lost; the person says how to go on. */
+  showSafe(): void {
+    const sheet = $('#safe-sheet');
+    if (!sheet.dataset.bound) {
+      sheet.dataset.bound = '1';
+      $('#safe-go', sheet).addEventListener('click', () => { writePref(PREF_BOOT15, ''); void this.resume().then((ok) => { this.closeSheets(); if (!ok) this.toast('No autosave could be read. This is a fresh world.'); }); });
+      $('#safe-full', sheet).addEventListener('click', () => { writePref(PREF_BOOT15, ''); location.reload(); });
+      $('#safe-new', sheet).addEventListener('click', () => { writePref(PREF_BOOT15, ''); this.closeSheets(); });
+    }
+    this.openSheet('safe-sheet');
+  }
+
   toast(msg: string, kind: '' | 'ok' | 'err' = '', ms = 2600): void {
     const t = $('#toast');
     t.textContent = msg;
@@ -1437,7 +1485,7 @@ class App {
 
   private currentSaveBytes(): Promise<Uint8Array> {
     const e = this.engine;
-    return encodeSave(makeSave(getExperiment(e.experimentId).name, e.experimentId, e.seed, e.world, e.base, e.log));
+    return encodeSave({ ...makeSave(getExperiment(e.experimentId).name, e.experimentId, e.seed, e.world, e.base, e.log), ...(e.experimentId === CUSTOM && this.recipe ? { scene: this.recipe } : {}) });
   }
 
   private autoSaved = '';
@@ -1450,11 +1498,11 @@ class App {
 
   async autosave(): Promise<void> {
     this.saveAuto10();
-    if (!this.dirty || this.replay || this.bench) return;
+    if (!this.dirty || this.replay || this.bench || this.editor.on) return;
     this.dirty = false;
     try {
       const bytes = await this.currentSaveBytes();
-      await putSave({
+      await putAutosave({
         id: 'autosave',
         name: 'Autosave',
         createdAt: new Date().toISOString(),
@@ -1482,16 +1530,60 @@ class App {
     }
   }
 
+  /** The picture takes the world as it is, without easing into it. */
+  snap(): void { (this.renderer as Partial<GLRenderer>).snap?.(); this.acc = 0; }
+  /** v15: the scene of one's own that is open, if one is. */
+  recipe: Recipe | null = null;
+  useRecipe(r: Recipe | null): void {
+    this.recipe = r;
+    if (r) setCustom(r.name, (seed) => buildRecipe(r, seed, (id, sd) => getExperiment(hasExperiment(id) && id !== CUSTOM ? id : EXPERIMENTS[0].id).build(sd)));
+  }
+  /** Takes over what a save or file held. */
+  private adopt(s: Awaited<ReturnType<typeof decodeSave>>): void {
+    const own = s.experimentId === CUSTOM ? checkRecipe(s.scene) : null;
+    if (s.experimentId === CUSTOM) this.useRecipe(own ?? { v: 1, name: s.name || 'My scene', seed: s.seed, layers: 0, base: '', gx: 0, gy: 1, ambient: 0.2, mutation: 0, ops: [] });
+    this.engine = Engine.fromWorlds(hasExperiment(s.experimentId) ? s.experimentId : EXPERIMENTS[0].id, s.seed, s.current, s.base, s.log);
+    (this.renderer as Partial<GLRenderer>).snap?.();
+    this.replay = null; this.acc = 0;
+  }
+  /** v15: the world and its record as one file, through the share sheet or as a download. */
+  async exportFile(): Promise<void> {
+    try {
+      const e = this.engine, name = fileName(getExperiment(e.experimentId).name, e.world.tick), how = await giveFile(await this.currentSaveBytes(), name);
+      if (how !== 'cancelled') this.toast(how === 'shared' ? 'Shared' : `Saved as ${name}`, 'ok', 3200);
+    } catch (err) { this.toast(`Could not make the file: ${(err as Error).message}`, 'err', 4000); }
+  }
+  /** v15: a file from anywhere. It is checked whole before the running world is touched, and that world is saved first. */
+  async importFile(f: File): Promise<boolean> {
+    try {
+      const s = await readWorldFile(new Uint8Array(await f.arrayBuffer()));
+      if (this.dirty) { const e = this.engine, x = getExperiment(e.experimentId); await putSave({ id: `slot-${Date.now()}`, name: `${x.name}, before opening a file`, createdAt: new Date().toISOString(), experimentId: x.id, tick: e.world.tick, bytes: await this.currentSaveBytes() }); }
+      this.adopt(s); this.dirty = true;
+      this.syncControls(); this.closeSheets();
+      this.toast(`Opened ${s.name} at tick ${s.current.tick}`, 'ok');
+      return true;
+    } catch (err) { this.toast((err as Error).message || 'Could not open this file', 'err', 5000); return false; }
+  }
+
+  /** v15: the newest autosave that can be read. One that cannot is set aside and the one before it is tried. */
+  async resume(): Promise<boolean> {
+    for (const id of AUTOS) {
+      const rec = await getSave(id).catch(() => undefined);
+      if (!rec) continue;
+      if (whole(rec) && (await this.loadSlot(id, true))) { if (id !== AUTOS[0]) this.toast('The last autosave could not be read. This is the one before it.', '', 5000); return true; }
+      await setAside(id).catch(() => 0);
+    }
+    return false;
+  }
+
   async loadSlot(id: string, quiet = false): Promise<boolean> {
     try {
       const rec = await getSave(id);
       if (!rec) throw new Error('Save not found');
+      if (!whole(rec)) throw new Error('this save was damaged in storage');
       const s = await decodeSave(rec.bytes);
       getExperiment(s.experimentId);
-      this.engine = Engine.fromWorlds(s.experimentId, s.seed, s.current, s.base, s.log);
-      (this.renderer as Partial<GLRenderer>).snap?.();
-      this.replay = null;
-      this.acc = 0;
+      this.adopt(s);
       this.syncControls();
       if (!quiet) {
         this.toast(`Loaded ${s.name} · tick ${s.current.tick}`, 'ok');
@@ -1515,6 +1607,7 @@ class App {
     }
     box.innerHTML = saves.length ? '' : '<p class="muted">No saves yet.</p>';
     for (const s of saves) {
+      if (s.id.startsWith('scene-')) continue;
       const when = new Date(s.createdAt).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
       const row = h(`<div class="slot" data-slot="${s.id}"><div class="meta"><div class="n"></div><div class="s"></div></div>
         <button class="btn" data-act="load">Load</button>${s.id === 'autosave' ? '' : '<button class="btn del" data-act="del" aria-label="Delete save">✕</button>'}</div>`);
@@ -1664,6 +1757,7 @@ class App {
     });
     const end = (e: PointerEvent) => {
       if (e.type === 'pointerup') commit(e.pointerId); // a quick tap still places matter
+      if (e.type === 'pointerup' && this.editor.on && this.pointers.has(e.pointerId)) { const p = local(e), c = this.renderer.view.toCell(p.x, p.y); if (c) this.editor.move(c.x, c.y); } // v15: the last place of a fast finger
       else if (this.pendingStroke?.id === e.pointerId) {
         clearTimeout(this.pendingStroke.timer);
         this.pendingStroke = null;
@@ -1672,6 +1766,7 @@ class App {
       this.touches.delete(e.pointerId);
       if (this.touches.size < 2) this.gesture = null;
       if (this.touches.size === 0) this.gestureLock = false;
+      if (this.editor.on && this.pointers.size === 0) this.editor.end();
       if (this.pointers.size === 0) this.renderer.setTouch(0, 0, false);
     };
     canvas.addEventListener('pointerup', end);
@@ -1691,6 +1786,7 @@ class App {
   }
 
   brushAt(x: number, y: number, dx: number, dy: number): void {
+    if (this.editor.on) { this.editor.move(x, y); return; }
     if (this.tool === 'push' && dx === 0 && dy === 0) return;
     if (this.tool === 'draw' && this.seed !== null && this.green) {
       const l = this.sown;
@@ -1762,6 +1858,7 @@ class App {
       if (key !== this.qKey || e.world.tick < this.qTick) { this.qKey = key; this.quality.newScene(key, now); }
       this.qTick = e.world.tick;
     }
+    this.ran++;
     const dt = this.last ? Math.min(now - this.last, 250) : TICK_MS;
     this.last = now;
     if (this.drawnInputTs) {
@@ -2210,12 +2307,16 @@ declare const __APP_VERSION__: string;
 declare const __MORPH_DEBUG__: boolean;
 
 async function boot(): Promise<void> {
-  const app = new App(document.getElementById('app')!);
+  const begin = bootStart(readPref(PREF_BOOT15), Date.now(), __APP_VERSION__);
+  writePref(PREF_BOOT15, JSON.stringify(begin.note));
+  const app = new App(document.getElementById('app')!, begin.safe);
   (window as unknown as { __morph: App }).__morph = app;
-  const resumed = await app.loadSlot('autosave', true);
-  if (resumed) app.toast(`Resumed ${getExperiment(app.engine.experimentId).name} at tick ${app.engine.world.tick}`);
+  const resumed = !begin.safe && (await app.resume());
+  if (begin.safe) app.showSafe();
+  else if (resumed) app.toast(`Resumed ${getExperiment(app.engine.experimentId).name} at tick ${app.engine.world.tick}`);
   else app.toast(getExperiment(app.engine.experimentId).hint, '', 3600);
   app.start();
+  setTimeout(() => { if (app.ran > 20) writePref(PREF_BOOT15, ''); }, GOOD_MS); // this start was a good one
   // the debug overlay: always in the debug build; in other builds only when the address ends in ?debug
   if (__MORPH_DEBUG__ || new URLSearchParams(location.search).has('debug')) void import('./debug').then((m) => m.installDebug(app));
   try {

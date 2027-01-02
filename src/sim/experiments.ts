@@ -383,7 +383,16 @@ const WET: Experiment[] = [
 ];
 export const WET_SCENES = WET.filter((e) => (e.wet ?? 0) <= REL11);
 /** Every scene by id: the six originals, the wet ones, the ones with plants, then the ones with weather. */
+/** v15: a scene somebody made. There is one at a time: the one that is open. Its id is the same for all; what it is stands in its recipe. */
+export const CUSTOM = 'custom';
+let custom: Experiment = { id: CUSTOM, name: 'My scene', blurb: '', hint: '', build: (seed) => world(seed, { gx: 0, gy: 1, ambient: 0.2 }) };
+export function setCustom(name: string, build: (seed: number) => World): void {
+  custom = { id: CUSTOM, name, blurb: 'Made here.', hint: `${name}: made by you.`, build };
+}
+export const hasExperiment = (id: string): boolean => id === CUSTOM || [EXPERIMENTS, WET_SCENES, PLANT_SCENES, WEATHER_SCENES, LIFE_SCENES].some((l) => l.some((x) => x.id === id));
+
 export function getExperiment(id: string): Experiment {
+  if (id === CUSTOM) return custom;
   const e = EXPERIMENTS.find((x) => x.id === id) ?? WET_SCENES.find((x) => x.id === id) ?? PLANT_SCENES.find((x) => x.id === id) ?? WEATHER_SCENES.find((x) => x.id === id) ?? LIFE_SCENES.find((x) => x.id === id);
   if (!e) throw new Error(`Unknown experiment: ${id}`);
   return e;

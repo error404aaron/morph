@@ -90,9 +90,12 @@ export interface SaveFile {
   current: SnapshotV2;
   base: SnapshotV2;
   log: Input[];
+  /** v15: the list a scene of one's own is built from. */
+  scene?: unknown;
 }
 
 export interface LoadedSave {
+  scene?: unknown;
   name: string;
   createdAt: string;
   experimentId: string;
@@ -270,7 +273,7 @@ export function parseSave(raw: unknown): LoadedSave {
   const base = restore(s.base);
   const h = hashWorld(current);
   if (h !== s.hash) throw new Error('Save is corrupt: state hash mismatch');
-  return { name: s.name, createdAt: s.createdAt, experimentId: s.experimentId, seed: s.seed, hash: h, current, base, log: s.log };
+  return { name: s.name, createdAt: s.createdAt, experimentId: s.experimentId, seed: s.seed, hash: h, current, base, log: s.log, ...(s.scene !== undefined ? { scene: s.scene } : {}) };
 }
 
 // --- gzip codec (CompressionStream exists in Safari 16.4+, Chromium 80+, Node 18+) ---
